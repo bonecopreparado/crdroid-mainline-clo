@@ -8,6 +8,7 @@ import csv
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,10 @@ sys.path.insert(0, str(ROOT / "tools"))
 import measure  # noqa: E402
 
 PROP = "vendor.powerhal.r8q.launch"
+LIMIT = "/sys/module/governor_adreno_tz/parameters/busy_percent_max"
+DISK = "/sys/block/sda/queue/scheduler"
+BLUR = "disable_window_blurs"
+PROBE = "/data/local/tmp/r8q-disk-probe"
 FAKE = '''#!%s
 import json, os, sys
 args = sys.argv[1:]
@@ -27,8 +32,11 @@ state = json.load(open(state_file))
 if args == ["devices"]:
     print("List of devices attached\\nR5CN90ABCDE\\tdevice")
     sys.exit()
+if args[:3] == ["-s", "R5CN90ABCDE", "push"]:
+    assert os.path.getsize(args[3]) and args[4] == "%s", args
+    sys.exit()
 assert args[:3] == ["-s", "R5CN90ABCDE", "shell"], args
-command, props = args[3], state["props"]
+command, props, nodes = args[3], state["props"], state["nodes"]
 state["commands"].append(command)
 words = command.split()
 on = props.get("%s", "") != "false"
@@ -38,6 +46,27 @@ elif words[0] == "setprop":
     if state.get("refuse"):
         print("Failed to set property"); json.dump(state, open(state_file, "w")); sys.exit(1)
     props[words[1]] = words[2].strip("'")
+elif words[0] == "cat" and words[1] in nodes:
+    value = nodes[words[1]]
+    print(value if value.isdigit() else "none " + " ".join("[%%s]" %% s if s == value else s for s in ("mq-deadline", "kyber", "bfq")))
+elif words[0] == "echo" and words[2] == ">" and words[3] in nodes:
+    if state.get("refuse"):
+        print("Permission denied"); json.dump(state, open(state_file, "w")); sys.exit(1)
+    nodes[words[3]] = words[1]
+elif words[:3] == ["settings", "get", "global"]:
+    print(state["settings"].get(words[3], "null"))
+elif words[:3] == ["settings", "put", "global"]:
+    state["settings"][words[3]] = words[4]
+elif words[:3] == ["settings", "delete", "global"]:
+    state["settings"].pop(words[3], None)
+elif command == "dumpsys SurfaceFlinger --timestats -clear":
+    state["shade"] = 0
+elif command in ("cmd statusbar expand-notifications", "cmd statusbar collapse"):
+    state["shade"] += 60
+elif command == "dumpsys SurfaceFlinger --timestats -dump -maxlayers 0":
+    total = state["shade"]
+    print("SurfaceFlinger TimeStats:\\nLegacy stats are as follows:\\nstatsStart = 1\\ntotalFrames = %%d\\nmissedFrames = %%d\\n"
+          "clientCompositionFrames = 9\\n\\ntotalTimelineFrames = 7" %% (total, total // (2 if nodes["%s"] == "100" else 10)))
 elif command == "dumpsys battery":
     print("Current Battery Service state:\\n  temperature: %%d" %% state["temp"].pop(0) if len(state["temp"]) > 1 else "  temperature: %%d" %% state["temp"][0])
 elif command == "dumpsys thermalservice":
@@ -50,8 +79,12 @@ elif command.startswith("am start -W -n "):
     state["n"] = state.get("n", 0) + 1
     total = (380 if on else 420) + state["n"] %% 3
     print("Starting: Intent {}\\nStatus: ok\\nLaunchState: %%s\\nActivity: x\\nTotalTime: %%d\\nWaitTime: 999\\nComplete" %% (state.get("launch", "COLD"), total))
-elif command.endswith(" reset"):
+elif command.endswith(" reset") or words[0] == "rm":
     pass
+elif words[0] == "chmod":
+    fast = nodes["%s"] == "kyber"
+    print("disk-read read-4k-p50 ms 0.1000\\ndisk-fsync write-4k-p50 ms 0.5000\\n"
+          "disk-busy read-4k-p99 ms %%s\\ndisk-busy-write write-512k MB/s %%s" %% (2 if fast else 9, 400 if fast else 500))
 elif command.startswith("input swipe "):
     state["frame"] = state.get("frame", 0) + 60
 elif command.endswith(" framestats"):
@@ -63,10 +96,14 @@ elif command.endswith(" framestats"):
 else:
     sys.exit("comando inesperado: " + command)
 json.dump(state, open(state_file, "w"))
-''' % (sys.executable, PROP)  # fmt: skip
+''' % (sys.executable, PROBE, PROP, LIMIT, DISK)  # fmt: skip
 ALLOWED = re.compile(rf"getprop [\w.]+|setprop {re.escape(PROP)} '(true|false|)'|dumpsys (battery|thermalservice|display)|"
                      r"am force-stop com\.android\.settings|am start -W -n com\.android\.settings/\.Settings|"
-                     r"dumpsys gfxinfo com\.android\.settings (reset|framestats)|input swipe [\d ]+")  # fmt: skip
+                     r"dumpsys gfxinfo com\.android\.settings (reset|framestats)|input swipe [\d ]+|"
+                     rf"cat ({LIMIT}|{DISK})|echo (50|100|70) > {LIMIT}|echo (kyber|mq-deadline|bfq) > {DISK}|"
+                     rf"chmod 755 {PROBE} && {PROBE} {PROBE}\.dat 256 2|rm -f {PROBE} {PROBE}\.dat|"
+                     rf"settings (get global {BLUR}|put global {BLUR} [01]|delete global {BLUR})|"
+                     r"dumpsys SurfaceFlinger --timestats (-clear|-dump -maxlayers 0)|cmd statusbar (expand-notifications|collapse)")  # fmt: skip
 
 
 class Measure(unittest.TestCase):
@@ -78,11 +115,11 @@ class Measure(unittest.TestCase):
         self.adb.write_text(FAKE)
         self.adb.chmod(0o755)
 
-    def run_tool(self, *args, props=None, **state):
+    def run_tool(self, *args, props=None, option=("--prop", PROP), **state):
         props = {"ro.product.device": "r8q", "ro.boot.em.model": "SM-G780G", "ro.build.version.incremental": "r8q.0123456789ab", **(props or {})}
-        self.state.write_text(json.dumps({"props": props, "commands": [], "temp": [300], **state}))
+        self.state.write_text(json.dumps({"props": props, "nodes": {LIMIT: "50", DISK: "bfq"}, "settings": {}, "commands": [], "temp": [300], **state}))
         r = subprocess.run(
-            [sys.executable, "-B", str(ROOT / "tools/measure.py"), "--adb", str(self.adb), "--alias", "r8q-a", "--ambient", "24", "--prop", PROP,
+            [sys.executable, "-B", str(ROOT / "tools/measure.py"), "--adb", str(self.adb), "--alias", "r8q-a", "--ambient", "24", *option,
              "--settle", "0", "--cool", "0.3", "--out", str(self.csv), "--yes", *args],
             env={**os.environ, "FAKE_STATE": str(self.state)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
         self.after = json.loads(self.state.read_text())
@@ -120,6 +157,27 @@ class Measure(unittest.TestCase):
         self.assertIn("são precisos 2000", out)
         self.assertEqual(self.rows()[-1]["result"], "invalid")
 
+    def test_cortina_e_piso_da_gpu(self):
+        code, out = self.run_tool("--scenario", "shade", "--pairs", "5", "--repeat", "2", option=("--option", "gpu-load-limit"))
+        self.assertEqual(code, 0, out)
+        self.assertEqual({(r["profile"], r["primary_metric"], r["unit"], round(float(r["value"]))) for r in self.rows()},
+                         {("reference", "missed-frames", "jank_pct", 50), ("performance", "missed-frames", "jank_pct", 10)})  # fmt: skip
+        self.assertEqual(self.after["nodes"][LIMIT], "50")
+        self.assertIn(f"echo 100 > {LIMIT}", self.after["commands"])
+        self.assertEqual(self.bench("shade").returncode, 0)
+        code, out = self.run_tool("--scenario", "shade", "--pairs", "1", "--repeat", "1", "--min-frames", "2000", option=("--option", "gpu-load-limit"))
+        self.assertIn("são precisos 2000", out)
+
+    def test_escalonador_do_disco(self):
+        code, out = self.run_tool("--pairs", "1", "--repeat", "1", option=("--option", "io-scheduler"))
+        self.assertEqual(code, 0, out)
+        writes = [c for c in self.after["commands"] if c.startswith("echo")]
+        # A última linha devolve o valor que o aparelho tinha.
+        self.assertEqual(writes, [f"echo {v} > {DISK}" for v in ("mq-deadline", "kyber", "bfq")])
+        code, out = self.run_tool(refuse=True, option=("--option", "io-scheduler"))
+        self.assertEqual((code, self.after["nodes"][DISK]), (2, "bfq"))
+        self.assertIn("precisa de shell root", out)
+
     def test_rodada_invalida(self):
         code, out = self.run_tool("--pairs", "1", "--repeat", "1", launch="WARM")
         self.assertEqual((code, {r["result"] for r in self.rows()}), (0, {"invalid"}), out)
@@ -154,11 +212,62 @@ class Measure(unittest.TestCase):
             (("--component", "a/b;reboot"), "caractere inválido"),
             (("--on", "$(reboot)"), "valores simples"),
             (("--off", "true"), "diferentes"),
+            (("--option", "io-scheduler"), "not allowed with"),
         ):
             with self.subTest(args):
                 code, out = self.run_tool(*args)
                 self.assertEqual((code, self.after["commands"]), (2, []))
                 self.assertIn(message, out)
+
+    def test_disco(self):
+        cc = self.top / "cc"
+        cc.write_text('#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\necho binario > "$2"\n')
+        cc.chmod(0o755)
+        code, out = self.run_tool("--scenario", "disk", "--pairs", "5", "--cc", str(cc), option=("--option", "io-scheduler"))
+        self.assertEqual(code, 0, out)
+        self.assertEqual([r["scenario"] for r in self.rows()[:4]], ["disk-read", "disk-fsync", "disk-busy", "disk-busy-write"])
+        self.assertEqual(self.after["commands"].count(f"rm -f {PROBE} {PROBE}.dat"), 10)
+        # A leitura melhora, mas à custa de gravar 20% mais devagar. Isso não passa.
+        result = self.bench("disk-busy")
+        self.assertEqual(result.returncode, 1, result.stdout.decode())
+        self.assertIn("disk-busy-write/write-512k: piora de -20.0%", result.stdout.decode())
+        code, out = self.run_tool("--scenario", "disk", "--cc", "/nao/existe", option=("--option", "io-scheduler"))
+        self.assertEqual((code, self.after["nodes"][DISK]), (2, "bfq"))
+        self.assertIn("não compilei", out)
+
+    def test_programa_do_disco(self):
+        """O disk_probe.c de verdade, neste computador, com um arquivo pequeno."""
+        cc = shutil.which("cc") or shutil.which("gcc")
+        if not cc:
+            self.skipTest("sem compilador C")
+        probe, data = self.top / "probe", self.top / "dados"
+        subprocess.run([cc, "-O2", "-Wall", "-Wextra", "-Werror", "-pthread", "-o", probe, ROOT / "tools/disk_probe.c"], check=True)
+        run = lambda *args: subprocess.run([probe, *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)  # noqa: E731
+        r = run(data, 4, 1)
+        if b"Invalid argument" in r.stderr:
+            self.skipTest("este sistema de arquivos não aceita O_DIRECT")
+        self.assertEqual(r.returncode, 0, r.stderr.decode())
+        rows = [line.split() for line in r.stdout.decode().splitlines()]
+        self.assertEqual([(s, u) for s, _, u, _ in rows], [("disk-read", "ms"), ("disk-fsync", "ms"), ("disk-busy", "ms"), ("disk-busy-write", "MB/s")])
+        self.assertTrue(all(float(v) > 0 for *_, v in rows), rows)
+        self.assertFalse(data.exists())
+        data.write_text("de outra pessoa")
+        self.assertEqual(run(data, 4, 1).returncode, 1)
+        self.assertEqual(data.read_text(), "de outra pessoa")
+        self.assertEqual(run(data).returncode, 2)
+
+    def test_desfoque_volta_a_nao_ter_valor(self):
+        code, out = self.run_tool("--scenario", "shade", "--pairs", "1", "--repeat", "2", option=("--option", "window-blur"))
+        self.assertEqual(code, 0, out)
+        writes = [c for c in self.after["commands"] if c.startswith("settings") and " get " not in c]
+        self.assertEqual(writes, [f"settings put global {BLUR} 1", f"settings put global {BLUR} 0", f"settings delete global {BLUR}"])
+        self.assertEqual(self.after["settings"], {})
+
+    def test_so_as_opcoes_da_lista(self):
+        for node in ("/sys/class/power_supply/battery/voltage_max", "/proc/sysrq-trigger"):
+            code, out = self.run_tool(option=("--option", node))
+            self.assertEqual((code, self.after["commands"]), (2, []))
+            self.assertIn("invalid choice", out)
 
     def test_quadros(self):
         text = "x\nFlags,IntendedVsync,FrameCompleted,\n0,1000000,9000000,\n8,2000000,99000000,\n0,1000000,9000000,\n---PROFILEDATA---\n0,5,6,\n"

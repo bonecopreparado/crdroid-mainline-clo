@@ -5,26 +5,39 @@
     tools/measure.py --alias r8q-a --ambient 24 --prop vendor.powerhal.r8q.launch --out medidas.csv
     tools/measure.py --alias r8q-a --ambient 24 --prop vendor.powerhal.r8q.interaction \\
         --scenario scroll --out medidas.csv
+    tools/measure.py --alias r8q-a --ambient 24 --option gpu-load-limit --scenario shade --out medidas.csv
     tools/bench.py medidas.csv --base reference --candidate performance --goal app-start
 
 Cenários:
   app-start  abertura a frio, do pedido ao primeiro quadro (TotalTime de am start -W)
   scroll     P95 e P99 do tempo de quadro ao rolar (gfxinfo framestats)
+  shade      quadros que o SurfaceFlinger perde ao abrir e fechar a cortina de notificações
+  disk       leitura de 4 KiB, fsync, e a mesma leitura com outra gravação em andamento.
+             Vira disk-read, disk-fsync, disk-busy e disk-busy-write no CSV. Usa um arquivo
+             de 256 MiB em /data/local/tmp, apagado no fim, e grava alguns GB por rodada
+
+Opções do sistema (--option), com o valor ligado e o desligado:
+  gpu-load-limit  50 e 100: piso de carga da GPU, ou só a decisão do TrustZone
+  io-scheduler    kyber e mq-deadline, no sda
+  window-blur     0 e 1 em disable_window_blurs: o desfoque atrás das janelas
 
 Alterna a ordem a cada par, espera a temperatura voltar ao ponto de partida e marca
 como inválida a rodada com limitação térmica, troca de frequência da tela, abertura
 que não foi a frio ou poucos quadros. Energia fica em branco: nenhum contador do r8q
 foi validado contra um medidor.
 
-Muda no aparelho só a propriedade pedida, que volta ao valor original no fim. Fecha e
-abre o app escolhido e, em scroll, desliza o dedo na tela dele. As propriedades
-vendor.* pedem shell root, que este script não ativa.
+Muda no aparelho só a opção pedida, que volta ao valor original no fim. Fecha e abre o
+app escolhido. Em scroll, desliza o dedo na tela dele. Em shade, zera a contagem de
+quadros do SurfaceFlinger. Fora o window-blur, tudo pede shell root, que este script
+não ativa. O disk compila tools/disk_probe.c com gcc-aarch64-linux-gnu.
 """
 import argparse
 import csv
 import math
 import re
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from statistics import median
@@ -34,6 +47,13 @@ from bench import FIELDS, PAIR_START, good_alias  # noqa: E402
 from collect_logs import Adb, confirm, pick  # noqa: E402
 
 MIN_FRAMES = 200
+PROBE = "/data/local/tmp/r8q-disk-probe"
+# Só estas. Um caminho livre deixaria gravar em tensão, carga e temperatura.
+OPTIONS = {
+    "gpu-load-limit": ("/sys/module/governor_adreno_tz/parameters/busy_percent_max", "50", "100"),
+    "io-scheduler": ("/sys/block/sda/queue/scheduler", "kyber", "mq-deadline"),
+    "window-blur": ("disable_window_blurs", "0", "1"),
+}
 
 
 class Failed(Exception):
@@ -62,12 +82,27 @@ class Device(Adb):
     def refresh(self):
         return round(float(self.find("dumpsys display", r"renderFrameRate (\d+(?:\.\d+)?)")))
 
+    def get(self, name):
+        if name not in OPTIONS:
+            return self.prop(name)
+        place = OPTIONS[name][0]
+        text = self.shell(f"cat {place}" if place.startswith("/") else f"settings get global {place}").strip()
+        chosen = re.search(r"\[([\w-]+)\]", text)  # o disco lista todos: none [mq-deadline] kyber
+        return chosen.group(1) if chosen else text
+
+    def write(self, name, value, timeout=30):
+        place = OPTIONS[name][0] if name in OPTIONS else ""
+        if place.startswith("/"):
+            command = f"echo {value} > {place}"
+        elif place:
+            command = f"settings delete global {place}" if value == "null" else f"settings put global {place} {value}"
+        else:
+            command = f"setprop {name} '{value}'"
+        return self.run(["shell", command], timeout)
+
     def set(self, name, value):
-        try:
-            self.shell(f"setprop {name} '{value}'")
-        except Failed:
-            pass  # o motivo útil é o de baixo
-        if self.prop(name) != value:
+        self.write(name, value)
+        if self.get(name) != value:
             raise Failed(f"{name} não aceitou o valor {value!r}. Ela precisa de shell root: numa build userdebug, ligue "
                          "Depuração com root nas opções do desenvolvedor e rode adb root. Numa build user não há como.")
 
@@ -138,6 +173,43 @@ def scroll(device, args):
     return {("frame-p95", "ms"): percentile(seen.values(), 95), ("frame-p99", "ms"): percentile(seen.values(), 99)}, ""
 
 
+def shade(device, args):
+    device.shell(f"am start -W -n {args.component}", 60)
+    time.sleep(args.settle * 2)
+    device.shell("dumpsys SurfaceFlinger --timestats -clear")
+    for _ in range(args.repeat * 4):
+        for move in ("expand-notifications", "collapse"):
+            device.shell(f"cmd statusbar {move}")
+            time.sleep(args.settle)
+    out = device.shell("dumpsys SurfaceFlinger --timestats -dump -maxlayers 0")
+    total, missed = (re.search(rf"^{name} = (\d+)", out, re.M) for name in ("totalFrames", "missedFrames"))
+    if not total or not missed:
+        raise Failed("o SurfaceFlinger não devolveu a contagem de quadros. O formato da saída mudou.")
+    total, missed = int(total.group(1)), int(missed.group(1))
+    if total < args.min_frames:
+        return {}, f"só {total} quadros, são precisos {args.min_frames}"
+    # Meio quadro a mais, para zero perdido não virar divisão por zero na comparação.
+    return {("missed-frames", "jank_pct"): 100 * (missed + 0.5) / (total + 1)}, ""
+
+
+def disk(device, args):
+    with tempfile.TemporaryDirectory(prefix="r8q-disk-") as tmp:
+        built = Path(tmp) / "probe"
+        try:
+            subprocess.run([args.cc, "-static", "-O2", "-pthread", "-o", built, Path(__file__).with_name("disk_probe.c")], check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            raise Failed(f"não compilei o disk_probe.c: {e}") from e
+        code, out, _ = device.run(["push", str(built), PROBE], 60)
+    if code != 0:
+        raise Failed("adb push: " + out.decode("utf-8", "replace").strip()[:200])
+    try:
+        out = device.shell(f"chmod 755 {PROBE} && {PROBE} {PROBE}.dat 256 2", 120)
+    finally:
+        device.run(["shell", f"rm -f {PROBE} {PROBE}.dat"], 30)
+    rows = [line.split() for line in out.splitlines()]
+    return {(metric, unit, scenario): float(value) for scenario, metric, unit, value in rows}, ""
+
+
 def cool(device, target, limit):
     stop = time.monotonic() + limit
     while True:
@@ -149,16 +221,19 @@ def cool(device, target, limit):
         time.sleep(min(10, limit / 10))
 
 
+SCENARIOS = {"app-start": app_start, "scroll": scroll, "shade": shade, "disk": disk}
+
+
 def measure(device, args, sha, write):
-    scenario = {"app-start": app_start, "scroll": scroll}[args.scenario]
-    original, start, bad = device.prop(args.prop), None, 0
+    scenario = SCENARIOS[args.scenario]
+    original, start, bad = device.get(args.option), None, 0
     try:
         for run in range(args.first_run, args.first_run + args.pairs):
             order = [("reference", args.off), (args.candidate, args.on)]
             for profile, value in order if run % 2 else reversed(order):
                 begin = cool(device, start, args.cool)
                 start = begin if start is None else start
-                device.set(args.prop, value)
+                device.set(args.option, value)
                 hz = device.refresh()
                 values, why = scenario(device, args)
                 end = device.temperature()
@@ -167,13 +242,13 @@ def measure(device, args, sha, write):
                 if not why and device.refresh() != hz:
                     why = "a frequência da tela mudou"
                 bad += bool(why)
-                print(f"par {run} {profile}: " + (why or ", ".join(f"{m} {v:.1f} {u}" for (m, u), v in values.items())))
-                for (metric, unit), number in (values or {("nenhuma", "ms"): 0}).items():
-                    write(dict(build_sha=sha, profile=profile, device_alias=args.alias, scenario=args.scenario, run=run, refresh_hz=hz,
+                print(f"par {run} {profile}: " + (why or ", ".join(f"{m} {v:.3g} {u}" for (m, u, *_), v in values.items())))
+                for (metric, unit, *own), number in (values or {("nenhuma", "ms"): 0}).items():
+                    write(dict(build_sha=sha, profile=profile, device_alias=args.alias, scenario=own[0] if own else args.scenario, run=run, refresh_hz=hz,
                                ambient_c=args.ambient, start_temp_c=begin, end_temp_c=end, primary_metric=metric, unit=unit,
                                value=f"{number:.3f}", energy_mwh="", trace_id="", result="invalid" if why else "ok"))  # fmt: skip
     finally:
-        device.run(["shell", f"setprop {args.prop} '{original}'"], 10)
+        device.write(args.option, original, 10)
     return bad
 
 
@@ -181,11 +256,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--alias", required=True, help="apelido do aparelho, nunca o número de série")
     ap.add_argument("--ambient", type=float, required=True, help="temperatura do ambiente, em °C")
-    ap.add_argument("--prop", required=True, help="propriedade que liga e desliga a opção")
-    ap.add_argument("--on", default="true")
-    ap.add_argument("--off", default="false")
+    option = ap.add_mutually_exclusive_group(required=True)
+    option.add_argument("--prop", help="propriedade que liga e desliga a opção")
+    option.add_argument("--option", choices=OPTIONS, help="opção do sistema, da lista acima")
+    ap.add_argument("--on", help="padrão: true, ou o valor da lista acima")
+    ap.add_argument("--off", help="padrão: false, ou o valor da lista acima")
     ap.add_argument("--candidate", default="performance", help="nome do perfil com a opção ligada")
-    ap.add_argument("--scenario", choices=["app-start", "scroll"], default="app-start")
+    ap.add_argument("--scenario", choices=SCENARIOS, default="app-start")
     ap.add_argument("--component", default="com.android.settings/.Settings")
     ap.add_argument("--pairs", type=int, default=5)
     ap.add_argument("--first-run", type=int, default=1, help="para continuar um CSV")
@@ -196,11 +273,15 @@ def main():
     ap.add_argument("--build-sha")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--adb", default="adb")
+    ap.add_argument("--cc", default="aarch64-linux-gnu-gcc", help="compilador do cenário disk")
     ap.add_argument("--serial")
     ap.add_argument("--yes", action="store_true", help="não pergunta antes de começar")
     args = ap.parse_args()
+    _, on, off = OPTIONS.get(args.option, ("", "true", "false"))
+    args.option = args.option or args.prop
+    args.on, args.off = on if args.on is None else args.on, off if args.off is None else args.off
     # Estes valores entram em comandos no aparelho.
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.prop) or not re.fullmatch(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+", args.component):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.option) or not re.fullmatch(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+", args.component):
         ap.error("propriedade ou componente com caractere inválido")
     if not all(re.fullmatch(r"[A-Za-z0-9_.-]*", v) for v in (args.on, args.off)) or args.on == args.off:
         ap.error("--on e --off têm de ser valores simples e diferentes")
