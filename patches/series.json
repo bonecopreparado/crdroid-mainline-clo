@@ -56,6 +56,32 @@
           "test": "compilado: o DTB gerado tem as frequências, os níveis e a máscara do fusível do v7.4, iguais aos de kona-v2-gpu.dtsi. Não testado no aparelho.",
           "revert": "Volta à tabela de 680 MHz. Pode travar a GPU ou corromper a imagem em unidades que não foram selecionadas para isso.",
           "sha256": "506187f0206c24cbf1d3d9b313ae412d193d72b3d9e899d237621826fe287ad8"
+        },
+        {
+          "file": "0004-power-supply-max77705-Follow-the-battery-temperature.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Nada no fork nem no Android parava a carga pela temperatura da bateria: eram 3 A com ela congelada ou a 55 °C. O temporizador de carga e o watchdog do chip também ficam desligados.",
+          "test": "testado no host (QEMU): tests/vm roda o driver contra um MAX77705 virtual. São 24 casos de limite, folga, sensor com falha, cabo solto e carga sem fio. O driver original falha em 18 deles. Não testado no aparelho.",
+          "revert": "O telefone volta a carregar com 3 A em qualquer temperatura. Só reverta para comparar, com alguém por perto.",
+          "sha256": "3ee2e801784a22e2bba6c8ab7a245dfaff3698cae2e7f096d40f12cf891a7ecb"
+        },
+        {
+          "file": "0005-arm64-dts-qcom-sm8250-samsung-r8q-Describe-the-batte.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O driver só limita a carga se o DTS descrever a bateria. Os valores são os da Samsung para este aparelho: para a 0 e a 50 °C, devagar abaixo de 15 e acima de 42 °C.",
+          "test": "compilado: o DTB gerado tem os quatro valores e passa no esquema simple-battery. No aparelho: dmesg mostra battery at N/10 C, e o valor deve bater com o de dumpsys battery.",
+          "revert": "Sem os limites no DTS o driver volta a carregar com 3 A em qualquer temperatura.",
+          "sha256": "e6d5d52f2b300cf46649ae4b47e2186033025d00c5c94175a26611e929880c52"
         }
       ]
     },
@@ -247,7 +273,20 @@
           "sha256": "620350a8d3d5d0463b7c86a3b36dbae272b8cc2003848131d33c96d4d013002e"
         },
         {
-          "file": "0012-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0012-r8q-sepolicy-Label-the-wakeup-source-of-the-charger.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Com o patch de temperatura, o carregador registra uma fonte de despertar nova. Sem rótulo, o SystemSuspend não a lê e enche o log de negações.",
+          "test": "A política compila com tools/check_sepolicy.py. No aparelho: ls -Z do nó deve dar sysfs_wakeup.",
+          "revert": "Sem efeito na carga. Voltam as negações no log.",
+          "sha256": "102ff66fa46027df06d114e2a77cb6dff4cfcde48479b2bfb387f90285b612c8"
+        },
+        {
+          "file": "0013-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -261,10 +300,10 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "0bac280fa1943af38ba1517666cf7e016cf07d6256b4287b30cbcd4cb042ccb8"
+          "sha256": "12178e74c503813adfcc98a99f2334620f3e8e9561e9543b55de04406850dea1"
         },
         {
-          "file": "0013-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "file": "0014-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
           "group": "power-hints",
           "decision": "opcional",
           "origin": {
@@ -274,7 +313,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "ceecec867a6848c691bb4dc54775feb78ef89a70bbbc7d9180b1678411a86b37"
+          "sha256": "7045dda063536b618a9fd7b4e83f21126c7616d01c96ec2786560826fb02a2d4"
         }
       ]
     },

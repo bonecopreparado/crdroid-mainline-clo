@@ -55,6 +55,13 @@ def cpio(entries):
     return bytes(out)
 
 
+def build_module(tmp, args, name):
+    src = tmp / name
+    shutil.copytree(HERE / name, src)
+    run(["make", "-C", args.kernel_out.resolve(), f"M={src}", "ARCH=arm64", "LLVM=1", "LLVM_IAS=1", "modules"])
+    return src
+
+
 def build_initramfs(tmp, args):
     init = tmp / "init"
     run([args.cc, "-O1", "-static", "-Wall", "-o", init, HERE / "init.c"])
@@ -64,15 +71,17 @@ def build_initramfs(tmp, args):
         run(["secilc", "-o", policy, "-f", os.devnull, HERE / "policy.cil"])
         entries.append(("policy", 0o100644, policy.read_bytes()))
     if args.modules:
-        probe = tmp / "probe"
-        shutil.copytree(HERE / "probe", probe)
-        run(["make", "-C", args.kernel_out.resolve(), f"M={probe}", "ARCH=arm64", "LLVM=1", "LLVM_IAS=1", "modules"])
-        ko = probe / "probe.ko"
+        ko = build_module(tmp, args, "probe") / "probe.ko"
         entries.append(("mod/valido.ko", 0o100644, ko.read_bytes()))
         for variant in ("vermagic", "crc", "sem-crc"):
             out = tmp / f"{variant}.ko"
             run([sys.executable, HERE / "corrupt_module.py", ko, variant, out])
             entries.append((f"mod/{variant}.ko", 0o100644, out.read_bytes()))
+        driver = args.kernel_out / "drivers/power/supply/max77705_charger.ko"
+        if driver.exists():
+            fake = build_module(tmp, args, "charger") / "fake_charger.ko"
+            entries.append(("chg", 0o40755, b""))
+            entries += [(f"chg/{ko.name}", 0o100644, ko.read_bytes()) for ko in (driver, fake)]
     path = tmp / "initramfs.cpio"
     path.write_bytes(cpio(entries))
     return path

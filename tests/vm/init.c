@@ -12,6 +12,8 @@
 #include <linux/android/binderfs.h>
 #include <linux/bpf.h>
 #include <linux/dma-heap.h>
+#include <linux/i2c.h>
+#include <linux/i2c-dev.h>
 #include <linux/userfaultfd.h>
 #include <poll.h>
 #include <sched.h>
@@ -372,6 +374,182 @@ static void test_modules(void)
 	}
 	if (d)
 		closedir(d);
+}
+
+/* ------------------------------------------------- temperatura da bateria */
+
+/*
+ * O driver real do carregador contra um chip de mentira. Os limites do DTS são
+ * 0 a 50 graus para carregar e 15 a 42 para carregar com corrente cheia, com
+ * 2 graus de folga para voltar.
+ */
+#define FAKE "/sys/module/fake_charger/parameters"
+#define CHG "/sys/bus/i2c/devices/9-0069"
+#define NO_TEMP "-2147483648"
+enum { INT_OK = 0xb2, DETAILS_01 = 0xb4, MODE = 0xb7, CURRENT = 0xb9, FLOAT = 0xbb };
+enum { WIRELESS = 5, CABLE = 6 };
+
+struct chg_state {
+	int mode, ma, mv;
+};
+
+static const struct chg_state full = { 5, 3000, 4350 }, cold = { 5, 350, 4350 },
+	warm = { 5, 1500, 4150 }, stopped = { 4 };
+static int chg_fd;
+
+static int chg_reg(int reg, int value)
+{
+	union i2c_smbus_data data = { .byte = value };
+	struct i2c_smbus_ioctl_data io = {
+		.read_write = value < 0 ? I2C_SMBUS_READ : I2C_SMBUS_WRITE,
+		.command = reg, .size = I2C_SMBUS_BYTE_DATA, .data = &data,
+	};
+
+	return ioctl(chg_fd, I2C_SMBUS, &io) ? -errno : data.byte;
+}
+
+static struct chg_state chg_now(void)
+{
+	int cv = chg_reg(FLOAT, -1) & 0x3f;
+
+	return (struct chg_state){ chg_reg(MODE, -1) & 0xf, (chg_reg(CURRENT, -1) & 0x3f) * 50,
+				   cv <= 4 ? 4000 + cv * 50 : 4160 + cv * 10 };
+}
+
+/* Com a carga parada, corrente e tensão programadas não importam. */
+static int chg_is(struct chg_state now, struct chg_state want)
+{
+	return now.mode == want.mode && (want.mode == 4 || (now.ma == want.ma && now.mv == want.mv));
+}
+
+/* Muda a temperatura e espera. O driver mede sozinho a cada 10 s; irq antecipa. */
+static void chg_expect(const char *name, const char *temp, int irq, struct chg_state want)
+{
+	struct chg_state now;
+	int tries = irq < 0 ? 130 : 5;
+
+	put(FAKE "/temp", temp);
+	if (irq >= 0) {
+		put(FAKE "/irq", irq == CABLE ? "6" : "5");
+		usleep(300000);
+	}
+	while (!chg_is(now = chg_now(), want) && tries--)
+		usleep(100000);
+	CHECK(name, chg_is(now, want), "%s/10 graus: modo=%#x %d mA %d mV, esperado modo=%#x %d mA %d mV",
+	      temp, now.mode, now.ma, now.mv, want.mode, want.ma, want.mv);
+}
+
+static int chg_insmod(const char *path, const char *params)
+{
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	int rc = syscall(__NR_finit_module, fd, params, 0) ? -errno : 0;
+
+	close(fd);
+	return rc;
+}
+
+static int chg_start(const char *params)
+{
+	int rc = chg_insmod("/chg/fake_charger.ko", params);
+
+	if (!rc)
+		rc = chg_insmod("/chg/max77705_charger.ko", "");
+	chg_fd = open("/dev/i2c-9", O_RDWR | O_CLOEXEC);
+	if (!rc && ioctl(chg_fd, I2C_SLAVE_FORCE, 0x69))
+		rc = -errno;
+	return rc;
+}
+
+static void chg_stop(void)
+{
+	close(chg_fd);
+	syscall(__NR_delete_module, "max77705_charger", O_NONBLOCK);
+	syscall(__NR_delete_module, "fake_charger", O_NONBLOCK);
+}
+
+static int chg_awake(void)
+{
+	char path[300];
+	DIR *d = opendir(CHG "/wakeup");
+	struct dirent *e;
+	int active = -1;
+
+	while (d && (e = readdir(d)))
+		if (!strncmp(e->d_name, "wakeup", 6)) {
+			snprintf(path, sizeof(path), CHG "/wakeup/%s/active_time_ms", e->d_name);
+			active = atoi(get(path)) > 0;
+		}
+	if (d)
+		closedir(d);
+	return active;
+}
+
+static void test_charger(void)
+{
+	const char *current = "/sys/class/power_supply/max77705-charger/constant_charge_current";
+	int rc, awake, asleep;
+
+	if (access("/chg/max77705_charger.ko", R_OK)) {
+		result("carga", "SKIP", "kernel sem o módulo do carregador");
+		return;
+	}
+	rc = chg_start("");
+	if (rc) {
+		result("carga", "FAIL", "rc=%d", rc);
+		return;
+	}
+	chg_expect("carga-normal", "250", CABLE, full);
+	awake = chg_awake();
+
+	chg_expect("carga-quente-sem-irq", "430", -1, warm);
+	put(current, "3000000");
+	chg_expect("carga-quente-pedido-3A", "430", CABLE, warm);
+	chg_expect("carga-parada-50", "500", CABLE, stopped);
+	chg_expect("carga-parada-folga", "480", CABLE, stopped);
+	put(CHG "/bypass_charging", "0");
+	chg_expect("carga-parada-bypass", "550", CABLE, stopped);
+	chg_expect("carga-parada-sem-sensor", NO_TEMP, CABLE, stopped);
+	chg_reg(INT_OK, 0);
+	chg_expect("carga-parada-cabo-solto", "550", CABLE, stopped);
+	chg_reg(INT_OK, 1 << CABLE);
+	chg_expect("carga-volta-devagar", "479", CABLE, warm);
+	chg_expect("carga-quente-folga", "400", CABLE, warm);
+	chg_expect("carga-volta-normal", "399", CABLE, full);
+
+	chg_expect("carga-fria", "149", CABLE, cold);
+	chg_expect("carga-parada-0", "-1", CABLE, stopped);
+	chg_expect("carga-parada-0-folga", "19", CABLE, stopped);
+	chg_expect("carga-volta-fria", "20", CABLE, cold);
+	chg_expect("carga-fria-folga", "169", CABLE, cold);
+	chg_expect("carga-fria-normal", "170", CABLE, full);
+	chg_expect("carga-sem-sensor", NO_TEMP, CABLE, cold);
+
+	chg_reg(INT_OK, 1 << WIRELESS);
+	chg_expect("carga-sem-fio-45", "450", WIRELESS, stopped);
+	chg_expect("carga-sem-fio-43", "429", WIRELESS, warm);
+	chg_reg(INT_OK, 1 << CABLE);
+
+	put(CHG "/bypass_charging", "1");
+	chg_expect("carga-bypass", "250", CABLE, stopped);
+	put(CHG "/bypass_charging", "0");
+	put(current, "1000000");
+	chg_expect("carga-pedido-1A", "250", CABLE, (struct chg_state){ 5, 1000, 4350 });
+
+	chg_reg(DETAILS_01, 4);
+	put(FAKE "/irq", "6");
+	usleep(300000);
+	asleep = chg_awake();
+	CHECK("carga-suspensao", awake == 1 && asleep == 0,
+	      "acordado carregando=%d com a bateria cheia=%d", awake, asleep);
+	chg_stop();
+
+	/* Uma bateria sem limites no DTS continua como antes. */
+	rc = chg_start("limits=0");
+	if (rc)
+		result("carga-sem-limites", "FAIL", "rc=%d", rc);
+	else
+		chg_expect("carga-sem-limites", "550", CABLE, full);
+	chg_stop();
 }
 
 /* -------------------------------------------------- memória compartilhada */
@@ -762,6 +940,7 @@ int main(void)
 	test_shared_memory();
 	test_resources();
 	test_usb();
+	test_charger();
 	test_modules();
 	test_switch_root();
 

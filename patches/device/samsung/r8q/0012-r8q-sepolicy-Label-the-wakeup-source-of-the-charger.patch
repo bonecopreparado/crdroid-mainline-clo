@@ -1,0 +1,26 @@
+From 19bc15ac8021beed90bdb33778fdd4535a32bce9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 06:02:31 +0000
+Subject: [PATCH] r8q: sepolicy: Label the wakeup source of the charger
+
+The charger driver now keeps the phone awake while the battery charges, to
+follow its temperature. That registers a wakeup source on the I2C device,
+which SystemSuspend reads for its statistics.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ sepolicy/vendor/genfs_contexts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index 453f1a8116591ab7325fbcb490d99b090d90391a..9981857b09bc6668e5615dd7b6a0782e7e745cf5 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -45,6 +45,7 @@ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0036/ma
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0036/max77705-battery.2.auto/power_supply/max170xx_battery/wakeup	u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0066/wakeup					u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0069/power_supply/max77705-charger/wakeup	u:object_r:sysfs_wakeup:s0
++genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/980000.i2c/i2c-0/0-0069/wakeup					u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/994000.i2c/i2c-5/5-0020/wakeup					u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/9c0000.geniqup/994000.i2c/i2c-5/5-0049/wakeup					u:object_r:sysfs_wakeup:s0
+ genfscon sysfs /devices/platform/soc@0/a6f8800.usb/wakeup	u:object_r:sysfs_wakeup:s0
