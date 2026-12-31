@@ -372,3 +372,8 @@ n,sha,author,series,added,removed,subject
 371,bd7e45b088c66d50456ae5bde3b20636a0bb8460,s-k-y.e,dts,11,1,arm64: dts: qcom: sm8250-samsung-r8q: Power the main microphone
 372,840c063c9378459b9e0f88a01fd6b5137cd756bf,s-k-y.e,dts-memoria,7,0,arm64: dts: qcom: sm8250-samsung-r8q: Support the stock bootloader
 373,cb117b4283a5a5302975430a9eddfed0175b78aa,s-k-y.e,semente,5,1,of: fdt: Ignore an all-zero rng-seed
+374,4f698571c24f466cdd5fa46e0020eefd149194eb,s-k-y.e,wifi,18,2,wifi: ath11k: tolerate cleanup after a failed recovery
+375,8a77366869fd7f9a583249f38e8799d3ec28e0c9,s-k-y.e,wifi,105,24,wifi: ath11k: retry when the firmware fails to restart
+376,f66cd90304bf8880b72b65a38741e5c2a7518737,s-k-y.e,usb-c,46,8,usb: typec: max77705: do not take a headset for a charger
+377,65e8ed332020fa1a55a9f7dd97625f2d9f953b2d,s-k-y.e,gpu-dcvs,30,1,devfreq: adreno_tz: raise the clock before frames are missed
+378,34236e8822022619f35dcd132e6f55270078b18b,s-k-y.e,audio,545,6,ASoC: qcom: q6asm: Add the equalizer of the audio DSP

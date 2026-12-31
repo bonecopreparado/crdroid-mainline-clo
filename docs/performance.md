@@ -16,7 +16,7 @@ Os três saem do mesmo código. Para montar o `performance`:
 R8Q_GROUPS="shader-cache power-hints" tools/build_rom.sh ~/r8q
 ```
 
-Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a build userdebug:
+Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a build userdebug. A última já vem ligada na série `base`:
 
 | Opção | Chave | Desligada em |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a
 | Dica ao abrir app | `vendor.powerhal.r8q.launch` | `false` |
 | Dica ao tocar na tela | `vendor.powerhal.r8q.interaction` | `false` |
 | Dica ao carregar jogo | `vendor.powerhal.r8q.game_loading` | `false` |
+| [Piso de carga da GPU](#o-piso-da-gpu) | `/sys/module/governor_adreno_tz/parameters/busy_percent_max` | `100` |
 
 ### O que cada pacote faz
 
@@ -45,7 +46,7 @@ Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a
 | Operação | Motivo |
 | --- | --- |
 | Desempenho sustentado e fixo | Precisa de frequências que o aparelho aguente por meia hora. Sem a curva de temperatura, qualquer número seria chute |
-| Piso de frequência da GPU | A câmera já é dona de `min_freq`. Dois donos desfazem o trabalho um do outro |
+| Frequência mínima da GPU pedida pelo HAL | A câmera já é dona de `min_freq`. Dois donos desfazem o trabalho um do outro |
 | Sessão de tempo de quadro (ADPF) | Nenhum dos dois HALs tem algo útil a fazer com ela no r8q |
 | Overclock, undervolt e desligar limite de temperatura | Fora do projeto |
 
@@ -85,6 +86,7 @@ Todos estão compilados e todos ficam. A coluna do meio é relato do autor no co
 | --- | --- | --- |
 | `9b31c1fc604e` e `0638e722c4d5`: 60 e 120 Hz sem apagar a tela | Oito trocas no painel EA8079B, menos de 2 ms cada. O S6E3FC3 não foi testado | Tela preta ou piscada na troca, por painel. Consumo rolando e parado |
 | `c67732e66205`: GPU volta para `simple_ondemand` se o TrustZone recusar | Nada medido | Qual governador ficou. Só há comparação se os dois existirem |
+| `65e8ed332020`: GPU sobe quando passa de 50% de carga | Quadros perdidos na cortina caem de 40 a 47% para 10%, com a tabela antiga da GPU | [O piso da GPU](#o-piso-da-gpu), na cortina e em jogo longo |
 | `3b2521c5674a`: GPU dorme após 80 ms | Pausas acima de 66 ms já a faziam dormir | Consumo com a tela parada, contra engasgo ao voltar a rolar |
 | `0a30180e080e`: UFS acelera com 25% de carga | Leituras de 4 KiB não chegavam à velocidade cheia | Leitura aleatória em fila curta e consumo em repouso |
 | `9128696c4bcc`: sem WriteBooster na `KLUDG4UHDB-B2D1` | A memória anuncia e recusa o recurso | Nada. É correção, não opção |
@@ -99,7 +101,7 @@ O [kernel-7.4.md](kernel-7.4.md#tensões-e-frequências) tem mais um candidato: 
 | Área | O que já dá para testar | O que falta para decidir |
 | --- | --- | --- |
 | Toque e abertura de apps | `power-hints`, com `measure.py` | Um trace que mostre espera na fila da CPU. Sem ela, a dica só gasta energia |
-| GPU, 120 Hz e jogos | `shader-cache` | Painel, governador em uso e sessões de 30 minutos |
+| GPU, 120 Hz e jogos | `shader-cache` e o [piso da GPU](#o-piso-da-gpu) | Painel, governador em uso e sessões de 30 minutos |
 | Memória | Nada pronto. MGLRU e zram já estão ligados | PSI, refaults e mortes pelo LMKD em uso real. Depois, uma variável por vez |
 | UFS | Nada pronto | Leitura em fila curta, `fsync` e consumo, com arquivo descartável |
 | Suspensão e rede | Nada a ligar: são correções | Tempo de retomada, sono profundo e despertares |
@@ -172,6 +174,24 @@ Regras de aceite, escritas no código da ferramenta:
 - Outra métrica até −2% e temperatura final até +2 °C.
 
 Nenhum contador de energia do r8q foi conferido contra um medidor. Até alguém fazer isso, nada entra no `daily` por este caminho, só no `performance`.
+
+### O piso da GPU
+
+Desde 31 de dezembro o kernel não deixa a GPU passar de 50% de carga, mesmo que o TrustZone peça menos. Isso ajuda a cortina de notificações e pode atrapalhar um jogo longo, se esquentar mais. [Os números do autor não valem aqui](kernel-7.4.md#o-piso-da-gpu). Meça os dois jeitos:
+
+```bash
+tools/measure.py --alias r8q-a --ambient 24 --option gpu-load-limit --scenario shade --out medidas.csv
+```
+
+```bash
+tools/bench.py medidas.csv --base reference --candidate performance --goal shade
+```
+
+Para jogo, faça as [sessões longas](#sessões-longas) com o piso e sem ele. Com root, isto o desliga até reiniciar:
+
+```bash
+adb shell 'echo 100 > /sys/module/governor_adreno_tz/parameters/busy_percent_max'
+```
 
 ### Sessões longas
 

@@ -216,7 +216,7 @@ Diminuir o nível de um log não corrige nada.
 
 Só faça bisect entre duas versões que você consegue repetir.
 
-- **Kernel.** O fork é uma linha reta de 373 commits, do `v7.4` a `cb117b4283a5`. O suporte ao bootloader da Samsung é o commit 372. Em qualquer ponto antes dele, aplique `840c063c9378` por cima, senão o aparelho não inicia e o bisect acusa o commit errado. Pode haver conflito no DTS.
+- **Kernel.** O fork é uma linha reta de 378 commits, do `v7.4` a `34236e882202`. Os cinco últimos são de 31 de dezembro: a branch `r8q-7.4-bringup` para antes deles, em `cb117b4283a5`. O suporte ao bootloader da Samsung é o commit 372. Em qualquer ponto antes dele, aplique `840c063c9378` por cima, senão o aparelho não inicia e o bisect acusa o commit errado. Pode haver conflito no DTS.
 - **Módulos.** Kernel e módulos são trocados juntos. Um `boot.img` novo com o `vendor_dlkm` antigo não carrega os módulos.
 - **Correções deste repositório.** `tools/patches.py revert --project` desfaz a série de um projeto.
 - **ROM.** Compile dois manifestos de `manifests/lock`. O [check_remotes.py](../tools/check_remotes.py) mostra o que andou desde a trava.

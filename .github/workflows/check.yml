@@ -63,9 +63,10 @@ jobs:
           python3 tests/product/run.py "$RUNNER_TEMP/produto" \
             --group udfps --group camera-labels --group ims --group shader-cache --group power-hints
 
-      - name: Testa no host a digital, o modem e o Wi-Fi, já com a série
+      - name: Testa no host a digital, o modem, o Wi-Fi e a GPU, já com a série
         run: |
           ws=$RUNNER_TEMP/produto/ws
           tests/fingerprint/run.sh "$ws/device/samsung/r8q"
           tests/sahara/run.sh "$ws/device/samsung/r8q"
           tests/wifi/run.sh "$ws/packages/modules/Wifi"
+          tests/gpu_governor/run.sh "$ws/kernel/mainline/sm8250"

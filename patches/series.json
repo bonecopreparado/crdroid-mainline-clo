@@ -11,7 +11,7 @@
   "projects": [
     {
       "path": "kernel/mainline/sm8250",
-      "base": "cb117b4283a5a5302975430a9eddfed0175b78aa",
+      "base": "34236e8822022619f35dcd132e6f55270078b18b",
       "patches": [
         {
           "file": "0001-module-Restore-the-vermagic-and-symbol-version-check.patch",
@@ -147,6 +147,20 @@
           "test": "testado no host (QEMU): com o DTB do aparelho e um PMIC virtual, reiniciar para o recovery grava 1 nos bits que o kernel da Samsung usa. Sem o patch, nada é gravado. Não testado no aparelho.",
           "revert": "Um erro fatal do init volta a virar reinício infinito. adb reboot recovery continua deixando o recado na misc.",
           "sha256": "1cf37ee2ae60b6c640b356e452a24466cf1218b4042c5ddb5aaa721f787c0c24"
+        },
+        {
+          "file": "0011-devfreq-adreno_tz-Let-the-load-limit-be-changed-at-r.patch",
+          "group": "base",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O governador da GPU passou a subir o relógio quando a carga passa de 50%. O autor mediu a cortina de notificações e nenhum jogo. Em jogo, um piso assim pode gastar mais e esquentar antes. A mudança só cria uma chave para comparar os dois sem outra build.",
+          "test": "testado no host: tests/gpu_governor/run.sh roda a função do kernel com as frequências do DTS. Com 50 ela devolve o menor degrau que deixa a carga em até 50%, com 100 devolve a decisão ao TrustZone. No aparelho: tools/measure.py --option gpu-load-limit compara 50 e 100.",
+          "revert": "O limite volta a ser fixo em 50% e comparar passa a exigir outra build. O comportamento não muda.",
+          "base_reason": "Sozinho não muda nada: o limite continua em 50%. Em um grupo à parte, comparar 50 com 100 pediria outra build, que é o que ele evita.",
+          "sha256": "ac1ed1c135dba34a043e069294887741569f5caf2d916ae93bc6155b54c47705"
         }
       ]
     },

@@ -2,7 +2,7 @@
 
 **Situação em 2026-12-31**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 67 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 68 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
 **O que não existe:** uma build da ROM e um telefone em que ela tenha iniciado.
 
@@ -90,7 +90,7 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 
 | Projeto | Branch | Commit | Patches |
 | --- | --- | --- | --- |
-| `kernel/mainline/sm8250` | `vanadium/mainline` | `cb117b4283a5` | 10 |
+| `kernel/mainline/sm8250` | `vanadium/mainline` | `34236e882202` | 11 |
 | `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
 | `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
 | `device/samsung/r8q` | `lineage-24.0` | `8130e2269041` | 21 |
@@ -109,7 +109,7 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 | Manifesto da ROM | `crdroidandroid/android`, `17.0`, `ab72818a7c91` |
 | `vendor/lineage` | `crdroidandroid/android_vendor_crdroid`, `17.0`, `0e8f5c74b6a1` |
 | Tag do AOSP | `android-17.0.0_r1` |
-| Kernel | v7.4 (`87b69755cfd3`) mais 373 commits do fork mais 10 daqui |
+| Kernel | v7.4 (`87b69755cfd3`) mais 378 commits do fork mais 11 daqui |
 | Firmware | `android_vendor_samsung_r8q-firmware`, `6e305f4ec094`. Não vai para este repositório |
 
 O que cada patch faz, de onde veio e como desfazer está em [PORTS.md](../research/PORTS.md).
@@ -151,6 +151,7 @@ Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A at
 | Digital | 22 verificações com ASan e 22 com TSan, 0 falhas. O original falha em 7 | `tests/fingerprint/run.sh` |
 | Modem, Wi-Fi, energia e shaders | 0 falhas, e o original falha em cada um | `run.sh` em `tests/sahara`, `tests/wifi`, `tests/power_hal` e `tests/shader_cache` |
 | Dicas de energia | 20 verificações, 0 falhas | `tests/power_hints/run.sh` |
+| Piso de carga da GPU | A conta do kernel, com os degraus de cada classe de chip, 0 falhas | `tests/gpu_governor/run.sh` |
 
 ## O que não rodou
 

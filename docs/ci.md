@@ -6,7 +6,7 @@
 
 | Workflow | Quando | Máquina | O que confere | O que não confere |
 | --- | --- | --- | --- | --- |
-| `check` | Todo PR e todo push na `main` | Do GitHub | Manifesto, séries, ferramentas e fixtures boas e ruins, sem rede. O produto resolvido, e a digital, o modem e o Wi-Fi no host | Que a ROM compila |
+| `check` | Todo PR e todo push na `main` | Do GitHub | Manifesto, séries, ferramentas e fixtures boas e ruins, sem rede. O produto resolvido, e a digital, o modem, o Wi-Fi e o piso da GPU no host | Que a ROM compila |
 | `remotes` | Segunda-feira e a pedido | Do GitHub | Se os commits fixados ainda existem | Pode falhar por limite de acesso, sem defeito daqui |
 | `build` | Só a pedido, em branch protegida | Sua, com o rótulo `r8q-build` | Tudo: sincroniza, compila e confere as imagens | Que a ROM inicia no telefone |
 

@@ -1,23 +1,44 @@
 # Linux 7.4 no r8q
 
-O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 373 commits em sequência, sem merges. Esta página diz de onde vem cada série, o que ela pode quebrar, o que foi decidido e como foi testado. A lista commit por commit está em [kernel-7.4-commits.csv](../research/kernel-7.4-commits.csv).
+O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 378 commits em sequência, sem merges. Esta página diz de onde vem cada série, o que ela pode quebrar, o que foi decidido e como foi testado. A lista commit por commit está em [kernel-7.4-commits.csv](../research/kernel-7.4-commits.csv).
 
 **Situação em 2026-12-31**
 
 - Compila com a configuração diária sem nenhum aviso: `Image`, DTB, DTBO e 275 módulos.
-- Dez correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip e a carga passa a respeitar a temperatura da bateria. Um boot que falha agora vai para o recovery, e um recovery com o kernel da Samsung consegue ler o console da última execução.
-- Na VM, o kernel corrigido passa nas 99 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 30 de 95.
+- Dez correções e uma chave de teste deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip e a carga passa a respeitar a temperatura da bateria. Um boot que falha agora vai para o recovery, e um recovery com o kernel da Samsung consegue ler o console da última execução.
+- Na VM, o kernel corrigido passa nas 99 verificações, inclusive compilado com KASAN e lockdep. O fork em `cb117b4283a5`, sem as correções, falha em 30 de 95.
 - O KASLR está ligado na configuração e mesmo assim não funciona neste aparelho, porque o bootloader entrega a semente zerada.
 - **Nenhum kernel deste repositório iniciou em um aparelho.** Quando o resultado vem do autor do commit, o texto diz "o autor relata".
 
 | Fonte | Valor |
 |---|---|
 | Base | [v7.4](https://github.com/torvalds/linux/tree/87b69755cfd30f028f8f8822a7f1ea88036f7d88), `87b69755cfd3`, de 2026-12-20 |
-| Ponta do fork | [`cb117b4283`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/cb117b4283a5a5302975430a9eddfed0175b78aa), de 2026-12-30 |
-| Diferença | 373 commits, 374 arquivos, +57.706/−1.201 linhas |
+| Ponta do fork | [`34236e8822`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/34236e8822022619f35dcd132e6f55270078b18b), de 2026-12-31 |
+| Diferença | 378 commits, 381 arquivos, +58.435/−1.227 linhas |
 | Versão 7.4.y | Nenhuma publicada. O ramo `linux-7.4.y` do espelho [gregkh/linux](https://github.com/gregkh/linux) ainda aponta para o v7.4. O kernel.org está bloqueado no ambiente onde isto foi feito |
 
-Quando sair a 7.4.1, ela entra em um ramo separado, com os mesmos testes desta página. `cb117b4283a5` continua sendo a base conhecida para bisect.
+Quando sair a 7.4.1, ela entra em um ramo separado, com os mesmos testes desta página. `cb117b4283a5`, o recorte da branch `r8q-7.4-bringup`, continua sendo a base conhecida para bisect.
+
+## O que entrou em 31 de dezembro
+
+Cinco commits, todos do mesmo autor, publicados depois do recorte. Entraram os cinco.
+
+| Commit | O que muda | O que o autor relata | O que foi visto aqui |
+|---|---|---|---|
+| [`4f698571c2`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/4f698571c24f466cdd5fa46e0020eefd149194eb) e [`8a77366869`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/8a77366869fd7f9a583249f38e8799d3ec28e0c9) | Se o firmware do Wi-Fi não volta depois de uma queda, o driver tenta de novo em vez de seguir com memória já liberada | Um telefone caiu com panic quando o link se perdeu na suspensão. No S20 FE, com um, dois ou todos os reinícios falhando de propósito, não houve mais panic | A máquina de estados foi lida inteira. Há limite: cinco falhas seguidas, ou três em 20 s, e o Wi-Fi desliga. Abrir a interface durante a recuperação pode esperar até 25 s |
+| [`f66cd90304`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/f66cd90304bf8880b72b65a38741e5c2a7518737) | Um fone USB-C não conta mais como carregador | Os registros de um testador mostram as duas causas. **Não testado com um fone** | Combina com o patch 0004: a carga só vale com energia de fora. Um carregador que demora mais de 300 ms para ligar os 5 V, sem PD e sem se identificar, pode ser tomado por fone |
+| [`65e8ed3320`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/65e8ed332020fa1a55a9f7dd97625f2d9f953b2d) | A GPU sobe o relógio quando a carga passa de 50%, mesmo que o TrustZone peça menos | Ao abrir e fechar a cortina, os quadros perdidos caem de 40 a 47% para 10%. Nenhum jogo testado | Os números não valem para este port. Ver [o piso da GPU](#o-piso-da-gpu) |
+| [`34236e8822`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/34236e8822022619f35dcd132e6f55270078b18b) | Equalizador do processador de áudio | Medido no S20 FE. Com ele desligado, o som não muda | Vem desligado, e nada no Android daqui o liga. O caminho padrão é o mesmo de antes |
+
+O DTB, a configuração e a lista de módulos continuam iguais aos do recorte.
+
+### O piso da GPU
+
+O autor mediu com a tabela dele, que começa em 220 MHz. O patch 0003 devolve a tabela gravada em cada chip, que começa em 305 MHz. O trabalho que ocupava 60% da GPU a 220 MHz ocupa 43% a 305 MHz, abaixo do piso. A cortina de notificações talvez nem precise dele aqui.
+
+Em jogo o piso pode custar. Se o TrustZone pedir sempre o degrau mais baixo, um jogo que ocupa 60% da GPU a 305 MHz passa a rodar a 422 MHz em média, sem ganhar um quadro. Isso é uma simulação com a função do próprio kernel, não uma medida.
+
+O padrão continua o do autor. O patch 0011 deixa comparar os dois no mesmo aparelho, sem outra build. [Como medir](performance.md#o-piso-da-gpu).
 
 ## Correções deste repositório
 
@@ -30,6 +51,8 @@ Quando sair a 7.4.1, ela entra em um ramo separado, com os mesmos testes desta p
 | [0006](../patches/kernel/mainline/sm8250/0006-usb-gadget-configfs-Do-not-free-the-driver-name-twic.patch) e [0007](../patches/kernel/mainline/sm8250/0007-usb-gadget-android-Remove-the-device-of-the-gadget-t.patch) | Sem memória, criar um gadget USB liberava o mesmo nome duas vezes. Remover um segundo gadget apagava o dispositivo do primeiro, e dormia com um spinlock preso. O boot normal cria um gadget só e não passa por aqui. | Na VM com KASAN, lockdep e falta de memória provocada, o fork gera os avisos e o kernel corrigido não. |
 | [0008](../patches/kernel/mainline/sm8250/0008-arm64-dts-qcom-sm8250-samsung-r8q-Keep-the-console-w.patch) | [`13ee048ddc`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/13ee048ddcaf7956d20c3c93d054954b025f9276) mudou o lugar do console na memória que sobrevive a um reinício. Um recovery com o kernel da Samsung não o acha e grava por cima. O registro de um panic ele ainda lê, mas uma trava sem panic só deixa o console. | Na VM, o kernel cai, a memória é lida com o mapa da Samsung e o kernel inicia de novo. Com o patch, o registro e o console aparecem inteiros nos dois. Sem ele, a Samsung só acha o registro. |
 | [0009](../patches/kernel/mainline/sm8250/0009-power-reset-qcom-pon-Drop-a-reboot-mode-once-it-has-.patch) e [0010](../patches/kernel/mainline/sm8250/0010-arm64-dts-qcom-sm8250-samsung-r8q-Pass-the-reboot-mo.patch) | O DTS não dizia como pedir o recovery ao bootloader, e o pedido se perdia. Quando o `init` do Android desiste, o aparelho reiniciava na mesma falha sem parar, e cada volta apagava o log da anterior. | Na VM, com o DTB do aparelho e um PMIC simulado, reiniciar para o recovery grava o valor que o kernel da Samsung usa, no mesmo registrador. O boot seguinte apaga o pedido, e o aparelho não fica preso no recovery. Sem o patch, nada é gravado. |
+
+O [0011](../patches/kernel/mainline/sm8250/0011-devfreq-adreno_tz-Let-the-load-limit-be-changed-at-r.patch) não corrige nada. Ele só transforma em opção o piso de carga da GPU.
 
 A reversão de cada um está em [series.json](../patches/series.json).
 
@@ -149,6 +172,7 @@ Estes commits mudam o kernel para qualquer aparelho, não só para o r8q. Um def
 | [`61333d9419`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/61333d9419a7054b1c79c43b732be7bc308ba36a) | Consulta o link PCIe a cada 2 ms, com o mesmo limite total | |
 | [`9a924bfc96`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/9a924bfc96102072ee04b313a126b1437a142a84) | Mascara as interrupções globais do PCIe com o controlador desligado | |
 | [`80b2e85b78`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/80b2e85b787cef350514753b16e8eabd1a1ae66c) | O MHI repete o pedido de firmware por até 5 s | |
+| [`8a77366869`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/8a77366869fd7f9a583249f38e8799d3ec28e0c9) | Quem abre a interface de Wi-Fi espera a recuperação do firmware por até 25 s | A espera segura a trava de rede do kernel. Só acontece com o Wi-Fi já caído |
 | [`7916224143`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/791622414344b0cf1dcba438473770b5bf2859ab) | Ignora anúncio de troca de canal parado há mais de 1 s | O Wi-Fi do v7.4 recusaria esse ponto de acesso |
 | [`87acaebb08`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/87acaebb0826d6539fd71ad9eb1d8be087379c3b), [`2bd61b4049`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/2bd61b404940cf74186915dd55050aa69f1c26cc), [`e1949aa7a0`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/e1949aa7a0ae50011a012fe0c3bc2da4f9588e31) | DSI, buffers em cache e treino do DisplayPort | Todo aparelho com o driver `msm` |
 
@@ -169,9 +193,9 @@ Comparação com o v7.4 limpo, no mesmo compilador:
 |---|---|---|
 | `dtbs_check` do DTB | 2 avisos do `dtc`, 0 de esquema | 1 dos 2, mais avisos novos: 16 dispositivos sem esquema publicado e 10 propriedades fora do esquema |
 | `dt_binding_check` dos 6 esquemas alterados | | Exemplos válidos. `asahi-kasei,ak7375.yaml` tem um `else` sem `then` |
-| `W=1` nos arquivos alterados | 0 em 124 | 4 em 150, todos de comentário de documentação |
+| `W=1` nos arquivos alterados | 0 em 130 | 4 em 156, todos de comentário de documentação |
 | KUnit | 1.870 testes, 0 falhas, 8 pulados | igual |
-| Analisador estático do Clang | 37 em 124 | 47 em 151. Dos 10 novos, um era defeito de verdade, o do patch 0006 |
+| Analisador estático do Clang, no recorte `cb117b4283a5` | 37 em 124 | 47 em 151. Dos 10 novos, um era defeito de verdade, o do patch 0006 |
 
 O único valor fora do esquema que afeta o hardware é a corrente do flash KTD2692: 1.000 mA contra 300 mA do esquema. É o valor do DTS da Samsung.
 
@@ -179,7 +203,7 @@ O único valor fora do esquema que afeta o hardware é a corrente do flash KTD26
 
 Regras para ler esta parte:
 
-- **Origem** vem do campo de autor do Git. Trazem `Assisted-by`, a marca de ajuda de um modelo de linguagem, 142 dos 373 commits.
+- **Origem** vem do campo de autor do Git. Trazem `Assisted-by`, a marca de ajuda de um modelo de linguagem, 147 dos 378 commits.
 - **Teste** diz só o que foi feito aqui. Todas as séries compilam com a configuração diária, então "compilado" quer dizer que não houve mais nada além disso.
 - **Decisão** "mantida" quer dizer que a leitura não achou motivo para tirar. Não quer dizer que funciona no aparelho.
 
@@ -344,10 +368,10 @@ Regras para ler esta parte:
 - **Decisão:** mantida, com os patches 0004 e 0005.
 - **Teste:** VM, 24 casos, e falta de memória sob KASAN. A carga sem fio não foi testada nem pelo autor.
 
-#### usb-c (10 commits)
+#### usb-c (11 commits)
 
-- **Origem:** fwlta (6), s-k-y.e (3) e Milordick (1).
-- **O que faz:** detecta cabo, carregador e DisplayPort, e troca o papel da porta.
+- **Origem:** fwlta (6), s-k-y.e (4) e Milordick (1).
+- **O que faz:** detecta cabo, carregador, fone e DisplayPort, e troca o papel da porta.
 - **Depende de:** `carga` e `tela`.
 - **Risco:** escolhe a maior tensão fixa até 9,5 V, com no máximo 2 A. Remover o driver com o cabo ligado usa memória já liberada, mas o Android não remove o módulo.
 - **Decisão:** mantida.
@@ -400,14 +424,14 @@ Regras para ler esta parte:
 - **Decisão:** mantida.
 - **Teste:** compilado.
 
-#### gpu-dcvs (11 commits)
+#### gpu-dcvs (12 commits)
 
-- **Origem:** s-k-y.e (6) e Konrad Dybcio (5).
-- **O que faz:** o TrustZone escolhe a frequência da GPU.
+- **Origem:** s-k-y.e (7) e Konrad Dybcio (5).
+- **O que faz:** o TrustZone escolhe a frequência da GPU, e o kernel não deixa a carga passar de 50%.
 - **Depende de:** chamadas ao firmware seguro. Sem elas, usa `simple_ondemand`.
-- **Risco:** aceita até dez frequências no r8q. A tabela tem sete.
-- **Decisão:** mantida.
-- **Teste:** compilado.
+- **Risco:** aceita até dez frequências no r8q. A tabela tem sete. O piso pode esquentar mais em jogo, ver [o piso da GPU](#o-piso-da-gpu).
+- **Decisão:** mantida, com o patch 0011 para comparar.
+- **Teste:** `tests/gpu_governor/run.sh` roda a conta do piso com os degraus de cada classe de chip.
 
 #### touch (6 commits)
 
@@ -467,10 +491,10 @@ Regras para ler esta parte:
 - **Decisão:** mantida.
 - **Teste:** compilado. Foi lida inteira.
 
-#### audio (18 commits)
+#### audio (19 commits)
 
-- **Origem:** fwlta (7), s-k-y.e (7), Timo (2), Milordick (1) e build (1).
-- **O que faz:** alto-falantes, chamadas pelo modem e chamadas por Bluetooth.
+- **Origem:** s-k-y.e (8), fwlta (7), Timo (2), Milordick (1) e build (1).
+- **O que faz:** alto-falantes, chamadas pelo modem, chamadas por Bluetooth e um equalizador, que vem desligado.
 - **Depende de:** `mhi`, `qrtr` e o firmware do ADSP.
 - **Risco:** a chamada não tem cancelamento de eco nem de ruído: [`9b84bab787`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/9b84bab787caa6e8bb40aeab29c8adab924245a0) o desliga porque, sem calibração, o outro lado não ouve nada. O alto-falante toca sem o firmware de proteção, e por isso [um patch do device](../patches/device/samsung/r8q) limita o ganho.
 - **Decisão:** mantida.
@@ -505,12 +529,12 @@ Regras para ler esta parte:
 - **Decisão:** mantida.
 - **Teste:** compilado.
 
-#### wifi (11 commits)
+#### wifi (13 commits)
 
-- **Origem:** fwlta (8) e s-k-y.e (3).
+- **Origem:** fwlta (8) e s-k-y.e (5).
 - **O que faz:** mantém o Wi-Fi conectado na suspensão e recupera o firmware perdido.
 - **Depende de:** `pcie`.
-- **Risco:** [`04b5820a4d`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/04b5820a4dee5512ca1f72ea9611405e7b148618) desfaz [`534aa18569`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/534aa185698295088af70d39af02ff3ddcaf2802). O autor relata que uma falha logo após o link subir ainda atrasa a volta em mais de um minuto.
+- **Risco:** [`04b5820a4d`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/04b5820a4dee5512ca1f72ea9611405e7b148618) desfaz [`534aa18569`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/534aa185698295088af70d39af02ff3ddcaf2802). O autor relata que uma falha logo após o link subir ainda atrasa a volta em mais de um minuto. Depois de cinco reinícios falhos o Wi-Fi desliga.
 - **Decisão:** mantida.
 - **Teste:** KUnit de `cfg80211` e `mac80211`.
 
@@ -552,7 +576,7 @@ Nenhum aparece em uso normal. Estão aqui para quem mexer nesses arquivos.
 - Os bytes de inicialização e de compressão (PPS) de cada painel.
 - O código do KernelSU, que não é compilado.
 
-O resto dos 373 commits foi lido, linha por linha. Leitura não substitui teste: ela não acha erro de temporização nem de hardware.
+O resto dos 378 commits foi lido, linha por linha. Leitura não substitui teste: ela não acha erro de temporização nem de hardware.
 
 ## Como repetir
 
