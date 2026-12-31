@@ -11,6 +11,7 @@
 #include <linux/android/binder.h>
 #include <linux/android/binderfs.h>
 #include <linux/bpf.h>
+#include <linux/capability.h>
 #include <linux/dma-heap.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
@@ -376,6 +377,80 @@ static void test_modules(void)
 		closedir(d);
 }
 
+/* --------------------------------------------- falta de memória provocada */
+
+/*
+ * Repete uma operação fazendo falhar a 1ª alocação de memória, depois a 2ª, até
+ * não sobrar nenhuma. Só o kernel de depuração (debug.config) provoca a falha, e
+ * nele o KASAN acusa o caminho de erro que libera duas vezes ou usa memória já
+ * liberada. undo desfaz o que op conseguiu fazer.
+ */
+static void test_no_memory(const char *name, int (*op)(void), int (*undo)(void))
+{
+	int fd = open("/proc/thread-self/fail-nth", O_RDWR | O_CLOEXEC);
+	int denied = 0, errors = 0, rc = 0;
+	unsigned int left = 0;
+	char text[16];
+
+	if (fd < 0) {
+		result(name, "SKIP", "kernel sem falha provocada");
+		return;
+	}
+	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, NULL);
+	put("/sys/kernel/debug/failslab/ignore-gfp-wait", "N");
+	put("/sys/kernel/debug/failslab/verbose", "0");
+	/* O arquivo guarda quantas alocações faltam para a falha. Zero: já falhou. */
+	while (!left && denied < 3000) {
+		int n = snprintf(text, sizeof(text), "%d", denied + 1);
+
+		if (pwrite(fd, text, n, 0) != n)
+			break;
+		rc = op();
+		n = pread(fd, text, sizeof(text) - 1, 0);
+		if (n <= 0 || pwrite(fd, "0", 1, 0) != 1)
+			break;
+		text[n] = 0;
+		left = atoi(text);
+		denied += !left;
+		errors += rc != 0;
+		if (!rc)
+			undo();
+	}
+	close(fd);
+	CHECK(name, errors && left && !rc, "%d alocações negadas, %d erros devolvidos, sem falha: rc=%d",
+	      denied, errors, rc);
+}
+
+/*
+ * Memória alocada que nada mais aponta. O kmemleak só acusa um objeto com mais
+ * de 5 s e que não mudou desde a busca anterior, por isso são duas.
+ */
+static void test_leaks(void)
+{
+	const char *path = "/sys/kernel/debug/kmemleak";
+	int found = 0, rc;
+	char line[512];
+	FILE *f;
+
+	mount("debugfs", "/sys/kernel/debug", "debugfs", 0, NULL);
+	if (access(path, F_OK)) {
+		result("sem-vazamento", "SKIP", "kernel sem kmemleak");
+		return;
+	}
+	rc = put(path, "scan");
+	sleep(6);
+	rc = rc ? rc : put(path, "scan");
+	f = fopen(path, "r");
+	while (f && fgets(line, sizeof(line), f)) {
+		found += !strncmp(line, "unreferenced object", 19);
+		if (found <= 5)
+			printf("LEAK %s", line);
+	}
+	CHECK("sem-vazamento", !rc && f && !found, "busca=%d, %d objetos sem dono", rc, found);
+	if (f)
+		fclose(f);
+}
+
 /* ------------------------------------------------- temperatura da bateria */
 
 /*
@@ -385,6 +460,7 @@ static void test_modules(void)
  */
 #define FAKE "/sys/module/fake_charger/parameters"
 #define CHG "/sys/bus/i2c/devices/9-0069"
+#define CHG_DRIVER "/sys/bus/i2c/drivers/max77705-charger/"
 #define NO_TEMP "-2147483648"
 enum { INT_OK = 0xb2, DETAILS_01 = 0xb4, MODE = 0xb7, CURRENT = 0xb9, FLOAT = 0xbb };
 enum { WIRELESS = 5, CABLE = 6 };
@@ -469,7 +545,7 @@ static void chg_stop(void)
 
 static int chg_awake(void)
 {
-	char path[300];
+	char path[320];
 	DIR *d = opendir(CHG "/wakeup");
 	struct dirent *e;
 	int active = -1;
@@ -482,6 +558,16 @@ static int chg_awake(void)
 	if (d)
 		closedir(d);
 	return active;
+}
+
+static int chg_bind(void)
+{
+	return put(CHG_DRIVER "bind", "9-0069");
+}
+
+static int chg_unbind(void)
+{
+	return put(CHG_DRIVER "unbind", "9-0069");
 }
 
 static void test_charger(void)
@@ -550,6 +636,10 @@ static void test_charger(void)
 	else
 		chg_expect("carga-sem-limites", "550", CABLE, full);
 	chg_stop();
+
+	if (!chg_start("") && !chg_unbind())
+		test_no_memory("carga-sem-memoria", chg_bind, chg_unbind);
+	chg_stop();
 }
 
 /* -------------------------------------------------- memória compartilhada */
@@ -604,6 +694,78 @@ static void test_shared_memory(void)
 	}
 }
 
+/* ------------------------------------------ quem pode mover tarefas no cgroup */
+
+/* Devolve 0 ou o errno de quando "mover" tenta pôr um processo de "target" em outro grupo. */
+static int can_move(uid_t mover, int nice_cap, uid_t target, const char *file)
+{
+	struct __user_cap_header_struct head = { _LINUX_CAPABILITY_VERSION_3, 0 };
+	struct __user_cap_data_struct caps[2] = { { 0 } };
+	pid_t victim, pid;
+	int status = 0, ready[2];
+	char text[16];
+
+	if (pipe(ready))
+		return errno;
+	victim = fork();
+	if (!victim) {
+		if (setresuid(target, target, target) || write(ready[1], "x", 1) != 1)
+			_exit(1);
+		for (;;)
+			pause();
+	}
+	close(ready[1]);
+	if (read(ready[0], text, 1) != 1)
+		status = 0xff00;
+	close(ready[0]);
+	snprintf(text, sizeof(text), "%d", victim);
+	pid = status ? -1 : fork();
+	if (!pid) {
+		caps[0].effective = caps[0].permitted = nice_cap ? 1 << CAP_SYS_NICE : 0;
+		if (prctl(PR_SET_KEEPCAPS, 1, 0, 0, 0) || setresuid(mover, mover, mover) || syscall(SYS_capset, &head, caps))
+			_exit(255);
+		_exit(-put(file, text));
+	}
+	if (pid > 0)
+		waitpid(pid, &status, 0);
+	kill(victim, SIGKILL);
+	waitpid(victim, NULL, 0);
+	return WIFEXITED(status) ? WEXITSTATUS(status) : 255;
+}
+
+/*
+ * O system_server (1000) e o lmkd (1069) mudam o perfil dos aplicativos sem ser root. O fork
+ * abre essa porta no cgroup v1. Ela tem que continuar fechada para todo o resto.
+ */
+static void test_profiles(void)
+{
+	static const char procs[] = "/dev/cpuctl/top-app/cgroup.procs", tasks[] = "/dev/cpuctl/top-app/tasks";
+	static const struct { uid_t mover; int cap; uid_t target; const char *file; int want; const char *what; } t[] = {
+		{ 1000, 1, 10123, procs, 0, "system move aplicativo" },
+		{ 1069, 1, 1000, procs, 0, "lmkd move o system_server" },
+		{ 1000, 1, 1027, procs, 0, "system move o NFC" },
+		{ 1000, 1, 0, procs, EACCES, "system move root" },
+		{ 1000, 0, 10123, procs, EACCES, "system sem CAP_SYS_NICE" },
+		{ 1000, 1, 10123, tasks, EACCES, "system move uma thread só" },
+		{ 1000, 1, 1041, procs, EACCES, "system move o áudio" },
+		{ 10123, 1, 10124, procs, EACCES, "aplicativo move aplicativo" },
+		{ 10123, 0, 0, procs, EACCES, "aplicativo move root" },
+	};
+	char bad[256] = "";
+	size_t n = sizeof(t) / sizeof(t[0]);
+
+	/* Sem isto a permissão do arquivo barraria antes da regra. */
+	chmod(procs, 0666);
+	chmod(tasks, 0666);
+	for (size_t i = 0; i < n; i++) {
+		int got = can_move(t[i].mover, t[i].cap, t[i].target, t[i].file);
+
+		if (got != t[i].want)
+			snprintf(bad + strlen(bad), sizeof(bad) - strlen(bad), " %s: errno %d;", t[i].what, got);
+	}
+	CHECK("cgroup-perfis", !bad[0], "%zu casos,%s", n, bad[0] ? bad : " 3 permitidos e 6 negados");
+}
+
 /* ---------------------------------------------------- cgroups, PSI, afins */
 
 static void test_resources(void)
@@ -636,6 +798,7 @@ static void test_resources(void)
 	mkdir("/dev/cpuctl/top-app", 0755);
 	rc2 = put("/dev/cpuctl/top-app/cpu.uclamp.min", "20");
 	CHECK("cgroup-v1-uclamp", !rc && !rc2, "mount=%d uclamp.min=%d", rc, rc2);
+	test_profiles();
 	rc = mount("none", "/cg2", "cgroup2", 0, "memory_recursiveprot") ? -errno : 0;
 	mkdir("/cg2/uid_0", 0755);
 	rc2 = put("/cg2/uid_0/cgroup.freeze", "1");
@@ -747,9 +910,40 @@ static void test_usb_lock(const char *udc)
 	CHECK("usb-desbloqueio", !rc && after == 1, "host novo rc=%d configurado=%d", rc, after);
 }
 
+#define ANDROID_USB "/sys/class/android_usb/android"
+
+static int usb_make(void)
+{
+	return mkdir("/config/usb_gadget/g2", 0755) ? -errno : 0;
+}
+
+static int usb_drop(void)
+{
+	return rmdir("/config/usb_gadget/g2") ? -errno : 0;
+}
+
+/*
+ * Cada gadget tem um dispositivo android%d, que avisa o Android do estado do
+ * cabo. Remover um gadget não pode levar o dispositivo do outro: o aviso
+ * seguinte usaria memória já liberada.
+ */
+static void test_usb_second(void)
+{
+	int made = usb_make(), had = !access(ANDROID_USB "1", F_OK), dropped = usb_drop();
+	int first = !access(ANDROID_USB "0", F_OK), second = !access(ANDROID_USB "1", F_OK);
+
+	CHECK("usb-segundo-gadget", !made && had && !dropped && first && !second,
+	      "criou=%d removeu=%d, depois android0 %s e android1 %s", made, dropped,
+	      first ? "existe" : "sumiu", second ? "ficou" : "saiu");
+	test_no_memory("usb-criar-sem-memoria", usb_make, usb_drop);
+	if (!usb_make())
+		test_no_memory("usb-remover-sem-memoria", usb_drop, usb_make);
+	usb_drop();
+}
+
 static void test_usb(void)
 {
-	const char *state = "/sys/class/android_usb/android0/state", *udc = "dummy_udc.0";
+	const char *state = ANDROID_USB "0/state", *udc = "dummy_udc.0";
 	int first, second, bind, gone, tries = 50;
 	char seen[64];
 
@@ -789,6 +983,7 @@ static void test_usb(void)
 	CHECK("usb-uevent", !bind && !strcmp(seen, "CONFIGURED") && gone,
 	      "bind=%d ligado=%s desligado=%s", bind, seen, get(state));
 	test_usb_lock(udc);
+	test_usb_second();
 }
 
 /* ---------------------------------------------------------- proteções */
@@ -942,6 +1137,7 @@ int main(void)
 	test_usb();
 	test_charger();
 	test_modules();
+	test_leaks();
 	test_switch_root();
 
 out:
