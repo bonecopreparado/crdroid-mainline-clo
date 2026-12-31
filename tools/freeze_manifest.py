@@ -10,6 +10,10 @@ Projetos presos a uma tag ficam como estão.
 
 Para usar o resultado, copie-o para .repo/manifests/ e rode
 "repo sync -m lock.xml". Precisa de rede. Só lê os servidores.
+
+Se um servidor não responder, nada é gravado (código 1). Com --allow-unresolved
+o arquivo sai com esses projetos ainda na branch e um comentário em cada um; o
+código é 3 e check_sources.py --effective continua a recusá-lo.
 """
 
 import argparse
@@ -42,6 +46,7 @@ def main():
     ap.add_argument("output", type=pathlib.Path)
     ap.add_argument("--manifest-url", default="https://github.com/crdroidandroid/android", help="para remotes relativos")
     ap.add_argument("--jobs", type=int, default=8)
+    ap.add_argument("--allow-unresolved", action="store_true", help="grava também o que não foi possível congelar")
     args = ap.parse_args()
     if args.output.exists():
         sys.exit(f"{args.output} já existe")
@@ -74,15 +79,19 @@ def main():
                 p.set("revision", job.result())
                 p.set("upstream", ref)
             except (RuntimeError, subprocess.TimeoutExpired) as e:
-                errors.append(str(e))
+                errors.append(f"{p.get('path') or p.get('name')}: {e}")
+                p.insert(0, ET.Comment(" NÃO CONGELADO: o servidor não respondeu "))
     if errors:
-        sys.exit("não foi possível congelar:\n  " + "\n  ".join(sorted(errors)))
+        print("não foi possível congelar:\n  " + "\n  ".join(sorted(errors)), file=sys.stderr)
+        if not args.allow_unresolved:
+            return 1
     stamp = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
     root.insert(0, ET.Comment(f" Pontas lidas com git ls-remote em {stamp} "))
     ET.indent(tree)
     tree.write(args.output, encoding="UTF-8", xml_declaration=True)
-    print(f"{len(todo)} branches congeladas, {tags} projetos em tags")
+    print(f"{len(todo) - len(errors)} branches congeladas, {tags} projetos em tags, {len(errors)} sem resposta")
+    return 3 if errors else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
