@@ -49,7 +49,7 @@ install_new() {
 stage_host() {
     local need missing=() ram disk dir
     [ "$(uname -sm)" = "Linux x86_64" ] || die "o build precisa de Linux x86-64, aqui é $(uname -sm)"
-    for need in repo git git-lfs python3 curl zip unzip; do
+    for need in repo git git-lfs python3 curl zip unzip m4 make cc flex bison; do
         command -v "$need" >/dev/null || missing+=("$need")
     done
     [ ${#missing[@]} -eq 0 ] || die "faltam programas: ${missing[*]}"
@@ -158,7 +158,11 @@ product() { check_vars && m nothing; }
 images() { m kernel dtboimage && m bootimage recoveryimage; }
 rom() { mka bacon; }
 
-stage_product() { android product; }
+stage_product() {
+    # A build só compila a política no meio do caminho. Aqui leva segundos.
+    tool check_sepolicy.py --workspace "$WS"
+    android product
+}
 stage_images() { android images; }
 stage_rom() { android rom; }
 
