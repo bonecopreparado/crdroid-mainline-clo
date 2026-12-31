@@ -6,7 +6,7 @@ O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 373 commi
 
 - Compila com a configuração diária sem nenhum aviso: `Image`, DTB, DTBO e 275 módulos.
 - Dez correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip e a carga passa a respeitar a temperatura da bateria. Um boot que falha agora vai para o recovery, e um recovery com o kernel da Samsung consegue ler o console da última execução.
-- Na VM, o kernel corrigido passa nas 88 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 30 de 84.
+- Na VM, o kernel corrigido passa nas 96 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 30 de 92.
 - O KASLR está ligado na configuração e mesmo assim não funciona neste aparelho, porque o bootloader entrega a semente zerada.
 - **Nenhum kernel deste repositório iniciou em um aparelho.** Quando o resultado vem do autor do commit, o texto diz "o autor relata".
 
@@ -96,7 +96,7 @@ Os módulos não são assinados. O crDroid os copia para outras partições depo
 | Trocado por um fragmento posterior | `LOCALVERSION`, `FW_LOADER_USER_HELPER`, `BLK_DEV_LOOP_MIN_COUNT` | De propósito |
 | Nome antigo | `CFI_CLANG` | O nome atual é `CFI`, ligado |
 
-A lista do Android 6.12 é só uma referência de requisitos. São 260, e 12 não são atendidos: `FW_CACHE` e onze símbolos da tabela que já não existem. O nível 202604 pede o kernel 6.18 e a lista dele está publicada vazia.
+A lista do Android 6.12 é só uma referência de requisitos. São 260, e 12 não são atendidos: `FW_CACHE` e onze símbolos da tabela que já não existem. O nível 202604 pede o kernel 6.18 e a lista dele está publicada vazia. Nenhuma matriz conhece o 7.4, e por isso a árvore mantém `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false`. É uma checagem só da build: o Android em execução não a repete.
 
 As 56 regras do que não pode mudar estão em [kernel-policy.json](../research/kernel-policy.json), com o motivo de cada uma.
 

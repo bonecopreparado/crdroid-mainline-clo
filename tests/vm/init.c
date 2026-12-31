@@ -31,6 +31,7 @@
 #include <sys/prctl.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
+#include <sys/swap.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <sys/xattr.h>
@@ -814,6 +815,76 @@ static void test_resources(void)
 	CHECK("seccomp", rc == 0, "PR_GET_SECCOMP=%d", rc);
 }
 
+/* --------------------------------------------- opções que a base já liga */
+
+/*
+ * O que o .config, a cmdline e o init do r8q pedem. Nada disto é ganho deste
+ * repositório: o teste só confirma que o kernel aceita e usa cada valor.
+ */
+static void test_zram(void)
+{
+	const char *dev = "/dev/zram0", *algo = "/sys/block/zram0/comp_algorithm";
+	const size_t size = 8 << 20, words = size / sizeof(uint32_t);
+	uint32_t head[1024] = { 0 }, *p;
+	unsigned long long stored = 0, packed = 0;
+	size_t bad = 0;
+	int rc, fd;
+
+	rc = put(algo, "lz4");
+	rc = rc ? rc : put("/sys/block/zram0/disksize", "64M");
+	head[256] = 1;
+	head[257] = (64 << 20) / sizeof(head) - 1;
+	memcpy((char *)head + sizeof(head) - 10, "SWAPSPACE2", 10);
+	fd = open(dev, O_WRONLY | O_CLOEXEC);
+	if (!rc && (fd < 0 || write(fd, head, sizeof(head)) != sizeof(head)))
+		rc = -errno;
+	close(fd);
+	if (!rc && swapon(dev, 0))
+		rc = -errno;
+	/* Sem os colchetes no texto: o run_vm.py corta o detalhe no primeiro. */
+	CHECK("base-zram-lz4", !rc && strstr(get(algo), "[lz4]"), "rc=%d, lz4 em uso=%d", rc, !!strstr(get(algo), "[lz4]"));
+	if (rc)
+		return;
+
+	p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	for (size_t i = 0; i < words; i++)
+		p[i] = i / 5 * 2654435761u;
+	rc = madvise(p, size, MADV_PAGEOUT) ? -errno : 0;
+	sscanf(get("/sys/block/zram0/mm_stat"), "%llu %llu", &stored, &packed);
+	for (size_t i = 0; i < words; i++)
+		bad += p[i] != (uint32_t)(i / 5 * 2654435761u);
+	CHECK("base-zram-ida-e-volta", !rc && !bad && stored >= size / 2,
+	      "rc=%d, %llu KiB em %llu KiB, %zu palavras erradas", rc, stored >> 10, packed >> 10, bad);
+	munmap(p, size);
+	swapoff(dev);
+	put("/sys/block/zram0/reset", "1");
+}
+
+static void test_base_options(const char *cmdline)
+{
+	static const struct {
+		const char *name, *path, *set, *want;
+	} o[] = {
+		{ "base-tcp-bbr", "/proc/sys/net/ipv4/tcp_congestion_control", NULL, "bbr" },
+		{ "base-fila-fq", "/proc/sys/net/core/default_qdisc", NULL, "fq" },
+		{ "base-page-cluster", "/proc/sys/vm/page-cluster", "0", "0" },
+		{ "base-uclamp-rt", "/proc/sys/kernel/sched_util_clamp_min_rt_default", "256", "256" },
+		{ "base-cpuidle-teo", "/sys/devices/system/cpu/cpuidle/current_governor", NULL, "teo" },
+	};
+
+	for (size_t i = 0; i < sizeof(o) / sizeof(o[0]); i++) {
+		int rc = o[i].set ? put(o[i].path, o[i].set) : 0;
+
+		if (!strcmp(o[i].want, "teo") && !strstr(cmdline, "cpuidle.governor=teo"))
+			result(o[i].name, "SKIP", "a cmdline não pede");
+		else
+			CHECK(o[i].name, !rc && !strcmp(get(o[i].path), o[i].want), "rc=%d valor=%s", rc, get(o[i].path));
+	}
+	CHECK("base-mglru", strtoul(get("/sys/kernel/mm/lru_gen/enabled"), NULL, 16) & 1, "%s",
+	      get("/sys/kernel/mm/lru_gen/enabled"));
+	test_zram();
+}
+
 /* ------------------------------------------------------------ USB gadget */
 
 #define G "/config/usb_gadget/g1"
@@ -1193,6 +1264,7 @@ int main(void)
 	}
 	test_shared_memory();
 	test_resources();
+	test_base_options(cmdline);
 	test_usb();
 	test_charger();
 	test_modules();
