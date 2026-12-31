@@ -1,10 +1,10 @@
-From eb8848bd4fedcc1852eb2de712bade1fecade12e Mon Sep 17 00:00:00 2001
+From d7cc1b8d33f6f1e0a431534918cea0d5a70cf10f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 15:48:51 +0000
 Subject: [PATCH] r8q: Add the power profile of this phone
 
 Without one, Android takes the profile of the framework, where every value
-is deliberately wrong: a battery of 1000 mAh and 0.1 mA for a display at
+is deliberately wrong: a battery of 2 mAh and 0.1 mA for a display at
 full brightness. The battery usage screen was made of those numbers.
 
 The values come from power_profile.xml in the LineageOS device tree

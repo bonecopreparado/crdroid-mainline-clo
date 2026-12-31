@@ -436,10 +436,10 @@
             "kind": "próprio",
             "commits": []
           },
-          "why": "O port não tinha perfil de consumo, e o Android usava o genérico, em que o próprio AOSP avisa que todo valor está errado: bateria de 1000 mAh e 0,1 mA para a tela no máximo. A tela de uso da bateria saía daí.",
+          "why": "O port não tinha perfil de consumo, e o Android usava o genérico, em que o próprio AOSP avisa que todo valor está errado: bateria de 2 mAh e 0,1 mA para a tela no máximo. A tela de uso da bateria saía daí.",
           "test": "testado no host: o perfil tem os valores do LineageOS para este aparelho e os mesmos degraus de CPU que o DTS do 7.4 deixa. O teste do produto compara os dois. No aparelho: dumpsys batterystats deve dizer capacidade de 4370 mAh. O Wi-Fi continua fora da conta, porque ninguém mede a atividade dele sem HAL.",
           "revert": "A tela de uso da bateria volta aos números genéricos.",
-          "sha256": "4f1d0168877ba76e9ff2504c40278930c4032a12a23dfe06a4d6ab33270058e6"
+          "sha256": "5611f8aca78ae424ee21bd6e5325636d39ab571a37204a2f2b3ed668bb6f38ba"
         },
         {
           "file": "0020-r8q-Use-the-multifile-EGL-shader-cache.patch",
@@ -456,7 +456,7 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "73bd07a74c07320bf3fb9266c190ccaa0e545b2dd8a4a8112808029725648eca"
+          "sha256": "5e6b473f9634ad224a02e9efad26a7560f05c4aeea8ac345db5616be688811f2"
         },
         {
           "file": "0021-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
@@ -469,7 +469,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "54a9fd82550ad876aa901c80b6061772107c142fa64e2cd7d78b7f3c9ce277ed"
+          "sha256": "3883fc93a3cedc4ee9c353feaa167a21018eb729e2a90d32b6680cd009499ecc"
         }
       ]
     },
