@@ -1,0 +1,147 @@
+From ef5bfbbe2a22c892e43275689e4c86004b8aa922 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 05:11:59 +0000
+Subject: [PATCH] power: Do not claim support for hints that do nothing
+
+The default Power HAL has nothing behind it, and still answers that every
+mode and boost is supported and that it offers hint sessions. On a device
+that ships it this has a cost:
+
+- Every process that draws opens a session, and the HAL keeps each one in
+  a vector that is never cleared.
+- hwui and SurfaceFlinger then report the duration of every frame, and
+  the HAL drops it.
+- "cmd power set-fixed-performance-mode-enabled true" reports success, so
+  a benchmark believes that the clocks are fixed.
+
+Report everything as unsupported instead. setMode() and setBoost() still
+return OK for any value, as the VTS requires. The hasFixedPerformance VTS
+test fails now: the device never had that mode, the test only trusted the
+answer.
+
+Removing the HAL is not an option. HintManagerService dereferences the
+support info that only a declared IPower fills in, which would take
+system_server down on every boot.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ power/aidl/default/Power.cpp | 47 ++++++++++--------------------------
+ power/aidl/default/Power.h   |  3 ---
+ 2 files changed, 13 insertions(+), 37 deletions(-)
+
+diff --git a/power/aidl/default/Power.cpp b/power/aidl/default/Power.cpp
+index 0a9c90f45a3af5f0c0a0fe720d3cdd7846888463..4103344a34cfd577fd3a45f76a22746068d515e1 100644
+--- a/power/aidl/default/Power.cpp
++++ b/power/aidl/default/Power.cpp
+@@ -15,7 +15,6 @@
+  */
+ 
+ #include "Power.h"
+-#include "PowerHintSession.h"
+ 
+ #include <android-base/logging.h>
+ #include <fmq/AidlMessageQueue.h>
+@@ -39,14 +38,8 @@ using ::android::AidlMessageQueue;
+ 
+ using ndk::ScopedAStatus;
+ 
+-const std::vector<Boost> BOOST_RANGE{ndk::enum_range<Boost>().begin(),
+-                                     ndk::enum_range<Boost>().end()};
+-const std::vector<Mode> MODE_RANGE{ndk::enum_range<Mode>().begin(), ndk::enum_range<Mode>().end()};
+-
+-template <class T>
+-constexpr size_t enum_size() {
+-    return static_cast<size_t>(*(ndk::enum_range<T>().end() - 1)) + 1;
+-}
++// There is nothing behind this HAL. Say so: a mode, boost or session that is declared here is one
++// that the framework keeps calling, once per frame for the sessions, for no effect.
+ 
+ ScopedAStatus Power::setMode(Mode type, bool enabled) {
+     LOG(VERBOSE) << "Power setMode: " << static_cast<int32_t>(type) << " to: " << enabled;
+@@ -55,7 +48,7 @@ ScopedAStatus Power::setMode(Mode type, bool enabled) {
+ 
+ ScopedAStatus Power::isModeSupported(Mode type, bool* _aidl_return) {
+     LOG(INFO) << "Power isModeSupported: " << static_cast<int32_t>(type);
+-    *_aidl_return = type >= MODE_RANGE.front() && type <= MODE_RANGE.back();
++    *_aidl_return = false;
+     return ScopedAStatus::ok();
+ }
+ 
+@@ -67,7 +60,7 @@ ScopedAStatus Power::setBoost(Boost type, int32_t durationMs) {
+ 
+ ScopedAStatus Power::isBoostSupported(Boost type, bool* _aidl_return) {
+     LOG(INFO) << "Power isBoostSupported: " << static_cast<int32_t>(type);
+-    *_aidl_return = type >= BOOST_RANGE.front() && type <= BOOST_RANGE.back();
++    *_aidl_return = false;
+     return ScopedAStatus::ok();
+ }
+ 
+@@ -79,25 +72,16 @@ ndk::ScopedAStatus Power::getGpuHeadroom(const GpuHeadroomParams&, GpuHeadroomRe
+     return ndk::ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+ }
+ 
+-ScopedAStatus Power::createHintSession(int32_t, int32_t, const std::vector<int32_t>& tids, int64_t,
++ScopedAStatus Power::createHintSession(int32_t, int32_t, const std::vector<int32_t>&, int64_t,
+                                        std::shared_ptr<IPowerHintSession>* _aidl_return) {
+-    if (tids.size() == 0) {
+-        *_aidl_return = nullptr;
+-        return ScopedAStatus::fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+-    }
+-    std::shared_ptr<IPowerHintSession> powerHintSession =
+-            ndk::SharedRefBase::make<PowerHintSession>();
+-    mPowerHintSessions.push_back(powerHintSession);
+-    *_aidl_return = powerHintSession;
+-    return ScopedAStatus::ok();
++    *_aidl_return = nullptr;
++    return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+ }
+ 
+ ndk::ScopedAStatus Power::createHintSessionWithConfig(
+         int32_t tgid, int32_t uid, const std::vector<int32_t>& threadIds, int64_t durationNanos,
+-        SessionTag, SessionConfig* config, std::shared_ptr<IPowerHintSession>* _aidl_return) {
+-    auto out = createHintSession(tgid, uid, threadIds, durationNanos, _aidl_return);
+-    static_cast<PowerHintSession*>(_aidl_return->get())->getSessionConfig(config);
+-    return out;
++        SessionTag, SessionConfig*, std::shared_ptr<IPowerHintSession>* _aidl_return) {
++    return createHintSession(tgid, uid, threadIds, durationNanos, _aidl_return);
+ }
+ 
+ ndk::ScopedAStatus Power::getSessionChannel(int32_t, int32_t, ChannelConfig* _aidl_return) {
+@@ -121,19 +105,14 @@ ndk::ScopedAStatus Power::closeSessionChannel(int32_t, int32_t) {
+ }
+ 
+ ndk::ScopedAStatus Power::getHintSessionPreferredRate(int64_t* outNanoseconds) {
+-    *outNanoseconds = std::chrono::nanoseconds(1ms).count();
+-    return ScopedAStatus::ok();
+-}
+-
+-template <class E>
+-int64_t bitsForEnum() {
+-    return static_cast<int64_t>(std::bitset<enum_size<E>()>().set().to_ullong());
++    *outNanoseconds = 0;
++    return ScopedAStatus::fromExceptionCode(EX_UNSUPPORTED_OPERATION);
+ }
+ 
+ ndk::ScopedAStatus Power::getSupportInfo(SupportInfo* _aidl_return) {
+     static SupportInfo supportInfo = {.usesSessions = false,
+-                                      .modes = bitsForEnum<Mode>(),
+-                                      .boosts = bitsForEnum<Boost>(),
++                                      .modes = 0,
++                                      .boosts = 0,
+                                       .sessionHints = 0,
+                                       .sessionModes = 0,
+                                       .sessionTags = 0,
+diff --git a/power/aidl/default/Power.h b/power/aidl/default/Power.h
+index 118097ff2fa45872748b8b8bea0f765d3d557e59..6e844ca2b7598e08260e2955ab93118f5defed7a 100644
+--- a/power/aidl/default/Power.h
++++ b/power/aidl/default/Power.h
+@@ -52,9 +52,6 @@ class Power : public BnPower {
+                                       GpuHeadroomResult* _aidl_return) override;
+     ndk::ScopedAStatus sendCompositionData(const std::vector<CompositionData>& in_data) override;
+     ndk::ScopedAStatus sendCompositionUpdate(const CompositionUpdate& in_update) override;
+-
+-  private:
+-    std::vector<std::shared_ptr<IPowerHintSession>> mPowerHintSessions;
+ };
+ 
+ }  // namespace example
