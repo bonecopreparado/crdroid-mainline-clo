@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Roda no host o piso de carga que o governador da GPU põe sobre a decisão do TrustZone.
-# A função e o limite saem do kernel, e os degraus saem do DTS. O TrustZone fica de fora:
-# ele é fechado, e a simulação supõe que ele nunca pede mais que o menor degrau.
-# Precisa de gcc com UBSan.
+# Roda no host o governador da GPU, tirado do kernel, com os degraus do DTS e um TrustZone de
+# mentira. O verdadeiro é fechado: aqui se prova o que o kernel faz com qualquer resposta dele.
+# Depois mostra quanto o piso de carga custa em jogo, supondo que o TrustZone nunca pede mais que
+# o menor degrau. Precisa de gcc com ASan e UBSan.
 #
 # uso: tests/gpu_governor/run.sh <kernel/mainline/sm8250>
 set -euo pipefail
@@ -34,6 +34,19 @@ if len(opps) != table.count("opp-hz"):
 rows = "".join(f"\t{{ {hz}UL, {mask} }},\n" for hz, mask in sorted(opps, key=lambda o: int(o[0])))
 open(f"{out}/opps.h", "w", encoding="utf-8").write(f"static const struct {{ unsigned long hz; unsigned int bins; }} opps[] = {{\n{rows}}};\n")
 PY
-gcc -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=all \
-    -I"$tmp" "$here/floor_test.c" -o "$tmp/teste"
-"$tmp/teste"
+build() {
+    gcc -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=undefined,address -fno-sanitize-recover=all "$@"
+}
+
+# O governador inteiro, com os #include do kernel apontando para stubs.h. O errno.h é o do sistema.
+mkdir -p "$tmp/inc/linux/devfreq" "$tmp/inc/linux/firmware/qcom"
+for header in devfreq devfreq-governor devfreq/governor_adreno_tz firmware/qcom/qcom_scm math64 moduleparam of spinlock; do
+    ln -s "$here/stubs.h" "$tmp/inc/linux/$header.h"
+done
+cp "$kernel/drivers/devfreq/governor_adreno_tz.c" "$tmp/"
+build -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers -Wno-format -I"$tmp/inc" -I"$tmp" -I"$here" \
+    "$here/governor_test.c" -o "$tmp/governador"
+"$tmp/governador"
+echo
+build -I"$tmp" "$here/floor_test.c" -o "$tmp/piso"
+"$tmp/piso"
