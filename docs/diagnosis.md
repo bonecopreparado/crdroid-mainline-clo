@@ -101,7 +101,8 @@ Leia o log de cima para baixo e pare na **primeira** anomalia. As seguintes cost
 
 | Procure | Significa | Verificação |
 |---|---|---|
-| `Unable to handle kernel`, `kernel BUG at`, `CFI failure` | Defeito no kernel | Traduza a pilha. É um candidato a bisect |
+| `Unable to handle kernel`, `kernel BUG at` | Defeito no kernel | Traduza a pilha. É um candidato a bisect |
+| `CFI failure at` | Uma função foi chamada com o tipo errado. Este port liga essa proteção, e a árvore original não | Anote a linha inteira: ela diz quem chamou e quem foi chamado. A [variante de laboratório](#a-variante-de-laboratório) registra todas e segue. Bisect no fork não ajuda |
 | `disagrees about version of symbol`, `version magic` | Módulo de outra compilação | `check_modules.py --installed`. Não desligue a checagem: aceitar esse módulo corrompe memória |
 | `arm-smmu` com `Unhandled context fault` | Um dispositivo usa memória sem mapa | Anote o SID e compare com `iommus` no DTB |
 | `ufshcd-qcom` com erro ou reset | UFS | **Pare de reiniciar.** Colete e volte à ROM de antes |

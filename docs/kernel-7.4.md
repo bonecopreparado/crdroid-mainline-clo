@@ -139,6 +139,8 @@ O fragmento `disable-clang-hardening-features.config` desligava CFI e Shadow Cal
 | Lista de blocos livres embaralhada e protegida | desligada | ligada | |
 | Panic depois de um oops | desligado | ligado | um BUG vira panic e reinício |
 
+**CFI em drivers que nunca rodaram com ele.** Uma chamada com o tipo errado derruba o kernel, e a árvore original vem com o CFI desligado. A build normal já avisa de conversão explícita, mas não de `enum` no lugar de `int`. Com esse aviso ligado, os 3.605 arquivos C da configuração do r8q saem limpos, e um erro plantado é acusado. O fork também não guarda função em campo sem tipo, que nenhum aviso alcança. [Como repetir](#como-repetir).
+
 O panic depois do oops é obrigatório aqui. Com pseudo-NMI, o código do arm64 deixa a CPU sem interrupções depois de um BUG, e o aparelho congelaria sem guardar o log. O v7.4 faz o mesmo.
 
 Exceções que ficaram:
@@ -595,6 +597,12 @@ tools/kernel_config.py generate --workspace "$ANDROID_WS" --out "$HOME/r8q-confi
 
 ```bash
 tools/kernel_config.py check --config "$HOME/r8q-config/.config"
+```
+
+Este compila o kernel com o aviso de tipo que a build normal não liga. Qualquer linha com `incompatible function pointer types` é uma chamada que o CFI vai barrar:
+
+```bash
+make -C "$ANDROID_WS/kernel/mainline/sm8250" O="$HOME/r8q-config" ARCH=arm64 LLVM=1 LLVM_IAS=1 KCFLAGS=-Wincompatible-function-pointer-types-strict -j"$(nproc)" Image modules
 ```
 
 Para a VM, o mesmo gerador recebe [vm.config](../tests/vm/vm.config) por cima, em outro diretório:

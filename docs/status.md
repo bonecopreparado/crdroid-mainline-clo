@@ -159,7 +159,9 @@ O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
 | Kernel do fork, sem os patches | 95 verificações, **30 falhas** | O mesmo |
 | KUnit | 1870 testes, 1862 passam, 8 pulados. Igual ao v7.4 | [kernel-7.4.md](kernel-7.4.md#como-repetir) |
 | DTS contra os schemas, `W=1`, `checkpatch` | Nenhum aviso novo vindo dos patches daqui | [kernel-7.4.md](kernel-7.4.md#avisos-novos-e-antigos) |
+| Tipo das funções chamadas por ponteiro no kernel, para o CFI | 3.605 arquivos C, nenhum aviso | [kernel-7.4.md](kernel-7.4.md#como-repetir) |
 | Duas builds limpas do kernel | Iguais, fora o identificador de build | `tools/compare_builds.py` |
+| Java e Kotlin que os patches mudam | Nenhum erro novo contra o framework do Android 17. No app de câmera só a sintaxe, porque falta aqui o CameraX | `javac` e `kotlinc` com o [android-all 17](https://repo1.maven.org/maven2/org/robolectric/android-all/), antes e depois do patch |
 | Política SELinux, cinco variantes | Compila. Os dois controles negativos falham, como devem | `tools/check_sepolicy.py` |
 | Imagens de conferência | 0 falhas, 0 avisos | `tools/check_boot.py`, `tools/check_modules.py` |
 | OTA sintética | 0 falhas, e o aviso de que não é assinada | `tests/ota/make_ota.py`, `tools/check_ota.py` |
