@@ -1,0 +1,35 @@
+From 8c98aac4ad8ffc80c62c188332671ec5c5a44c8d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 02:56:35 +0000
+Subject: [PATCH] KernelSU: Do not enable root support by default
+
+CONFIG_KSU defaulted to y, so every build of this tree got a working root
+solution unless a fragment turned it off. No fragment of the r8q board
+does, and none of them mentions KernelSU. The resulting kernel also
+rewrites its own branch instructions and adds root access to adbd.
+
+Drop the default. A build that wants KernelSU has to ask for it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/kernelsu/Kconfig | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/kernelsu/Kconfig b/drivers/kernelsu/Kconfig
+index cf7aaa060b68d85bfac5a7b791ac87e34b636070..785d85bb12110f344403e9ef7d93b59170f0971b 100644
+--- a/drivers/kernelsu/Kconfig
++++ b/drivers/kernelsu/Kconfig
+@@ -5,10 +5,12 @@ config KSU
+ 	depends on !CPU_BIG_ENDIAN
+ 	depends on SECURITY_SELINUX
+ 	select SECCOMP
+-	default y
+ 	help
+ 	  Enable kernel-level root privileges on Android System.
+ 
++	  This gives an app or the shell full control over the device, and
++	  patches the kernel text at run time. If unsure, say N.
++
+ config KSU_HACK_ARM64_BRANCH_LINK
+ 	bool "inline call-site hijacking (ARM64 bl insn)"
+ 	depends on KSU

@@ -1,0 +1,35 @@
+From a97871b704e5ebb9120f9bd68f45e3a463434627 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:01:02 +0000
+Subject: [PATCH] r8q: Keep ADB authentication and the real boot state
+
+init called enable_insecure_debugging() on every boot. It overrides the
+build properties, so even a user build ended up with ro.adb.secure=0,
+ro.secure=0 and ro.debuggable=1: any computer could connect over USB and
+get a root shell, without unlocking the phone. It also replaced
+ro.boot.verifiedbootstate, which hides what the bootloader reported.
+
+Remove the call. adbd now follows the build variant and asks for
+permission on the screen.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ libraries/libinit/init_r8q.cpp | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/libraries/libinit/init_r8q.cpp b/libraries/libinit/init_r8q.cpp
+index 9c3793102fc004db0afc630248ef3d77072a71c3..fcf72ad80dfe6e98a8047c38185498274887c569 100644
+--- a/libraries/libinit/init_r8q.cpp
++++ b/libraries/libinit/init_r8q.cpp
+@@ -7,11 +7,9 @@
+ #include "vendor_init.h"
+ 
+ #include <libinit_mainline_common.h>
+-#include <libinit_misc.h>
+ 
+ void vendor_process_bootenv() {
+     vendor_process_bootenv_mainline_common();
+-    enable_insecure_debugging();
+ }
+ 
+ void vendor_load_properties() {

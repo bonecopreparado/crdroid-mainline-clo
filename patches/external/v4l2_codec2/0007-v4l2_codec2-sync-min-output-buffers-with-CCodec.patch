@@ -1,0 +1,39 @@
+From 9ff7fb155b34f06c8c34b3a7510af39c8488ae0f Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Mon, 14 Dec 2026 23:23:48 -0300
+Subject: [PATCH] v4l2_codec2: sync min output buffers with CCodec
+
+Change-Id: I7bf5d24d7bfd4384a4ad7c4007d7a69f006b2a07
+---
+ v4l2/V4L2DecodeComponent.cpp | 17 ++++-------------
+ 1 file changed, 4 insertions(+), 13 deletions(-)
+
+diff --git a/v4l2/V4L2DecodeComponent.cpp b/v4l2/V4L2DecodeComponent.cpp
+index 284b094bdaad3f237adc51a2462e4fe8e9b09285..1f2453da50bdc82e6ba9fd35ccaa1b34b25a6633 100644
+--- a/v4l2/V4L2DecodeComponent.cpp
++++ b/v4l2/V4L2DecodeComponent.cpp
+@@ -23,20 +23,11 @@ namespace {
+ // This function returns the minimum number of output buffers to prevent the buffers from being
+ // exhausted before CCBC pauses sending input buffers.
+ size_t getMinNumOutputBuffers(VideoCodec codec) {
+-    // The constant values copied from CCodecBufferChannel.cpp.
+-    // (b/184020290): Check the value still sync when seeing error message from CCodec:
+-    // "previous call to queue exceeded timeout".
++    // CCodecBufferChannel sets mRenderingDepth = 0 on Android 17 and commits
++    // maxDequeueCount = outputDelay + kSmoothnessFactor.
+     constexpr size_t kSmoothnessFactor = 4;
+-    constexpr size_t kRenderingDepth = 3;
+-    // Extra number of needed output buffers for V4L2Decoder.
+-    constexpr size_t kExtraNumOutputBuffersForDecoder = 2;
+-
+-    // The total needed number of output buffers at pipeline are:
+-    // - MediaCodec output slots: output delay + kSmoothnessFactor
+-    // - Surface: kRenderingDepth
+-    // - Component: kExtraNumOutputBuffersForDecoder
+-    return DecodeInterface::getOutputDelay(codec) + kSmoothnessFactor + kRenderingDepth +
+-           kExtraNumOutputBuffersForDecoder;
++
++    return DecodeInterface::getOutputDelay(codec) + kSmoothnessFactor;
+ }
+ }  // namespace
+ 

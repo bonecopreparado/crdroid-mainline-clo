@@ -1,0 +1,113 @@
+From 18a1006d0680a0bcb06317cc56a8839f4cce91fa Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:01:29 +0000
+Subject: [PATCH] r8q: kernel: Restore the hardening options and disable
+ KernelSU
+
+The configuration that the build generates had KernelSU built in, because
+its Kconfig defaults to y and no fragment turns it off.
+
+It also had neither CFI nor a shadow call stack. Dropping the fragment
+that disables them is not enough. The Android fragment asks for
+CONFIG_CFI_CLANG, which is only a transitional name for CONFIG_CFI since
+v6.18. It has no effect here, because the build runs olddefconfig before
+the first fragment and that already stores "CONFIG_CFI is not set".
+
+Add a fragment that is applied last. It turns KernelSU off, asks for CFI
+by its current name and enables the memory hardening that the GKI for
+Android 17 has too.
+
+Lab builds log CFI violations instead of stopping, and get the lockup and
+hung task detectors back. Use one for the first boot: some of the
+drivers for this device never ran with CFI.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfig.mk                |  8 ++++++--
+ README.md                     |  2 +-
+ configs/kernel/crdroid.config | 24 ++++++++++++++++++++++++
+ configs/kernel/lab.config     | 10 ++++++++++
+ 4 files changed, 41 insertions(+), 3 deletions(-)
+ create mode 100644 configs/kernel/crdroid.config
+ create mode 100644 configs/kernel/lab.config
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 6b14686cb97c7aa1652c592bf77d8aa477bfcc8d..8ff6fedb19783da215bce55549d6a6b1dc858395 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -70,10 +70,14 @@ TARGET_KERNEL_CONFIG_EXT := \
+     kernel/configs/b/android-6.12/android-base.config \
+     kernel/mainline/configs/fragments/android-base-conditional/CONFIG_ARM64-y.config \
+     kernel/mainline/configs/fragments/common.config \
+-    kernel/mainline/configs/fragments/n/disable-clang-hardening-features.config \
+     kernel/mainline/configs/fragments/n/faster-build-time.config \
+     $(DEVICE_PATH)/configs/kernel/trim.config \
+-    $(DEVICE_PATH)/configs/kernel/fixups.config
++    $(DEVICE_PATH)/configs/kernel/fixups.config \
++    $(DEVICE_PATH)/configs/kernel/crdroid.config
++
++ifeq ($(R8Q_LAB_BUILD),true)
++TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/lab.config
++endif
+ 
+ # Kernel modules
+ BOARD_VENDOR_KERNEL_MODULES_LOAD := \
+diff --git a/README.md b/README.md
+index 324d01e0a898f56ede2c7e5f29a9fae0ecfe0a50..85042af4110d3b52bcb6a94776655550a19d45e6 100644
+--- a/README.md
++++ b/README.md
+@@ -72,7 +72,7 @@ The local manifest replaces these LineageOS repositories with [forks](https://gi
+ 
+ The branch above already includes the patches it needs from `device/mainline/common/docs/KERNEL_PATCHES.md`.
+ 
+-It also includes KernelSU ([@sKernelSU](https://t.me/sKernelSU) v3.3.2+19).
++It also carries the source of KernelSU ([@sKernelSU](https://t.me/sKernelSU) v3.3.2+19). `configs/kernel/crdroid.config` turns it off.
+ 
+ ## Build
+ 
+diff --git a/configs/kernel/crdroid.config b/configs/kernel/crdroid.config
+new file mode 100644
+index 0000000000000000000000000000000000000000..6368f691068c9be5dd4e9f3b1b4fab0c5432a575
+--- /dev/null
++++ b/configs/kernel/crdroid.config
+@@ -0,0 +1,24 @@
++# Applied last. A fragment that comes later would undo these.
++
++# Name the kernel after this port
++CONFIG_LOCALVERSION="-r8q-crdroid"
++
++# No root solution in the kernel
++# CONFIG_KSU is not set
++
++# All modules have to come from the same build as the kernel
++CONFIG_MODVERSIONS=y
++# CONFIG_MODULE_FORCE_LOAD is not set
++
++# Control flow integrity. CFI_CLANG is only the old name of CFI: it provides the
++# default, and the first olddefconfig has already written "CFI is not set".
++CONFIG_CFI=y
++# CONFIG_CFI_PERMISSIVE is not set
++CONFIG_SHADOW_CALL_STACK=y
++
++# Memory hardening of the GKI for Android 17
++CONFIG_FORTIFY_SOURCE=y
++CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y
++CONFIG_SLAB_FREELIST_HARDENED=y
++CONFIG_SLAB_FREELIST_RANDOM=y
++CONFIG_SHUFFLE_PAGE_ALLOCATOR=y
+diff --git a/configs/kernel/lab.config b/configs/kernel/lab.config
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c39fcbc4c714c40b56ed1406a3fff37929537a5
+--- /dev/null
++++ b/configs/kernel/lab.config
+@@ -0,0 +1,10 @@
++# Only for R8Q_LAB_BUILD, applied after crdroid.config
++
++# Log a control flow violation and go on
++CONFIG_CFI_PERMISSIVE=y
++
++# Report what hangs. These timers wake the CPUs, so daily builds go without.
++CONFIG_SOFTLOCKUP_DETECTOR=y
++CONFIG_HARDLOCKUP_DETECTOR=y
++CONFIG_DETECT_HUNG_TASK=y
++CONFIG_WQ_WATCHDOG=y

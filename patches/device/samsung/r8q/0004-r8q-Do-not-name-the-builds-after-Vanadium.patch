@@ -1,0 +1,33 @@
+From 2096095a708e6cb96add474aa0a3ca71f2a0a614 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:01:29 +0000
+Subject: [PATCH] r8q: Do not name the builds after Vanadium
+
+Every build had vanadium as user and host and eng.vanadium as number. The
+number is part of the fingerprint and of the incremental version, so two
+builds could not be told apart, and neither could this port and the ROM
+that the tree was written for.
+
+Use an own user and host name. Leave the number to the build system, which
+takes the date.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ vendorsetup.sh | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/vendorsetup.sh b/vendorsetup.sh
+index 3ae896d57c5f044388ef43833bbc5d2811620126..a657527ff3e02ab396bcbbd957c39f76eff02d33 100644
+--- a/vendorsetup.sh
++++ b/vendorsetup.sh
+@@ -3,6 +3,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ #
+ 
+-export BUILD_USERNAME="${BUILD_USERNAME:-vanadium}"
+-export BUILD_HOSTNAME="${BUILD_HOSTNAME:-vanadium}"
+-export BUILD_NUMBER="${BUILD_NUMBER:-eng.vanadium}"
++# Keep the user and the host name of the build machine out of the properties.
++# Do not set BUILD_NUMBER: with a fixed one, all builds look the same.
++export BUILD_USERNAME="${BUILD_USERNAME:-crdroid}"
++export BUILD_HOSTNAME="${BUILD_HOSTNAME:-r8q-unofficial}"

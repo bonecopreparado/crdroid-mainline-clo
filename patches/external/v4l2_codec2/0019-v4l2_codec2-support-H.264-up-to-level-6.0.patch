@@ -1,0 +1,87 @@
+From 0de526c0068e51015b0fa9857d8f424a8295b1b3 Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Mon, 28 Dec 2026 00:38:38 -0300
+Subject: [PATCH] v4l2_codec2: support H.264 up to level 6.0
+
+Levels 5.2 and 6.0 are needed for 2160p at 60 fps and for videos larger than
+4096x2304. Offer them in the encoder, and in the decoder if the driver does
+not list its levels, so that such recordings can also be played.
+
+Allow 100 Mbit/s when encoding: 50 is little for more than 2160p.
+
+Assisted-by: LLM
+Assisted-by: Claude Opus 5.6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+---
+ common/EncodeHelpers.cpp                 | 4 ++++
+ common/include/v4l2_codec2/common/H264.h | 1 +
+ components/DecodeInterface.cpp           | 2 +-
+ components/EncodeInterface.cpp           | 8 ++++----
+ 4 files changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/common/EncodeHelpers.cpp b/common/EncodeHelpers.cpp
+index c1a9425f30d0403cd86a51dce29274198bc42e73..abbdb37003660370c5a48d4cb910195b9fbe6858 100644
+--- a/common/EncodeHelpers.cpp
++++ b/common/EncodeHelpers.cpp
+@@ -78,6 +78,10 @@ uint8_t c2LevelToV4L2Level(C2Config::level_t level) {
+         return V4L2_MPEG_VIDEO_H264_LEVEL_5_0;
+     case C2Config::LEVEL_AVC_5_1:
+         return V4L2_MPEG_VIDEO_H264_LEVEL_5_1;
++    case C2Config::LEVEL_AVC_5_2:
++        return V4L2_MPEG_VIDEO_H264_LEVEL_5_2;
++    case C2Config::LEVEL_AVC_6:
++        return V4L2_MPEG_VIDEO_H264_LEVEL_6_0;
+     default:
+         ALOGE("Unrecognizable C2 level (value = 0x%x)...", level);
+         return 0;
+diff --git a/common/include/v4l2_codec2/common/H264.h b/common/include/v4l2_codec2/common/H264.h
+index 18770efe9ee37bd40bcedad6b2c883551cdb3640..65fe4fc03597795d60c2bc88a0ad7e04deb11ed1 100644
+--- a/common/include/v4l2_codec2/common/H264.h
++++ b/common/include/v4l2_codec2/common/H264.h
+@@ -37,6 +37,7 @@ constexpr H264LevelLimits kH264Limits[] = {
+         {C2Config::LEVEL_AVC_5, 589824, 22080, 135000000},
+         {C2Config::LEVEL_AVC_5_1, 983040, 36864, 240000000},
+         {C2Config::LEVEL_AVC_5_2, 2073600, 36864, 240000000},
++        {C2Config::LEVEL_AVC_6, 4177920, 139264, 240000000},
+ };
+ 
+ uint32_t maxFramerateForLevelH264(C2Config::level_t level, const ui::Size& videoSize);
+diff --git a/components/DecodeInterface.cpp b/components/DecodeInterface.cpp
+index 4d9f001b35298b769c798342613eba2ad3cb229a..eb98ce7209abd59b07b9c7e3bff732541bbfb06b 100644
+--- a/components/DecodeInterface.cpp
++++ b/components/DecodeInterface.cpp
+@@ -180,7 +180,7 @@ DecodeInterface::DecodeInterface(const std::string& name,
+                       C2Config::LEVEL_AVC_2_1, C2Config::LEVEL_AVC_2_2, C2Config::LEVEL_AVC_3,
+                       C2Config::LEVEL_AVC_3_1, C2Config::LEVEL_AVC_3_2, C2Config::LEVEL_AVC_4,
+                       C2Config::LEVEL_AVC_4_1, C2Config::LEVEL_AVC_4_2, C2Config::LEVEL_AVC_5,
+-                      C2Config::LEVEL_AVC_5_1, C2Config::LEVEL_AVC_5_2};
++                      C2Config::LEVEL_AVC_5_1, C2Config::LEVEL_AVC_5_2, C2Config::LEVEL_AVC_6};
+             break;
+         case VideoCodec::VP8:
+             levels = {C2Config::LEVEL_UNUSED};
+diff --git a/components/EncodeInterface.cpp b/components/EncodeInterface.cpp
+index 12152e6f747198b2058268efd1ccd92826de67a8..af187b6ab66f34859fb3842d2f9747897ebb54ec 100644
+--- a/components/EncodeInterface.cpp
++++ b/components/EncodeInterface.cpp
+@@ -38,9 +38,8 @@ constexpr float kDefaultFrameRate = 30.0;
+ // The default output bitrate in bits per second. Use the max bitrate of AVC Level1.0 as default.
+ constexpr uint32_t kDefaultBitrate = 64000;
+ 
+-// The maximal output bitrate in bits per second. It's the max bitrate of AVC Level4.1.
+-// TODO: increase this in the future for supporting higher level/resolution encoding.
+-constexpr uint32_t kMaxBitrate = 50000000;
++// The maximal output bitrate in bits per second, for recordings in more than 2160p.
++constexpr uint32_t kMaxBitrate = 100000000;
+ }  // namespace
+ 
+ //static
+@@ -271,7 +270,8 @@ void EncodeInterface::Initialize(const C2String& name, const SupportedCapabiliti
+                                                  C2Config::LEVEL_AVC_3, C2Config::LEVEL_AVC_3_1,
+                                                  C2Config::LEVEL_AVC_3_2, C2Config::LEVEL_AVC_4,
+                                                  C2Config::LEVEL_AVC_4_1, C2Config::LEVEL_AVC_4_2,
+-                                                 C2Config::LEVEL_AVC_5, C2Config::LEVEL_AVC_5_1})})
++                                                 C2Config::LEVEL_AVC_5, C2Config::LEVEL_AVC_5_1,
++                                                 C2Config::LEVEL_AVC_5_2, C2Config::LEVEL_AVC_6})})
+                         .withSetter(H264ProfileLevelSetter, mInputVisibleSize, mFrameRate, mBitrate)
+                         .build());
+     } else if (caps.codec == VideoCodec::VP8) {

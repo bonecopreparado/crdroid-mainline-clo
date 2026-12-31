@@ -1,0 +1,169 @@
+From 3ad6fa6da10281b58ad675882c62a8f41b6aba72 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Mon, 14 Dec 2026 21:33:18 +0000
+Subject: [PATCH] v4l2_codec2: recycle stale block IDs across surface switches
+
+Change-Id: I4f8c1d2e3a9b0c7d6e5f4a3b2c1d0e9f8a7b6c5d
+---
+ components/VideoFramePool.cpp                 | 23 +---------------
+ .../v4l2_codec2/components/VideoFramePool.h   |  9 -------
+ v4l2/V4L2Decoder.cpp                          | 26 ++++++++++++++++---
+ v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h   |  2 ++
+ 4 files changed, 26 insertions(+), 34 deletions(-)
+
+diff --git a/components/VideoFramePool.cpp b/components/VideoFramePool.cpp
+index ae5cd3408803ccbca4ff4ec1f5d816a063fd2411..9663f8ccd2956a776bc83d070fe4557a1a6b259b 100644
+--- a/components/VideoFramePool.cpp
++++ b/components/VideoFramePool.cpp
+@@ -114,12 +114,11 @@ std::unique_ptr<VideoFramePool> VideoFramePool::Create(
+     return pool;
+ }
+ 
+-VideoFramePool::VideoFramePool(std::shared_ptr<C2BlockPool> blockPool, const size_t maxBufferCount,
++VideoFramePool::VideoFramePool(std::shared_ptr<C2BlockPool> blockPool, const size_t /* maxBufferCount */,
+                                const ui::Size& size, HalPixelFormat pixelFormat,
+                                C2MemoryUsage memoryUsage,
+                                scoped_refptr<::base::SequencedTaskRunner> taskRunner)
+       : mBlockPool(std::move(blockPool)),
+-        mMaxBufferCount(maxBufferCount),
+         mSize(size),
+         mPixelFormat(pixelFormat),
+         mMemoryUsage(memoryUsage),
+@@ -163,18 +162,6 @@ void VideoFramePool::destroyTask() {
+     mFetchWeakThisFactory.InvalidateWeakPtrs();
+ }
+ 
+-bool VideoFramePool::shouldDropBuffer(uint32_t bufferId) {
+-    if (mBuffers.size() < mMaxBufferCount) {
+-        return false;
+-    }
+-
+-    if (mBuffers.find(bufferId) != mBuffers.end()) {
+-        return false;
+-    }
+-
+-    return true;
+-}
+-
+ bool VideoFramePool::getVideoFrame(GetVideoFrameCB cb) {
+     ALOGV("%s()", __func__);
+     ALOG_ASSERT(mClientTaskRunner->RunsTasksInCurrentSequence());
+@@ -251,13 +238,6 @@ void VideoFramePool::getVideoFrameTask() {
+         if (bufferId) {
+             ALOGV("%s(): Got buffer with id = %u", __func__, *bufferId);
+ 
+-            if (shouldDropBuffer(*bufferId)) {
+-                // We drop buffer, since we got more then needed.
+-                ALOGV("%s(): Dropping allocated buffer with id = %u", __func__, *bufferId);
+-                bufferId = std::nullopt;
+-                block.reset();
+-                err = C2_TIMED_OUT;
+-            }
+         }
+     }
+ 
+@@ -290,7 +270,6 @@ void VideoFramePool::getVideoFrameTask() {
+         // Only pass the frame + id pair if both have successfully been obtained.
+         // Otherwise exit the loop so a nullopt is passed to the client.
+         frameWithBlockId = std::make_pair(std::move(frame), *bufferId);
+-        mBuffers.insert(*bufferId);
+     } else {
+         ALOGE("%s(): Failed to generate VideoFrame or get the buffer id.", __func__);
+     }
+diff --git a/components/include/v4l2_codec2/components/VideoFramePool.h b/components/include/v4l2_codec2/components/VideoFramePool.h
+index 6bebc37f2904f858f98c7a7e5df28a8f3009984e..1f2e53531fe1e7454ee9a3ffaaf5fd166f0dde1c 100644
+--- a/components/include/v4l2_codec2/components/VideoFramePool.h
++++ b/components/include/v4l2_codec2/components/VideoFramePool.h
+@@ -60,20 +60,11 @@ private:
+     void getVideoFrameTask();
+     void onVideoFrameReady(std::optional<FrameWithBlockId> frameWithBlockId);
+ 
+-    // Returns true if a buffer shall not be handed to client.
+-    bool shouldDropBuffer(uint32_t bufferId);
+-
+     static std::optional<uint32_t> getBufferIdFromGraphicBlock(C2BlockPool& blockPool,
+                                                                const C2Block2D& block);
+ 
+     std::shared_ptr<C2BlockPool> mBlockPool;
+ 
+-    // Holds the number of maximum amount of buffers that VideoFramePool
+-    // should provide to client.
+-    size_t mMaxBufferCount;
+-    // Contains known buffer ids that are valid for the pool.
+-    std::set<uint32_t> mBuffers;
+-
+     const ui::Size mSize;
+     const HalPixelFormat mPixelFormat;
+     const C2MemoryUsage mMemoryUsage;
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 1f941a4fdcb2391178aea22b2da9613f28750648..6ae108416bcb4caf0f2c52f3b1c007e1ba315c48 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -344,6 +344,7 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
+ 
+     mFrameAtDevice.clear();
+     mBlockIdToV4L2Id.clear();
++    mBlockIdLru.clear();
+     while (!mReuseFrameQueue.empty()) {
+         mReuseFrameQueue.pop();
+     }
+@@ -893,17 +894,36 @@ void V4L2Decoder::onVideoFrameReady(
+             tryFetchVideoFrame();
+             return;
+         }
++        mBlockIdLru.remove(blockId);
++        mBlockIdLru.push_back(blockId);
+     } else if (mBlockIdToV4L2Id.size() < mOutputQueue->allocatedBuffersCount()) {
+         // If this is the first time we see this block, give it the next
+         // available V4L2 buffer.
+         const size_t v4l2BufferId = mBlockIdToV4L2Id.size();
+         mBlockIdToV4L2Id.emplace(blockId, v4l2BufferId);
++        mBlockIdLru.push_back(blockId);
+         outputBuffer = mOutputQueue->getFreeBuffer(v4l2BufferId);
+         ALOG_ASSERT(v4l2BufferId == outputBuffer->bufferId());
+     } else {
+-        // If this happens, this is a bug in VideoFramePool. It should never
+-        // provide more blocks than we have V4L2 buffers.
+-        ALOGE("Got more different blocks than we have V4L2 buffers for.");
++        // Recycle the least-recently-used free V4L2 slot when the block pool
++        // issues new buffer IDs (for example across setOutputSurface transitions).
++        for (auto lruIt = mBlockIdLru.begin(); lruIt != mBlockIdLru.end(); ++lruIt) {
++            auto mapIt = mBlockIdToV4L2Id.find(*lruIt);
++            if (mapIt == mBlockIdToV4L2Id.end()) continue;
++            if (mFrameAtDevice.find(mapIt->second) != mFrameAtDevice.end()) continue;
++            outputBuffer = mOutputQueue->getFreeBuffer(mapIt->second);
++            if (outputBuffer) {
++                const size_t v4l2BufferId = mapIt->second;
++                mBlockIdToV4L2Id.erase(mapIt);
++                mBlockIdLru.erase(lruIt);
++                mBlockIdToV4L2Id.emplace(blockId, v4l2BufferId);
++                mBlockIdLru.push_back(blockId);
++                break;
++            }
++        }
++        if (!outputBuffer) {
++            ALOGE("Got more different blocks than we have V4L2 buffers for.");
++        }
+     }
+ 
+     if (!outputBuffer) {
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+index c825f74a5c34d84c1fc148e18edd75555bb91915..1fb139b2a81e8a510f8ce392a7baa0469353b492 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Decoder.h
+@@ -8,6 +8,7 @@
+ #include <stdint.h>
+ 
+ #include <cstdint>
++#include <list>
+ #include <memory>
+ #include <optional>
+ #include <utility>
+@@ -153,6 +154,7 @@ private:
+     // buffers. This maintains an association between a block ID and a specific
+     // V4L2 buffer index.
+     std::map<size_t, size_t> mBlockIdToV4L2Id;
++    std::list<size_t> mBlockIdLru;
+ 
+     State mState = State::Idle;
+ 

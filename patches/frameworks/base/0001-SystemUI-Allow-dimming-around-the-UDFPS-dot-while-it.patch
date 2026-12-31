@@ -1,0 +1,134 @@
+From 143e0761984dfead1e1ffef4825c38d1af58fa0e Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Tue, 29 Dec 2026 17:45:01 -0300
+Subject: [PATCH] SystemUI: Allow dimming around the UDFPS dot while it is
+ pressed
+
+config_udfpsFrameworkDimming dims the screen for as long as the sensor
+waits for a finger, so the panel has to stay bright all that time.
+
+Add config_udfpsDimOnPress, which draws the dimming into the buffer of
+the illumination dot. It only exists while the finger is down and shows
+up in the same frame as the dot.
+
+Assisted-by: LLM
+Assisted-by: Claude Opus 5.6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+(cherry picked from commit 848771567cd129199b9ee3b6526e414c97b1a5cc)
+---
+ .../SystemUI/res/values/lineage_config.xml    |  5 +++
+ .../systemui/biometrics/UdfpsPressDimming.kt  | 45 +++++++++++++++++++
+ .../systemui/biometrics/UdfpsSurfaceView.java | 10 +++++
+ 3 files changed, 60 insertions(+)
+ create mode 100644 packages/SystemUI/src/com/android/systemui/biometrics/UdfpsPressDimming.kt
+
+diff --git a/packages/SystemUI/res/values/lineage_config.xml b/packages/SystemUI/res/values/lineage_config.xml
+index 39a6955a0fc9225904d39954137efbe2587171b4..ad97f87c21cce36d7332cb5333a0325f5889fd86 100644
+--- a/packages/SystemUI/res/values/lineage_config.xml
++++ b/packages/SystemUI/res/values/lineage_config.xml
+@@ -21,6 +21,11 @@
+     <!-- Whether to enable framework dimming for UDFPS -->
+     <bool name="config_udfpsFrameworkDimming">false</bool>
+ 
++    <!-- Whether to dim what surrounds the UDFPS pressed view while a finger is on the sensor.
++         Unlike config_udfpsFrameworkDimming, the panel is only bright during that time. Uses the
++         same table. -->
++    <bool name="config_udfpsDimOnPress">false</bool>
++
+     <!-- Brightness-to-alpha lookup table (LUT) for UDFPS framework dimming.
+          Each entry is in the format <brightness>,<alpha> where:
+            - brightness = panel backlight level
+diff --git a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsPressDimming.kt b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsPressDimming.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f134f96316636c73ad3a3dd776d37bf1083a229a
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsPressDimming.kt
+@@ -0,0 +1,45 @@
++/*
++ * SPDX-FileCopyrightText: The LineageOS Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.systemui.biometrics
++
++import android.content.Context
++import android.hardware.display.DisplayManager
++import android.util.Spline
++import android.view.Display
++import com.android.systemui.res.R
++
++/**
++ * Dims what surrounds the illumination dot while a finger is on the sensor.
++ *
++ * Optical sensors need the panel at its highest brightness, which applies to the whole screen.
++ * Darkening everything but the dot by the same ratio keeps the screen looking the way it was.
++ */
++class UdfpsPressDimming(context: Context) {
++    private val displayManager = context.getSystemService(DisplayManager::class.java)!!
++    private val maxLevel: Float
++    private val levelToAlpha: Spline
++
++    init {
++        val table =
++            context.resources
++                .getStringArray(R.array.config_udfpsDimmingBrightnessAlphaArray)
++                .map { entry -> entry.split(",").map { it.trim().toFloat() } }
++        maxLevel = table.last()[0]
++        levelToAlpha =
++            Spline.createLinearSpline(
++                table.map { it[0] }.toFloatArray(),
++                table.map { it[1] }.toFloatArray(),
++            )
++    }
++
++    /** Opacity, from 0 to 255, of the black drawn over the screen at the current brightness. */
++    fun getAlpha(): Int {
++        val brightness = displayManager.getBrightness(Display.DEFAULT_DISPLAY)
++        // The brightness is not a number while the display is off.
++        val level = if (brightness.isNaN()) 0f else brightness.coerceIn(0f, 1f) * maxLevel
++        return Math.round(levelToAlpha.interpolate(level)).coerceIn(0, 255)
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsSurfaceView.java b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsSurfaceView.java
+index 6055b174391745adf114bfdde19c2bbed21448a4..3b9b6f68e11db9203bdb87824f458096bbfc62bf 100644
+--- a/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsSurfaceView.java
++++ b/packages/SystemUI/src/com/android/systemui/biometrics/UdfpsSurfaceView.java
+@@ -20,7 +20,9 @@ import android.annotation.NonNull;
+ import android.annotation.Nullable;
+ import android.content.Context;
+ import android.graphics.drawable.Drawable;
++import android.graphics.BlendMode;
+ import android.graphics.Canvas;
++import android.graphics.Color;
+ import android.graphics.Paint;
+ import android.graphics.PixelFormat;
+ import android.graphics.RectF;
+@@ -51,6 +53,7 @@ public class UdfpsSurfaceView extends SurfaceView implements SurfaceHolder.Callb
+ 
+     @NonNull private final SurfaceHolder mHolder;
+     @NonNull private final Paint mSensorPaint;
++    @Nullable private final UdfpsPressDimming mPressDimming;
+ 
+     @Nullable private GhbmIlluminationListener mGhbmIlluminationListener;
+     @Nullable private Runnable mOnDisplayConfigured;
+@@ -78,6 +81,9 @@ public class UdfpsSurfaceView extends SurfaceView implements SurfaceHolder.Callb
+         mSensorPaint.setStyle(Paint.Style.FILL);
+ 
+         mUdfpsIconPressed = context.getDrawable(R.drawable.udfps_icon_pressed);
++
++        mPressDimming = context.getResources().getBoolean(R.bool.config_udfpsDimOnPress)
++                ? new UdfpsPressDimming(context) : null;
+     }
+ 
+     @Override public void surfaceCreated(SurfaceHolder holder) {
+@@ -141,6 +147,10 @@ public class UdfpsSurfaceView extends SurfaceView implements SurfaceHolder.Callb
+         Canvas canvas = null;
+         try {
+             canvas = mHolder.lockHardwareCanvas();
++            if (mPressDimming != null) {
++                // Part of the same buffer as the dot, so that both show up in the same frame.
++                canvas.drawColor(Color.argb(mPressDimming.getAlpha(), 0, 0, 0), BlendMode.SRC);
++            }
+             mUdfpsIconPressed.setBounds(
+                     Math.round(sensorRect.left),
+                     Math.round(sensorRect.top),

@@ -1,0 +1,29 @@
+From 18442acac4aa3566b6da7b6f262469fad6041d64 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:01:30 +0000
+Subject: [PATCH] r8q: Drop a PCIe parameter that the kernel ignores
+
+pcie_aspm= only knows "off" and "force". The policy is set with
+pcie_aspm.policy=, and CONFIG_PCIEASPM_POWERSAVE already makes powersave
+the default. The parameter did nothing except take 20 of the 512
+characters that the bootloader passes on.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfig.mk | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 8ff6fedb19783da215bce55549d6a6b1dc858395..e64fecde64b61d95af02e97fbc5d4ef8043cbad5 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -23,8 +23,7 @@ BOARD_KERNEL_CMDLINE := \
+     fw_devlink.sync_state=timeout \
+     irqchip.gicv3_pseudo_nmi=1 \
+     panic=30 \
+-    cpuidle.governor=teo \
+-    pcie_aspm=powersave
++    cpuidle.governor=teo
+ 
+ # The bootloader ignores the extra_cmdline field of the boot image. Put module
+ # parameters in configs/modprobe/modules.options instead.

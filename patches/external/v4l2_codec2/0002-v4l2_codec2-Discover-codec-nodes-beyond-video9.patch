@@ -1,0 +1,128 @@
+From 54d4f59cc60b0f64a8fe82226d62e5e376a8dcc2 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Sat, 12 Dec 2026 18:38:00 -0300
+Subject: [PATCH] v4l2_codec2: Discover codec nodes beyond video9
+
+Change-Id: I6d92334e89f11c5671cdddd851db99e4596d45a1
+---
+ v4l2/V4L2Device.cpp                        | 37 +++++++++++++++++-----
+ v4l2/include/v4l2_codec2/v4l2/V4L2Device.h |  3 +-
+ 2 files changed, 31 insertions(+), 9 deletions(-)
+
+diff --git a/v4l2/V4L2Device.cpp b/v4l2/V4L2Device.cpp
+index f8df182dc1604742b2366ef5995232d7090d5eab..3b05e84682a6dabff2c1e3a65c83977c9e8bd0fe 100644
+--- a/v4l2/V4L2Device.cpp
++++ b/v4l2/V4L2Device.cpp
+@@ -12,6 +12,7 @@
+ #include <linux/v4l2-controls.h>
+ #include <v4l2_codec2/v4l2/V4L2Device.h>
+ 
++#include <dirent.h>
+ #include <fcntl.h>
+ #include <inttypes.h>
+ #include <linux/media.h>
+@@ -24,6 +25,7 @@
+ #include <utils/Trace.h>
+ 
+ #include <algorithm>
++#include <charconv>
+ #include <mutex>
+ #include <set>
+ #include <sstream>
+@@ -2205,7 +2207,8 @@ void V4L2Device::getSupportedResolution(uint32_t pixelFormat, ui::Size* minResol
+     }
+ }
+ 
+-std::vector<uint32_t> V4L2Device::enumerateSupportedPixelformats(v4l2_buf_type bufType) {
++std::vector<uint32_t> V4L2Device::enumerateSupportedPixelformats(v4l2_buf_type bufType,
++                                                                uint32_t requiredFlags) {
+     std::vector<uint32_t> pixelFormats;
+ 
+     v4l2_fmtdesc fmtDesc;
+@@ -2213,6 +2216,7 @@ std::vector<uint32_t> V4L2Device::enumerateSupportedPixelformats(v4l2_buf_type b
+     fmtDesc.type = bufType;
+ 
+     for (; ioctl(VIDIOC_ENUM_FMT, &fmtDesc) == 0; ++fmtDesc.index) {
++        if ((fmtDesc.flags & requiredFlags) != requiredFlags) continue;
+         ALOGV("Found %s (0x%" PRIx32 ")", fmtDesc.description, fmtDesc.pixelformat);
+         pixelFormats.push_back(fmtDesc.pixelformat);
+     }
+@@ -2519,7 +2523,9 @@ bool V4L2Device::hasCapabilities(uint32_t capabilities) {
+         return false;
+     }
+ 
+-    return (caps.capabilities & capabilities) == capabilities;
++    const uint32_t flags = (caps.capabilities & V4L2_CAP_DEVICE_CAPS) ? caps.device_caps
++                                                                     : caps.capabilities;
++    return (flags & capabilities) == capabilities;
+ }
+ 
+ bool V4L2Device::openDevicePath(const std::string& path, Type /*type*/) {
+@@ -2539,8 +2545,6 @@ void V4L2Device::closeDevice() {
+ 
+ // static
+ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Type type) {
+-    // video input/output devices are registered as /dev/videoX in V4L2.
+-    static constexpr const char* kVideoDevicePattern = "/dev/video";
+     static const DeviceInfos sNoDevices = {};
+     static std::mutex sDeviceInfosCacheLock;
+     static std::map<Type, DeviceInfos> sDeviceInfosCache;
+@@ -2563,16 +2567,32 @@ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Typ
+         return sNoDevices;
+     }
+ 
++    // Camera nodes can occupy the lower indices before the codec registers.
++    DIR* dir = opendir("/dev");
++    if (!dir) return sNoDevices;
++    std::set<unsigned int> indices;
++    while (auto* entry = readdir(dir)) {
++        const char* name = entry->d_name;
++        if (strncmp(name, "video", 5) != 0) continue;
++        const char* end = name + strlen(name);
++        unsigned int index;
++        auto result = std::from_chars(name + 5, end, index);
++        if (result.ec == std::errc() && result.ptr == end) indices.insert(index);
++    }
++    closedir(dir);
++
+     DeviceInfos deviceInfos;
+-    for (int i = 0; i < 10; ++i) {
+-        std::string path = base::StringPrintf("%s%d", kVideoDevicePattern, i);
++    for (unsigned int index : indices) {
++        std::string path = base::StringPrintf("/dev/video%u", index);
+ 
+         scoped_refptr<V4L2Device> device = V4L2Device::create();
+-        if (!device->openDevicePath(path, type)) {
++        if (!device->openDevicePath(path, type) ||
++            !device->hasCapabilities(V4L2_CAP_VIDEO_M2M_MPLANE | V4L2_CAP_STREAMING)) {
+             continue;
+         }
+ 
+-        const auto& supportedPixelformats = device->enumerateSupportedPixelformats(bufType);
++        const auto& supportedPixelformats =
++                device->enumerateSupportedPixelformats(bufType, V4L2_FMT_FLAG_COMPRESSED);
+         if (!supportedPixelformats.empty()) {
+             ALOGV("Found device: %s", path.c_str());
+             deviceInfos.push_back(std::make_pair(path, supportedPixelformats));
+@@ -2581,6 +2601,7 @@ const V4L2Device::DeviceInfos& V4L2Device::getDeviceInfosForType(V4L2Device::Typ
+         device->closeDevice();
+     }
+ 
++    if (deviceInfos.empty()) return sNoDevices;
+     sDeviceInfosCache[type] = deviceInfos;
+ 
+     return sDeviceInfosCache[type];
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
+index b243d479c723e5923fac0ee237257a78e00d24ed..5d989432ee0b40e85e1c3421130c1c1cd1fe93aa 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Device.h
+@@ -472,7 +472,8 @@ public:
+     std::vector<C2Config::profile_t> queryC2Profiles(uint32_t pixFmt);
+ 
+     // Queries supported pixel format for a |bufType| queue type
+-    std::vector<uint32_t> enumerateSupportedPixelformats(v4l2_buf_type bufType);
++    std::vector<uint32_t> enumerateSupportedPixelformats(v4l2_buf_type bufType,
++                                                        uint32_t requiredFlags = 0);
+ 
+     // Queries supported levels for |videoCodecType|
+     std::vector<C2Config::level_t> enumerateSupportedDecodeLevels(VideoCodec videoCodecType);

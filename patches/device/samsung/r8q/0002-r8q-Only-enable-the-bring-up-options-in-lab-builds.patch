@@ -1,0 +1,57 @@
+From 89c1fe2d19916def32fc5ec8c5eb2c952807de85 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:01:02 +0000
+Subject: [PATCH] r8q: Only enable the bring-up options in lab builds
+
+The tree always asked for a console that runs as root in the su domain,
+for adbd before /data is mounted and for selogger. That is useful to find
+out why the phone does not boot, but it does not belong in a daily build.
+
+Put them behind R8Q_LAB_BUILD, which is off by default. Such a build also
+allows the insecure ADB triggers of the common libinit again.
+
+Turning early adbd off would switch USB to the gadget HAL as a side
+effect. Nobody tested that on this device, so stay with the init script.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ device.mk | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index 8b86b16c31b733b5bbdce1968aa8f9862ce7b87f..87f14a8d9149c8c4b82d37b6607913286571266e 100644
+--- a/device.mk
++++ b/device.mk
+@@ -60,9 +60,21 @@ PRODUCT_COPY_FILES += \
+ $(call inherit-product, frameworks/native/build/phone-xhdpi-6144-dalvik-heap.mk)
+ 
+ # Debugging
++# R8Q_LAB_BUILD is for bring-up in a lab. It opens a root console, starts adbd
++# before /data is there and lets a boot parameter turn off ADB authentication.
++# Never use it for a build that leaves the lab.
++R8Q_LAB_BUILD ?= false
++ifeq ($(R8Q_LAB_BUILD),true)
++$(warning R8Q_LAB_BUILD is set. This build is not safe for daily use.)
+ TARGET_CONSOLE_AS_ROOT := true
+ TARGET_ENABLE_EARLY_ADBD := true
+ TARGET_ENABLE_SELOGGER := true
++$(call soong_config_set_bool,mainline_common_libinit,allow_insecure_debugging,true)
++else
++TARGET_CONSOLE_AS_ROOT := false
++TARGET_ENABLE_EARLY_ADBD := false
++TARGET_ENABLE_SELOGGER := false
++endif
+ 
+ # Display
+ TARGET_LIGHT_HAL_SCAN_FOR_BACKLIGHT_DEVICES := true
+@@ -258,5 +270,10 @@ PRODUCT_SOONG_NAMESPACES += \
+     $(DEVICE_PATH) \
+     kernel/mainline/configs
+ 
++# USB
++# Without early adbd the common tree selects the USB gadget HAL. Leave it empty to
++# stay with the init script, the only one that was used on this device so far.
++TARGET_USB_GADGET_HAL :=
++
+ # VINTF
+ TARGET_FOLLOWS_LATEST_VINTF_TARGET_LEVEL := true

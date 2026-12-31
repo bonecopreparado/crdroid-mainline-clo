@@ -1,0 +1,23 @@
+From 848e9e4bf0aa2bb36cde7d8246ae8b8c111639e6 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Mon, 14 Dec 2026 21:14:45 -0300
+Subject: [PATCH] v4l2_codec2: increase VP9 output delay
+
+Change-Id: I53868277190a3097c4f0a0d0bdc6a80d39dc1f21
+---
+ components/DecodeInterface.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/components/DecodeInterface.cpp b/components/DecodeInterface.cpp
+index db560dbdb22bfe34640f92687ea780603f9342be..4d9f001b35298b769c798342613eba2ad3cb229a 100644
+--- a/components/DecodeInterface.cpp
++++ b/components/DecodeInterface.cpp
+@@ -470,7 +470,7 @@ uint32_t DecodeInterface::getOutputDelay(VideoCodec codec) {
+         return 3;
+     case VideoCodec::VP9:
+         // Reference: https://www.webmproject.org/vp9/levels/
+-        return 8;
++        return 13;
+     case VideoCodec::AV1:
+         // Reference: TOTAL_REFS_PER_FRAME at
+         // https://aomediacodec.github.io/av1-spec/#symbols-and-abbreviated-terms

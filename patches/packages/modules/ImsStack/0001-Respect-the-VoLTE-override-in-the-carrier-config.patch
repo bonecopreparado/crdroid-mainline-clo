@@ -1,0 +1,43 @@
+From ca1dcd407823efe74f75d5a2ef5d6fe3e80fae51 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Mon, 28 Dec 2026 20:42:36 -0300
+Subject: [PATCH] Respect the VoLTE override in the carrier config
+
+(cherry picked from commit 6593c29c5d9ef202dcc479f8885d2d0929c7f350)
+---
+ .../com/android/imsstack/base/SystemServiceProxyImpl.java | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/java/src/com/android/imsstack/base/SystemServiceProxyImpl.java b/java/src/com/android/imsstack/base/SystemServiceProxyImpl.java
+index 8709d38b0ec4cb7540b425360df4f6da17ff7d6a..99a34aac836e225f8b89acac3c704b65fb0cb6e2 100644
+--- a/java/src/com/android/imsstack/base/SystemServiceProxyImpl.java
++++ b/java/src/com/android/imsstack/base/SystemServiceProxyImpl.java
+@@ -42,6 +42,7 @@ import android.net.annotations.PolicyDirection;
+ import android.os.CancellationSignal;
+ import android.os.Handler;
+ import android.os.PersistableBundle;
++import android.os.SystemProperties;
+ import android.telecom.TelecomManager;
+ import android.telephony.AccessNetworkConstants;
+ import android.telephony.CarrierConfigManager;
+@@ -78,6 +79,8 @@ import java.util.function.Consumer;
+  * An implementation class to access the APIs of the various system managers.
+  */
+ public class SystemServiceProxyImpl implements SystemServiceProxy {
++    private static final String KEY_VOLTE_AVAIL_OVR = "persist.dbg.volte_avail_ovr";
++
+     private final Context mContext;
+     private final Map<Class<?>, Object> mManagerProxies = new ArrayMap<>();
+ 
+@@ -133,6 +136,11 @@ public class SystemServiceProxyImpl implements SystemServiceProxy {
+                 Log.w(this, "getConfigForSubId: " + e + " for " + Arrays.toString(keys));
+                 b = new PersistableBundle();
+             }
++            if (isConfigForIdentifiedCarrier(b)
++                    && b.containsKey(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL)
++                    && SystemProperties.getInt(KEY_VOLTE_AVAIL_OVR, -1) == 1) {
++                b.putBoolean(CarrierConfigManager.KEY_CARRIER_VOLTE_AVAILABLE_BOOL, true);
++            }
+             return b;
+         }
+ 

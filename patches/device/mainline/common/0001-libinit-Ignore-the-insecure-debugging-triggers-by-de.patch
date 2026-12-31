@@ -1,0 +1,65 @@
+From f92e21a965a1de9f27d1be2bccc879a1d8547234 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:00:14 +0000
+Subject: [PATCH] libinit: Ignore the insecure debugging triggers by default
+
+Every build looked for /metadata/.enable_insecure_debugging and for
+androidboot.insecure_adb. Either one turns off ADB authentication, starts
+adbd as root and reports an orange boot state, no matter what the real one
+is. Whoever can write to the metadata partition from a recovery, or edit
+the command line of the boot image, gets root on a locked device.
+
+Only compile the check in if a device asks for it with the Soong variable
+allow_insecure_debugging of the namespace mainline_common_libinit.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ docs/DEBUGGING.md                             | 2 +-
+ libraries/libinit/Android.bp                  | 3 +++
+ libraries/libinit/libinit_mainline_common.cpp | 2 ++
+ 3 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/docs/DEBUGGING.md b/docs/DEBUGGING.md
+index 9bfd211cd2bc5e0a5709200f2d253dff90343362..082060f715978216f0ece8d5feeb7144c5177f91 100644
+--- a/docs/DEBUGGING.md
++++ b/docs/DEBUGGING.md
+@@ -13,7 +13,7 @@ More techniques: `device/mainline/generic/docs/debugging.md`.
+ | Root shell on console | `TARGET_CONSOLE_AS_ROOT := true` (default in bringup) |
+ | logcat on serial | `TARGET_ENABLE_LOGCAT_TO_SERIAL` and `androidboot.seriallogging=<tty>` |
+ | adb early in boot | `TARGET_ENABLE_EARLY_ADBD` (default in bringup), see [Early adbd](#early-adbd) |
+-| Insecure adb | `androidboot.insecure_adb=1`, or create `/metadata/.enable_insecure_debugging` |
++| Insecure adb | Build with `$(call soong_config_set_bool,mainline_common_libinit,allow_insecure_debugging,true)`, then set `androidboot.insecure_adb=1` or create `/metadata/.enable_insecure_debugging` |
+ | No kernel panic reboot | `panic=-1` (bringup default) |
+ 
+ ## Early adbd
+diff --git a/libraries/libinit/Android.bp b/libraries/libinit/Android.bp
+index d06cf5a0c3e0e128484268e8432ee27f5acb5b3c..a76f2a75a6d4fcf36c068719070af849a5dcc73a 100644
+--- a/libraries/libinit/Android.bp
++++ b/libraries/libinit/Android.bp
+@@ -33,6 +33,9 @@ cc_library_static {
+     }) + select(soong_config_variable("mainline_common_libinit", "set_dalvik_heap"), {
+         false: [],
+         default: ["-DSET_DALVIK_HEAP"],
++    }) + select(soong_config_variable("mainline_common_libinit", "allow_insecure_debugging"), {
++        true: ["-DALLOW_INSECURE_DEBUGGING"],
++        default: [],
+     }),
+     whole_static_libs: ["libbase"],
+     export_include_dirs: ["include"],
+diff --git a/libraries/libinit/libinit_mainline_common.cpp b/libraries/libinit/libinit_mainline_common.cpp
+index 208dd7f14fc769b3a09b97a1577dd8877c138feb..7aa295a824ac683f53675e7eec1792cbe5efdd8e 100644
+--- a/libraries/libinit/libinit_mainline_common.cpp
++++ b/libraries/libinit/libinit_mainline_common.cpp
+@@ -17,10 +17,12 @@
+ using android::base::GetBoolProperty;
+ 
+ void vendor_process_bootenv_mainline_common(void) {
++#ifdef ALLOW_INSECURE_DEBUGGING
+     if (access("/metadata/.enable_insecure_debugging", F_OK) == 0 ||
+         GetBoolProperty("ro.boot.insecure_adb", false)) {
+         enable_insecure_debugging();
+     }
++#endif
+ }
+ 
+ void vendor_load_properties_mainline_common(void) {

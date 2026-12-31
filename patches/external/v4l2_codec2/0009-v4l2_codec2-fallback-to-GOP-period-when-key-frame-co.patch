@@ -1,0 +1,64 @@
+From 2f1a31837111dac14a8c0cceaf622cc18b44c32e Mon Sep 17 00:00:00 2001
+From: Huber <jerszjerszjersz@proton.me>
+Date: Tue, 15 Dec 2026 15:27:15 -0300
+Subject: [PATCH] v4l2_codec2: fallback to GOP period when key frame control
+ missing
+
+Change-Id: I9875d40bcc2536ae70b6b01c13423238e441046e
+---
+ v4l2/V4L2Encoder.cpp                        | 20 +++++++++++++++-----
+ v4l2/include/v4l2_codec2/v4l2/V4L2Encoder.h |  2 ++
+ 2 files changed, 17 insertions(+), 5 deletions(-)
+
+diff --git a/v4l2/V4L2Encoder.cpp b/v4l2/V4L2Encoder.cpp
+index 653aa97159c345fe59d0aca439446f97fd0fee75..710d44fc8524175f241a5fd091cd17bb60e948e2 100644
+--- a/v4l2/V4L2Encoder.cpp
++++ b/v4l2/V4L2Encoder.cpp
+@@ -314,7 +314,7 @@ void V4L2Encoder::handleEncodeRequest() {
+     }
+ 
+     // Request the next frame to be a key frame each time the counter reaches 0.
+-    if (mKeyFrameCounter == 0) {
++    if (mKeyFrameCounter == 0 && mForceKeyFrameSupported) {
+         if (!mDevice->setExtCtrls(V4L2_CTRL_CLASS_MPEG,
+                                   {V4L2ExtCtrl(V4L2_CID_MPEG_VIDEO_FORCE_KEY_FRAME)})) {
+             ALOGE("Failed requesting key frame");
+@@ -602,11 +602,21 @@ bool V4L2Encoder::configureDevice(C2Config::profile_t outputProfile,
+         // assume the operation was successful for now.
+     }
+ 
+-    // Additional optional controls:
++    // Additional optional controls, set one by one so that a missing control does not make the
++    // others fail too:
+     // - Enable macroblock-level bitrate control.
+-    // - Set GOP length to 0 to disable periodic key frames.
+-    mDevice->setExtCtrls(V4L2_CTRL_CLASS_MPEG, {V4L2ExtCtrl(V4L2_CID_MPEG_VIDEO_MB_RC_ENABLE, 1),
+-                                                V4L2ExtCtrl(V4L2_CID_MPEG_VIDEO_GOP_SIZE, 0)});
++    // - Set GOP length to 0 to disable periodic key frames, as we request them ourselves. Devices
++    //   that cannot be asked for a key frame produce them at the requested period instead.
++    mDevice->setExtCtrls(V4L2_CTRL_CLASS_MPEG,
++                         {V4L2ExtCtrl(V4L2_CID_MPEG_VIDEO_MB_RC_ENABLE, 1)});
++    mForceKeyFrameSupported = mDevice->isCtrlExposed(V4L2_CID_MPEG_VIDEO_FORCE_KEY_FRAME);
++    if (!mForceKeyFrameSupported) {
++        ALOGW("Device can't be asked for key frames, using a GOP size of %u", mKeyFramePeriod);
++    }
++    mDevice->setExtCtrls(
++            V4L2_CTRL_CLASS_MPEG,
++            {V4L2ExtCtrl(V4L2_CID_MPEG_VIDEO_GOP_SIZE,
++                         mForceKeyFrameSupported ? 0 : static_cast<int32_t>(mKeyFramePeriod))});
+ 
+     // All controls below are H.264-specific, so we can return here if the profile is not H.264.
+     if (outputProfile >= C2Config::PROFILE_AVC_BASELINE &&
+diff --git a/v4l2/include/v4l2_codec2/v4l2/V4L2Encoder.h b/v4l2/include/v4l2_codec2/v4l2/V4L2Encoder.h
+index d1eb65659d84b54a241bc4f33f1d2c437986c124..9a71eca2074e2efbfc528e19dfa11db93e464a12 100644
+--- a/v4l2/include/v4l2_codec2/v4l2/V4L2Encoder.h
++++ b/v4l2/include/v4l2_codec2/v4l2/V4L2Encoder.h
+@@ -159,6 +159,8 @@ private:
+     uint32_t mKeyFramePeriod = 0;
+     // Key frame counter, a key frame will be requested each time it reaches zero.
+     uint32_t mKeyFrameCounter = 0;
++    // Whether the device can be asked for a key frame. If not, the GOP size sets the period.
++    bool mForceKeyFrameSupported = true;
+ 
+     // Whether we need to manually cache and prepend SPS and PPS to IDR frames.
+     bool mInjectParamsBeforeIDR = false;

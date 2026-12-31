@@ -1,0 +1,655 @@
+{
+  "schema": 1,
+  "groups": {
+    "base": "Sempre aplicado. Correções necessárias para o r8q no crDroid com Linux 7.4.",
+    "udfps": "Escurecimento da tela só durante o toque no leitor de digitais.",
+    "camera-labels": "Nome e ordem das lentes na Aperture.",
+    "ims": "VoLTE: disponibilidade e áudio da ligação."
+  },
+  "projects": [
+    {
+      "path": "kernel/mainline/sm8250",
+      "base": "cb117b4283a5a5302975430a9eddfed0175b78aa",
+      "patches": [
+        {
+          "file": "0001-module-Restore-the-vermagic-and-symbol-version-check.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "revert",
+            "commits": [
+              "1d292c39d22e1c9debf888391d3f3ef30270e825",
+              "1d4ab416a403920c71286a965f547a19c151cd26"
+            ]
+          },
+          "why": "O fork aceitava módulo com vermagic ou CRC de símbolo diferente. Um módulo de outra build carregava com layout errado.",
+          "test": "testado no host (QEMU): tests/vm recusa módulo sem CRC, com CRC trocado e com vermagic trocado, e aceita o válido. O kernel sem o patch carrega os quatro.",
+          "revert": "Reconstruir kernel, DTB e módulos juntos. A mistura de builds volta a ser aceita sem aviso.",
+          "sha256": "d0e1831859412c42309a01742b17e49dec2e842d5ccaa88783f4836fbd48bc02"
+        },
+        {
+          "file": "0002-KernelSU-Do-not-enable-root-support-by-default.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "CONFIG_KSU tinha default y e nenhum fragmento do r8q o desligava, então toda build saía com root ativo.",
+          "test": "verificado no código: a configuração gerada tem CONFIG_KSU desligado e o kernel compila sem os objetos do KernelSU.",
+          "revert": "Remover o patch não religa o KernelSU no perfil normal: crdroid.config continua pedindo CONFIG_KSU desligado.",
+          "sha256": "aea0d65ea6e08b97e956e66dc094b59ee784bb93d98976a818292d00230e0be3"
+        },
+        {
+          "file": "0003-arm64-dts-qcom-sm8250-Restore-the-fused-GPU-operatin.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "revert",
+            "commits": [
+              "f2a772e557413921c198681a501197773de87efb"
+            ]
+          },
+          "why": "A tabela do fork ignorava o fusível da GPU: 680 MHz em toda unidade e tensões menores que as da Samsung. É overclock com undervolt.",
+          "test": "compilado: o DTB gerado tem as frequências, os níveis e a máscara do fusível do v7.4, iguais aos de kona-v2-gpu.dtsi. Não testado no aparelho.",
+          "revert": "Volta à tabela de 680 MHz. Pode travar a GPU ou corromper a imagem em unidades que não foram selecionadas para isso.",
+          "sha256": "506187f0206c24cbf1d3d9b313ae412d193d72b3d9e899d237621826fe287ad8"
+        }
+      ]
+    },
+    {
+      "path": "device/samsung/r8q",
+      "base": "8130e22690416a7d2a02a2a33f4e97998a048e81",
+      "patches": [
+        {
+          "file": "0001-r8q-Keep-ADB-authentication-and-the-real-boot-state.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O init chamava enable_insecure_debugging() em todo boot: desligava a autorização do ADB, abria root e trocava o estado de boot informado pelo bootloader.",
+          "test": "verificado no código. No aparelho: getprop ro.adb.secure deve dar 1 e o ADB deve pedir autorização na tela.",
+          "revert": "O aparelho volta a aceitar qualquer computador pelo USB, com root.",
+          "sha256": "fb391151021f80b54f7cf7dd132b19a8ffb047eaaaac6a509de1ead6013bf68b"
+        },
+        {
+          "file": "0002-r8q-Only-enable-the-bring-up-options-in-lab-builds.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Console root, adbd antes do /data e selogger ficavam ligados em toda build. Agora dependem de R8Q_LAB_BUILD=true.",
+          "test": "verificado no código. Na árvore: get_build_var TARGET_CONSOLE_AS_ROOT deve dar false.",
+          "revert": "As opções de laboratório voltam a valer para o uso diário.",
+          "sha256": "734ae0de4645c67e9aa0a8163fd56f91e6c99f0de551a74091eeff056ee0c226"
+        },
+        {
+          "file": "0003-r8q-kernel-Restore-the-hardening-options-and-disable.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O kernel saía sem CFI, sem shadow call stack, sem FORTIFY e com KernelSU. O fragmento do Android pede CFI_CLANG, nome antigo que já não tem efeito no 7.4.",
+          "test": "compilado com 0 aviso. Testado no host (QEMU): CFI, FORTIFY, shadow stack, memória só de leitura e usercopy barram as falhas injetadas pelo LKDTM.",
+          "revert": "Perde CFI, shadow stack, FORTIFY e o endurecimento do alocador. O KernelSU continua fora se o patch 0002 do kernel ficar.",
+          "sha256": "8c79765fcb3498fc7a785899ed5e48b175337a2ecb68c46f21d7ae39d67a511d"
+        },
+        {
+          "file": "0004-r8q-Do-not-name-the-builds-after-Vanadium.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Toda build se chamava eng.vanadium, com o mesmo número. Duas builds ficavam indistinguíveis, e esta não se distinguia da ROM original.",
+          "test": "verificado no código. Na árvore: get_build_var BUILD_NUMBER não deve conter vanadium.",
+          "revert": "Volta o nome fixo e o incremental repetido.",
+          "sha256": "82e41e95d229fadcab39c6afa0f4115a7fa01e302dedb04552ba44956f4427bf"
+        },
+        {
+          "file": "0005-r8q-Drop-a-PCIe-parameter-that-the-kernel-ignores.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O kernel só conhece pcie_aspm=off e force. O parâmetro não fazia nada e gastava 20 dos 512 caracteres que o bootloader repassa.",
+          "test": "verificado no código: drivers/pci/pcie/aspm.c, e CONFIG_PCIEASPM_POWERSAVE=y na configuração gerada.",
+          "revert": "Sem efeito no PCIe. Só volta a gastar a cmdline.",
+          "sha256": "0da23241d7c3a4896085a9e2b03c8ff3be1403d07dc40401161e8d84a39edb91"
+        },
+        {
+          "file": "0006-r8q-kernel-Restart-after-an-oops.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Com pseudo-NMI, um BUG ou uma falha de CFI deixa a CPU sem interrupções: o sistema trava sem panic e o ramoops fica vazio.",
+          "test": "testado no host (QEMU), com a cmdline do aparelho: BUG do LKDTM agora termina em panic e reinício. Sem o patch a máquina virtual ficava parada.",
+          "revert": "Um BUG do kernel volta a poder travar o aparelho até a bateria acabar ou o watchdog agir.",
+          "sha256": "7b837af8bf39bd812ecd60a92b4da02837afcb15adcc89dc69d8904abeb79900"
+        }
+      ]
+    },
+    {
+      "path": "device/mainline/common",
+      "base": "67bd25b128842fa8b17640ba759ece77cd6d9f39",
+      "patches": [
+        {
+          "file": "0001-libinit-Ignore-the-insecure-debugging-triggers-by-de.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Um arquivo em /metadata ou androidboot.insecure_adb na cmdline desligava a autorização do ADB em qualquer build.",
+          "test": "verificado no código. O código só entra se a variável Soong allow_insecure_debugging for true, o que só R8Q_LAB_BUILD faz.",
+          "revert": "Quem gravar /metadata pelo recovery ganha root pelo ADB.",
+          "sha256": "0d23ec5048e1366ef55913e5d0c800167fc930a068a638231f524f6f27170791"
+        }
+      ]
+    },
+    {
+      "path": "external/v4l2_codec2",
+      "base": "6685af1c65467d0b550d7b904418f65059bc3cbb",
+      "patches": [
+        {
+          "file": "0001-v4l2_codec2-Pass-zero-dimensions-for-an-unparsed-bit.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "2647d40db96df8457f00ec16176346068e7dd962"
+            ]
+          },
+          "why": "Antes de ler o fluxo, o código pedia ao driver um quadro de -1 por -1. O iris só trata 0 por 0 como tamanho desconhecido.",
+          "test": "verificado no código: iris_vdec.c. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "c94572a2b05abad84684505ae6e4f758b57dc5d4e2af833eba03e18f6be6fb6b"
+        },
+        {
+          "file": "0002-v4l2_codec2-Discover-codec-nodes-beyond-video9.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "54d4f59cc60b0f64a8fe82226d62e5e376a8dcc2"
+            ]
+          },
+          "why": "O código só procurava /dev/video0 a video9. A câmera (CAMSS) registra 14 nós, então o decodificador pode ficar além do 9.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "5c1336d741ce2f73bd2cf3ff61ab3bd6a23f5cbc0700fbdb4e63d5c2e1c52427"
+        },
+        {
+          "file": "0003-v4l2_codec2-Preserve-the-decoder-crop-across-capture.patch",
+          "group": "base",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "cd3dcf00a6853080e4cd8de88dff2b1f295c2272"
+            ]
+          },
+          "why": "Preserva o recorte da imagem quando o formato muda. No iris não faz diferença, porque o driver já guarda o recorte.",
+          "test": "verificado no código: iris_vdec.c:310-318. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "sha256": "caafd8147f45b4a62464a6245393912fb6b99cf1d31ca57732242b56973d6517"
+        },
+        {
+          "file": "0004-v4l2_codec2-parse-VP9-frame-headers-safely-in-waitFo.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "9f6f0b06a0c4cf1e19fc896e8581d455630d8453"
+            ]
+          },
+          "why": "O cabeçalho VP9 era lido com a máscara errada em show_existing_frame e no perfil 3. O decodificador esperava uma troca de resolução que não vinha.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "a7b8d959373393ac555dbef09dce9ca9f0d752bb91a82a71a8b36f1aa27800a8"
+        },
+        {
+          "file": "0005-v4l2_codec2-recycle-stale-block-IDs-across-surface-s.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "3ad6fa6da10281b58ad675882c62a8f41b6aba72"
+            ]
+          },
+          "why": "Ao trocar de superfície, chegam blocos com ID novo e o decodificador parava por falta de buffer V4L2.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "af1c06c8820031819947660dec50a710b7a350474ebd845a9308f61f25d8f2de"
+        },
+        {
+          "file": "0006-v4l2_codec2-increase-VP9-output-delay.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "848e9e4bf0aa2bb36cde7d8246ae8b8c111639e6"
+            ]
+          },
+          "why": "O iris segura 9 buffers de saída em VP9 e o código declarava 8.",
+          "test": "verificado no código: iris_vpu_buffer.c:2386. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "e1204552a7105025966b0c28c7979a453be5a4ef77950e1b27f0fb957712436e"
+        },
+        {
+          "file": "0007-v4l2_codec2-sync-min-output-buffers-with-CCodec.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "9ff7fb155b34f06c8c34b3a7510af39c8488ae0f"
+            ]
+          },
+          "why": "O número mínimo de buffers era calculado com constantes antigas do CCodec.",
+          "test": "verificado no código: CCodecBufferChannel.cpp:425-434 zera mRenderingDepth com ro.vendor.api_level acima de 202404, e o r8q declara nível 37. Falta confirmar a flag rendering_depth_removal na release cp2a. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "dc7928051ce8216c639903a385d594a3ec6e425e75c75d7674e2d72fe13124bf"
+        },
+        {
+          "file": "0008-v4l2_codec2-use-driver-plane-size-for-single-planar-.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "5790e5b7c2b645212899381986295c9c0b47bb33"
+            ]
+          },
+          "why": "O driver recusa um buffer menor que o próprio formato. O iris arredonda a altura do UV para 16 linhas e o total para 4 KiB.",
+          "test": "verificado no código: iris_buffer.c:76-86. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "75630bbd691c78242ec7400ac72069e9c45f4a9e1360fc840d18af1efc95a9fc"
+        },
+        {
+          "file": "0009-v4l2_codec2-fallback-to-GOP-period-when-key-frame-co.patch",
+          "group": "base",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "2f1a31837111dac14a8c0cceaf622cc18b44c32e"
+            ]
+          },
+          "why": "Usa o período do GOP quando o driver não aceita pedido de quadro-chave. O iris aceita.",
+          "test": "verificado no código: iris_ctrls.c:158. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "sha256": "a2b8c5f284db186f6ab0bf0becbd335aa3eef7fe78201cb20c562b56069fd5cc"
+        },
+        {
+          "file": "0010-v4l2_codec2-sync-cached-input-dmabuf-before-decoder-.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "f0c0ef5a8fb454867351523c51cfb4b7e35d8de9"
+            ]
+          },
+          "why": "O bloco de vídeo do SM8250 não enxerga o cache da CPU. Sem sincronizar, o decodificador lê dados velhos.",
+          "test": "verificado no código: o nó iris do DTB não tem dma-coherent. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "0ca18280ea15a73c9adabcfec9076bfc521adf849de5d7b722e37961052effa5"
+        },
+        {
+          "file": "0011-v4l2_codec2-report-decoder-output-delay-dynamically.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "19ea95655495b8d178ca137289acd25d0ef48954"
+            ]
+          },
+          "why": "Se o firmware pede mais buffers que o declarado, o decodificador espera para sempre por um que não pode ter.",
+          "test": "verificado no código: iris_vpu_buffer.c:2378-2382. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "5c9a7d33523a8a8a9f7e4a5c3900fcc2e3b6aa03de57c0471b2ef4b172590e31"
+        },
+        {
+          "file": "0012-v4l2_codec2-keep-GOP-size-synced-with-key-frame-peri.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "812c4ef889720c2719a214aa1847948268080664"
+            ]
+          },
+          "why": "O iris recusa GOP 0 com EINVAL e o firmware fica com o período próprio. O comentário do commit diz que todo quadro vira quadro-chave, o que o código não confirma.",
+          "test": "verificado no código: iris_ctrls.c, iris_set_intra_period. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "86b74b69441f142c58c0f968575b6bd5f5069d499df61a830f5b51be17dbebfd"
+        },
+        {
+          "file": "0013-v4l2_codec2-report-dropped-frames-on-error-buffers.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "863a8b0fe15f8ac5b11d224ce6cdaae7f2d3d2ce"
+            ]
+          },
+          "why": "Um quadro que o driver devolve com erro deixava o pedido correspondente aberto para sempre.",
+          "test": "verificado no código: o iris marca V4L2_BUF_FLAG_ERROR em iris_hfi_gen1_response.c. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "8d9f0e3934c09a1e37110ac5ce0c030eba43a178088b9f82bb0ba8748ec3a8c7"
+        },
+        {
+          "file": "0014-v4l2_codec2-stop-decoder-after-repeated-error-buffer.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "3ac7ab70089d610fcdabaaf03beb98ac4aee692f"
+            ]
+          },
+          "why": "Com a sessão em erro, o iris devolve cada buffer na hora e o laço de reenvio não acabava.",
+          "test": "verificado no código: iris_vb2.c:309. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "d937a1ce300de62e77fb472516f110fa56d86614e9e58aeb25b306cd77efa618"
+        },
+        {
+          "file": "0015-components-Decoder-Recycle-output-buffers-of-byte-bu.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "2899f38b4f6e4242c5d65ce00ba8cb3837625952"
+            ]
+          },
+          "why": "Quem lê os quadros por ByteBuffer derrubava o serviço no primeiro quadro, por ponteiro nulo.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "e4e77adf3cf68373c1e23a5b1efc63daff3f4e2ce45b4468634dc4a54ea5f2b7"
+        },
+        {
+          "file": "0016-v4l2-Decoder-Continue-without-the-initial-EOS-buffer.patch",
+          "group": "base",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "b5c76cd0b85c4c9f97e3a185fbf678e6d5eb9ac7"
+            ]
+          },
+          "why": "Só vale para o driver Venus, que não é o usado aqui.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "sha256": "7673c29525ba723b827e167453d0b239970e3a9b80ca041bd7ef1b388696d6df"
+        },
+        {
+          "file": "0017-v4l2_codec2-read-the-encoded-data-past-the-CPU-cache.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "04cf20467fb65df3bb143a0979b31a7db5601809"
+            ]
+          },
+          "why": "O codificador também não enxerga o cache. O autor viu cerca de uma em cada seis gravações falhar sem SPS.",
+          "test": "verificado no código: mesma causa do patch de sincronização da entrada. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "e2d9d1f2700ee29a83639932488bc1ab01434a5e4afe5db0d528b7580d300377"
+        },
+        {
+          "file": "0018-v4l2_codec2-do-not-lock-each-input-frame-of-the-enco.patch",
+          "group": "base",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "2eb758043c8df4c3f7a2038b60586d00d634fa2e"
+            ]
+          },
+          "why": "Evita limpar o cache do quadro inteiro a cada entrada do codificador. O autor mediu meio núcleo a menos em 2160p60; não há medida neste port.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "sha256": "b3600cb4187bc231a3f6a96aa6eaa78281861c72698ad460d3eae7de2bd14e02"
+        },
+        {
+          "file": "0019-v4l2_codec2-support-H.264-up-to-level-6.0.patch",
+          "group": "base",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "0de526c0068e51015b0fa9857d8f424a8295b1b3"
+            ]
+          },
+          "why": "Recurso novo: H.264 até o nível 6.0 e 100 Mbit/s.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "sha256": "9b306335a5df80995872927070a6f561ca8be6eb418ba9affa589c6d5404274a"
+        },
+        {
+          "file": "0020-v4l2_codec2-play-H.264-beyond-4K-survive-refused-fra.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "0188834a30c6c426fa9d7102d3b4dbb6171ed65f"
+            ]
+          },
+          "why": "A codificação era abortada quando o driver recusava uma nova taxa de quadros. Também aceita vídeo acima de 4096 pixels.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "f00966a25019c34c10a80cc6ab9fd91b9ff76155188c729f9f73d6313a48d73b"
+        },
+        {
+          "file": "0021-v4l2_codec2-recover-from-fetch-errors-and-flush-ever.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "8ee6aee31d0e9e4e4fc6e420d06bb935f5d3fb2a"
+            ]
+          },
+          "why": "Um erro passageiro ao buscar buffer parava o vídeo de vez, e o flush deixava pedidos sem resposta.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "0ca0e2662920c3ba6db82f7f3569534d42081ec767df6f3398c4bf9c6fdecc6a"
+        },
+        {
+          "file": "0022-v4l2_codec2-Return-encoded-frames-in-blocks-of-their.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "de0845903d1c903ba524c14b726b8ee224d0859f"
+            ]
+          },
+          "why": "Cada quadro codificado prendia um bloco de 2 MB ou mais. Com o cliente parado, o autor viu a memória crescer até o lmkd matar os aplicativos.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "d8c0601ec750677edbec391d9bc984531698aabcabada93cfbcf39ccd1a8b3bc"
+        },
+        {
+          "file": "0023-v4l2_codec2-Use-16-MB-input-buffers-for-4K-as-well.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "560ba621931fef17fd07379ac76bff0de1c9fe5b"
+            ]
+          },
+          "why": "Vídeo 4K usava 16 buffers de entrada de 64 MB, 1 GB do espaço de endereços do decodificador.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "5052963b3423b0ca92b10283741cdeae000fc1ee454c4879baf777776d62c41e"
+        },
+        {
+          "file": "0024-v4l2_codec2-Copy-input-blocks-that-are-too-small-for.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "7ea1e5bca9cfb604d5455797f9b30c15d5d97683"
+            ]
+          },
+          "why": "O framework entrega blocos do tamanho do quadro nas miniaturas, e o driver recusa blocos menores que o pedido.",
+          "test": "verificado no código. Não testado no aparelho neste port.",
+          "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
+          "sha256": "2163cacbba749225a1dddd611ff3adacfe4cf0077701cf71850b668b427d4e68"
+        }
+      ]
+    },
+    {
+      "path": "hardware/interfaces",
+      "base": "a10a565d478b24e483d495cb2736f77f72756c56",
+      "patches": [
+        {
+          "file": "0001-bluetooth-recover-from-a-stale-session-and-a-failed-.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "b18c8fff96df1f3af2b7b81f58f464affad549b8"
+            ]
+          },
+          "why": "O r8q usa o HAL de Bluetooth padrão. Quando a abertura do HCI falhava, o código seguia com fd -1 e ainda informava SUCCESS. A sessão velha também impedia religar.",
+          "test": "verificado no código. No aparelho: matar com.android.bluetooth, religar o Bluetooth e repetir com o rádio ocupado.",
+          "revert": "Volta o caminho com fd inválido depois de uma abertura malsucedida.",
+          "sha256": "66b26e354da1a33c1e986733396ef32681407a1aaa267c5454bca1796d9c7a34"
+        }
+      ]
+    },
+    {
+      "path": "frameworks/base",
+      "base": "4ddbeed195379ab0b40c91c326edc1c2280db7df",
+      "patches": [
+        {
+          "file": "0001-SystemUI-Allow-dimming-around-the-UDFPS-dot-while-it.patch",
+          "group": "udfps",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "848771567cd129199b9ee3b6526e414c97b1a5cc"
+            ]
+          },
+          "why": "Escurece a tela só enquanto o dedo está no leitor, em vez de durante toda a espera. O overlay do r8q já traz os valores.",
+          "test": "Aplica limpo na branch 17.0. No aparelho: comparar brilho e taxa de acerto da digital com e sem o patch.",
+          "revert": "Volta ao comportamento do crDroid. Os valores do overlay ficam sem uso.",
+          "sha256": "77b291c97969b2751fcf48c52ef619ff48072f6b365f73b76997ca584654250c"
+        }
+      ]
+    },
+    {
+      "path": "packages/apps/Aperture",
+      "base": "5d239ebf9b60cf9d00be4fdbbebbe987e82f8335",
+      "patches": [
+        {
+          "file": "0001-Aperture-Allow-intrinsic-zoom-ratios-for-independent.patch",
+          "group": "camera-labels",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "add7a736413251d698b3d19c60d3a62e046deede"
+            ]
+          },
+          "why": "Usa os fatores de zoom do overlay para ordenar e nomear as lentes.",
+          "test": "Aplica limpo. No aparelho: conferir os rótulos contra a foto de cada lente.",
+          "revert": "Volta a ordem informada pelo CameraX.",
+          "sha256": "c5a5cd2338aa506fe5aee0e00017785e75c5784daa382f0cc839f61b01110480"
+        },
+        {
+          "file": "0002-Aperture-Prefer-the-configured-1x-rear-camera.patch",
+          "group": "camera-labels",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "251f0871d8bcd4774815f6dd4b067b46038d1031"
+            ]
+          },
+          "why": "Abre na câmera traseira de 1x.",
+          "test": "Aplica limpo. No aparelho: abrir a câmera e voltar da frontal.",
+          "revert": "Volta a primeira câmera informada pelo HAL.",
+          "sha256": "4ca24e62dd677fecaf2b064af48fa5ed6c29a32f1bc2584a499c26a6f4a3f99d"
+        }
+      ]
+    },
+    {
+      "path": "packages/modules/ImsMedia",
+      "base": "aa3e6c5f070238cae1ec05d9997e6ac021a1e22e",
+      "patches": [
+        {
+          "file": "0001-imsmedia-Buffer-the-call-audio.patch",
+          "group": "ims",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "e54c9e095fe50b19922515fdd557c2379565a222"
+            ]
+          },
+          "why": "Dá espera de até 20 ms à escrita do áudio da ligação e repõe silêncio depois de falha. Só use se a ligação VoLTE sair picotada.",
+          "test": "Sem evidência neste port. No aparelho: ligação VoLTE de 5 minutos, com contagem de xruns antes e depois.",
+          "revert": "Volta a escrita sem espera.",
+          "sha256": "a64594529299b6e8c12cb5f86d62052103e30420942808af385f2fa34c8e343c"
+        }
+      ]
+    },
+    {
+      "path": "packages/modules/ImsStack",
+      "base": "473390b941c68e47feada8f0f59a52fe874b00a5",
+      "patches": [
+        {
+          "file": "0001-Respect-the-VoLTE-override-in-the-carrier-config.patch",
+          "group": "ims",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "6593c29c5d9ef202dcc479f8885d2d0929c7f350"
+            ]
+          },
+          "why": "Faz o ImsStack respeitar persist.dbg.volte_avail_ovr, que a árvore comum já define como 1.",
+          "test": "verificado no código: há produtor em properties/vendor.prop. No aparelho: ligação VoLTE com a operadora, com e sem o patch.",
+          "revert": "O VoLTE volta a depender só da configuração da operadora.",
+          "sha256": "5840b0d50e187de35383c8dfebc16dac2e3d8e9c782bb05b3c1c0c2e8384edab"
+        }
+      ]
+    }
+  ]
+}
