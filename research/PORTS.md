@@ -133,5 +133,6 @@ Não vêm dos dez forks. As reversões devolvem o comportamento do Linux v7.4.
 | device/samsung/r8q | `0004` | próprio | Toda build se chamava eng.vanadium, com o mesmo número. Duas builds ficavam indistinguíveis, e esta não se distinguia da ROM original. |
 | device/samsung/r8q | `0005` | próprio | O kernel só conhece pcie_aspm=off e force. O parâmetro não fazia nada e gastava 20 dos 512 caracteres que o bootloader repassa. |
 | device/samsung/r8q | `0006` | próprio | Com pseudo-NMI, um BUG ou uma falha de CFI deixa a CPU sem interrupções: o sistema trava sem panic e o ramoops fica vazio. |
-| device/samsung/r8q | `0007` (grupo `shader-cache`) | próprio | O cache padrão guarda 2 MiB por app e descarta todo shader acima de 64 KiB. O multifile guarda 32 MiB. |
+| device/samsung/r8q | `0007` | próprio | A hora da compilação entrava no kernel e nenhuma build se repetia. Exportar KBUILD_BUILD_TIMESTAMP não adianta: o soong_ui tira a variável do ambiente. |
+| device/samsung/r8q | `0008` (grupo `shader-cache`) | próprio | O cache padrão guarda 2 MiB por app e descarta todo shader acima de 64 KiB. O multifile guarda 32 MiB. |
 | device/mainline/common | `0001` | próprio | Um arquivo em /metadata ou androidboot.insecure_adb na cmdline desligava a autorização do ADB em qualquer build. |

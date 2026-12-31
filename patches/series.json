@@ -181,7 +181,20 @@
           "sha256": "7b837af8bf39bd812ecd60a92b4da02837afcb15adcc89dc69d8904abeb79900"
         },
         {
-          "file": "0007-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0007-r8q-kernel-Use-the-commit-date-as-the-build-timestam.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "A hora da compilação entrava no kernel e nenhuma build se repetia. Exportar KBUILD_BUILD_TIMESTAMP não adianta: o soong_ui tira a variável do ambiente.",
+          "test": "compilado: dois builds limpos com a mesma data só diferem em três build IDs, que dependem da pasta de saída. A linha do BoardConfig foi avaliada pelo make e a data chegou ao Image.",
+          "revert": "Cada build volta a ter um Image diferente, sem mudança de comportamento.",
+          "sha256": "36e28b2d62885b2981ea17465327fc7b435fadd8ffb9def3e81933d523733664"
+        },
+        {
+          "file": "0008-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -195,7 +208,7 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "b82861ea7430f0dee75acbf7eb6879462742b92a7c43dc1925ea66a5f3b64779"
+          "sha256": "e26e3f8b89afbd5118037eb7b16d0665fd61191bc3b1a886fcef719cf7f69e8c"
         }
       ]
     },
