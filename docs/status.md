@@ -28,7 +28,7 @@ O que o autor das árvores relata aparece sempre como relato, nunca como prova.
 
 | Etapa | Estado | Evidência | O que falta |
 | --- | --- | --- | --- |
-| 1. Fontes | Pronta, com uma ressalva | Manifesto de 1283 projetos resolvido pelo Repo real, sem caminho repetido. Os 45 commits de que o port depende existem nos servidores | Um projeto sem SHA no manifesto congelado: `prebuilts/kernel-build-tools`, em servidor bloqueado daqui |
+| 1. Fontes | Pronta, com uma ressalva | Manifesto de 1283 projetos resolvido pelo Repo real, sem caminho repetido. Os 360 projetos que seguem uma branch ainda podem ser baixados no commit fixado | Um projeto sem SHA no manifesto congelado: `prebuilts/kernel-build-tools`, em servidor bloqueado daqui |
 | 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 56 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado` |
 | 3. Imagens | Parcial | Boot, recovery e DTBO de conferência, e uma OTA sintética, passam nas ferramentas. O instalador foi lido linha a linha | Build e OTA de verdade: `bloqueado` |
 | 4. Boot | `não testado` | Coleta, cópia de segurança, diagnóstico e plano de volta prontos | Um aparelho |
@@ -113,6 +113,14 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 | Firmware | `android_vendor_samsung_r8q-firmware`, `6e305f4ec094`. Não vai para este repositório |
 
 O que cada patch faz, de onde veio e como desfazer está em [PORTS.md](../research/PORTS.md).
+
+### O que andou depois do recorte
+
+Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A atualização tem série, lock e testes próprios, na branch `r8q-7.4-update-20261231`.
+
+**Para o primeiro boot, use a atualização.** Neste recorte, se o chip de Wi-Fi perde a conexão com o processador durante a suspensão, o kernel pode cair. O autor relata essa queda e testou a correção em um S20 FE. Este recorte fica como ponto conhecido para comparar e para bisect.
+
+`build/make` e `vendor/lineage` tiveram o histórico reescrito, então os commits deste recorte podem sumir do GitHub algum dia. O [check_remotes.py](../tools/check_remotes.py) avisa se isso acontecer.
 
 ## Ambiente desta rodada
 
