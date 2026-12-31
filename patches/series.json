@@ -377,7 +377,46 @@
           "sha256": "3e938be324d0d6185fca514766bb8c6c8446889dfbda60cdc6a43674fd1c16fb"
         },
         {
-          "file": "0015-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0015-r8q-fingerprint-Keep-the-session-while-the-Samsung-l.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "A biblioteca da Samsung avisa a partir de threads próprias. Se o framework trocar de sessão nesse instante, o aviso pode cair em uma sessão já liberada e derrubar o serviço da digital, que não volta até reiniciar o aparelho.",
+          "test": "testado no host, com o serviço inteiro e uma biblioteca de mentira: no original o ThreadSanitizer acusa a corrida, com a série não (tests/fingerprint/run.sh). No aparelho: trocar de usuário com o dedo no sensor.",
+          "revert": "Volta a corrida entre o aviso e a troca de sessão.",
+          "sha256": "d818dfa058e8a4d21d80d9bfd5582e55ce87f397d6705d47079e6be5a8fae405"
+        },
+        {
+          "file": "0016-r8q-fingerprint-Only-a-valid-token-ends-a-lockout.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O contrato do AIDL manda recusar um token falso ou velho no pedido de fim do bloqueio. O serviço registrava o erro no log e liberava mesmo assim.",
+          "test": "testado no host: token inválido e token de uma hora atrás não liberam, e o token da senha libera. No aparelho: errar vinte vezes, desbloquear com a senha e usar a digital.",
+          "revert": "Qualquer token volta a encerrar o bloqueio. Só o system_server consegue pedir.",
+          "sha256": "b78c85bdcf08bacf7b729f4a0ae86aedf473cd5d1fe2b05466279ae2db65b033"
+        },
+        {
+          "file": "0017-r8q-fingerprint-Count-failed-attempts-per-user.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O limite de tentativas da digital zerava a cada troca de usuário na tela de bloqueio, porque cada sessão começava com a própria contagem e o Android 17 deixa essa conta só com o HAL. A thread que espera os 30 s também usava a sessão depois de liberada.",
+          "test": "testado no host: o original falha em 7 de 22 verificações e o AddressSanitizer acusa uso de memória liberada. Com a série, 0 falhas. No aparelho: errar quatro vezes, trocar de usuário, voltar e errar de novo deve bloquear.",
+          "revert": "Trocar de usuário volta a dar tentativas sem limite.",
+          "sha256": "b2dc36098640c70cf9e2a66b5ca64bd145f311a874361130d9bcfd15d71d0983"
+        },
+        {
+          "file": "0018-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -391,10 +430,10 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "fb28a0c85fc0f21f3d2992aedb36bb1198d286bb4beb4d3f925977a495b7ad0b"
+          "sha256": "3c78fb35c97e9f54c6f8e7070e6455450dd07861734619d2b26e6052f2f3e785"
         },
         {
-          "file": "0016-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "file": "0019-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
           "group": "power-hints",
           "decision": "opcional",
           "origin": {
@@ -404,7 +443,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "035dd995882d8d7b13bdc3a3419255b4c6fdc97e22cbf545d17c67bc3e8fd073"
+          "sha256": "af4b7a96a5229ba4cece29e19f5c7097e8b5eb79d8d5132246ac6bc6dafb7dbb"
         }
       ]
     },

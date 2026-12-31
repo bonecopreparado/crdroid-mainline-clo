@@ -1,4 +1,4 @@
-From a288371062d24971e291a19b943ee145e8b0d00a Mon Sep 17 00:00:00 2001
+From 2410671e5a0762a82ca8b356455b457e705c204d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 03:59:44 +0000
 Subject: [PATCH] r8q: Use the multifile EGL shader cache

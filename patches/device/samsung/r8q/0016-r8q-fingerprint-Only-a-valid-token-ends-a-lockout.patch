@@ -1,0 +1,62 @@
+From cd07ab387c780237940c54ece8511027eb22aafd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:28:34 +0000
+Subject: [PATCH] r8q: fingerprint: Only a valid token ends a lockout
+
+ISession.aidl wants resetLockout() to refuse a token that is not authentic or
+that is hours old. The service logged the former and cleared the lockout
+anyway.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ fingerprint/Session.cpp | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/fingerprint/Session.cpp b/fingerprint/Session.cpp
+index b690aecdd2b0a53f943dec64ad9e9bd345335432..7446d03da1aaa05c1e65bfde0d26ed40307f0902 100644
+--- a/fingerprint/Session.cpp
++++ b/fingerprint/Session.cpp
+@@ -13,6 +13,7 @@
+ 
+ #include <fingerprint.sysprop.h>
+ 
++#include <android-base/chrono_utils.h>
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
+ 
+@@ -34,6 +35,9 @@ namespace fingerprint {
+ 
+ namespace {
+ 
++// ISession.aidl asks for a token that is minutes old at most.
++constexpr auto kMaxTokenAge = 10min;
++
+ constexpr char kIlluminationPath[] = "/sys/class/backlight/ae94000.dsi.0/local_hbm_mode";
+ 
+ bool setIllumination(bool enable) {
+@@ -57,6 +61,12 @@ bool waitForIllumination() {
+     return false;
+ }
+ 
++bool isRecent(const HardwareAuthToken& token) {
++    const auto age = ::android::base::boot_clock::now().time_since_epoch() -
++                     std::chrono::milliseconds(token.timestamp.milliSeconds);
++    return age >= 0ms && age <= kMaxTokenAge;
++}
++
+ }  // namespace
+ 
+ void onClientDeath(void* cookie) {
+@@ -236,8 +246,10 @@ ndk::ScopedAStatus Session::invalidateAuthenticatorId() {
+ ndk::ScopedAStatus Session::resetLockout(const HardwareAuthToken& hat) {
+     LOG(INFO) << "resetLockout";
+ 
+-    if (!TokenSigner::accept(mUserId, hat)) {
+-        LOG(WARNING) << "Cannot verify the lockout reset token";
++    if (!TokenSigner::accept(mUserId, hat) || !isRecent(hat)) {
++        LOG(ERROR) << "Rejected the lockout reset token";
++        mCb->onError(Error::UNABLE_TO_PROCESS, 0 /* vendorCode */);
++        return ndk::ScopedAStatus::ok();
+     }
+ 
+     clearLockout(true);

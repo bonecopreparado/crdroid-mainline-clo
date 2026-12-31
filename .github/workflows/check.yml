@@ -62,3 +62,9 @@ jobs:
         run: |
           python3 tests/product/run.py "$RUNNER_TEMP/produto" \
             --group udfps --group camera-labels --group ims --group shader-cache --group power-hints
+
+      - name: Testa no host os serviços da digital e do modem, já com a série
+        run: |
+          r8q=$RUNNER_TEMP/produto/ws/device/samsung/r8q
+          tests/fingerprint/run.sh "$r8q"
+          tests/sahara/run.sh "$r8q"
