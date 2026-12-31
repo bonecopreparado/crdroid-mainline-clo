@@ -68,7 +68,8 @@ class Device(Adb):
         except Failed:
             pass  # o motivo útil é o de baixo
         if self.prop(name) != value:
-            raise Failed(f"{name} não aceitou o valor {value!r}. Ela precisa de shell root (adb root) nesta build.")
+            raise Failed(f"{name} não aceitou o valor {value!r}. Ela precisa de shell root: numa build userdebug, ligue "
+                         "Depuração com root nas opções do desenvolvedor e rode adb root. Numa build user não há como.")
 
 
 def build_sha(device, given):

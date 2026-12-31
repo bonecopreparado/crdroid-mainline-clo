@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import re
+import ssl
 import sys
 import tempfile
 import zipfile
@@ -34,6 +35,9 @@ PAGE = 4096
 SCRIPT = "META-INF/com/google/android/updater-script"
 HELPER = "/tmp/r8q-install.sh"
 BACKUP = "/tmp/install/bin/backuptool.sh"
+CERT = "META-INF/com/android/otacert"
+# SHA-256 de build/make/target/product/security/testkey.x509.pem. A chave privada dela é pública.
+TESTKEY = "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc"
 COMMANDS = {
     "abort", "assert", "block_image_update", "delete_recursive", "getprop", "ifelse", "map_partition", "package_extract_dir",
     "package_extract_file", "run_program", "set_metadata", "set_metadata_recursive", "set_progress", "show_progress", "ui_print",
@@ -50,6 +54,9 @@ class Report:
     def __call__(self, good, text, detail=""):
         self.failed += not good
         print(f"{'OK   ' if good else 'FALHA'} {text}{'' if good or not detail else ': ' + detail}")
+
+    def note(self, text):
+        print(f"AVISO {text}")
 
 
 def helper_calls(script, verb):
@@ -79,6 +86,16 @@ def check(archive, sources, rep):
     rep(not changed, "os scripts executados são os que foram revisados", ", ".join(changed))
     meta = dict(line.split("=", 1) for line in archive.read("META-INF/com/android/metadata").decode().splitlines() if "=" in line)
     rep(meta.get("pre-device") == sources["device"]["codename"], "o metadata pede o r8q", str(meta.get("pre-device")))
+
+    # Assinatura. O crDroid grava ro.build.tags=release-keys em toda build, então só o certificado serve de prova.
+    if CERT in names:
+        key = hashlib.sha256(ssl.PEM_cert_to_DER_cert(archive.read(CERT).decode())).hexdigest()
+        if key == TESTKEY:
+            rep.note("assinada com a chave de teste pública do AOSP. Qualquer pessoa assina app de sistema ou OTA para esta build: não distribua")
+        else:
+            print(f"      certificado declarado: {key}")
+    else:
+        rep.note("a OTA não está assinada")
 
     # Tipo
     patches = [n for n in names if n.endswith(".patch.dat") and archive.getinfo(n).file_size]

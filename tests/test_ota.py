@@ -9,12 +9,14 @@ import hashlib
 import io
 import json
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
@@ -58,14 +60,17 @@ class Ota(unittest.TestCase):
         for f in self.sources["installer"]["files"].values():
             f["sha256"] = hashlib.sha256(HELPER).hexdigest()
 
-    def failures(self, files):
+    def lines(self, kind, files):
         raw, out, rep = io.BytesIO(), io.StringIO(), check_ota.Report()
         write(raw, files)
         with contextlib.redirect_stdout(out), zipfile.ZipFile(raw) as z:
             check_ota.check(z, self.sources, rep)
-        lines = [line[6:] for line in out.getvalue().splitlines() if line.startswith("FALHA")]
-        self.assertEqual(rep.failed > 0, bool(lines))
-        return lines
+        text = out.getvalue()
+        self.assertEqual(rep.failed > 0, "FALHA" in text)
+        return [line[6:] for line in text.splitlines() if line.startswith(kind)]
+
+    def failures(self, files):
+        return self.lines("FALHA", files)
 
     def refuse(self, text, **files):
         """Troca arquivos do pacote bom e exige a falha. `None` apaga o arquivo."""
@@ -86,6 +91,16 @@ class Ota(unittest.TestCase):
     def test_pacote_bom(self):
         self.assertEqual(self.failures(self.files), [])
         self.assertEqual(self.failures({k: v for k, v in self.files.items() if k != "unsparse_super_empty.img"}), [])
+
+    def test_assinatura(self):
+        """A ROM diz release-keys em toda build. O aviso tem que vir do certificado."""
+        key = b"certificado de mentira"
+        signed = {**self.files, check_ota.CERT: ssl.DER_cert_to_PEM_cert(key).encode()}
+        self.assertEqual(self.lines("AVISO", self.files), ["a OTA não está assinada"])
+        self.assertEqual(self.lines("AVISO", signed), [])
+        with mock.patch.object(check_ota, "TESTKEY", hashlib.sha256(key).hexdigest()):
+            self.assertIn("chave de teste pública", self.lines("AVISO", signed)[0])
+            self.assertEqual(self.failures(signed), [])
 
     def test_escreve_onde_nao_deve(self):
         for name in ("efs", "sec_efs", "persist", "modem", "xbl", "recovery", "vbmeta", "userdata"):
