@@ -4,7 +4,8 @@
 # Roda no host o governador da GPU, tirado do kernel, com os degraus do DTS e um TrustZone de
 # mentira. O verdadeiro é fechado: aqui se prova o que o kernel faz com qualquer resposta dele.
 # Depois mostra quanto o piso de carga custa em jogo, supondo que o TrustZone nunca pede mais que
-# o menor degrau. Precisa de gcc com ASan e UBSan.
+# o menor degrau. Se a árvore tem os grupos gpu-bandwidth ou gpu-turbo, testa a lógica deles também.
+# Precisa de gcc com ASan e UBSan.
 #
 # uso: tests/gpu_governor/run.sh <kernel/mainline/sm8250>
 set -euo pipefail
@@ -33,6 +34,29 @@ if len(opps) != table.count("opp-hz"):
     sys.exit("há degrau da GPU sem a máscara do fusível")
 rows = "".join(f"\t{{ {hz}UL, {mask} }},\n" for hz, mask in sorted(opps, key=lambda o: int(o[0])))
 open(f"{out}/opps.h", "w", encoding="utf-8").write(f"static const struct {{ unsigned long hz; unsigned int bins; }} opps[] = {{\n{rows}}};\n")
+
+# As funções dos grupos opcionais. Um grupo ausente fica de fora, sem erro.
+devfreq = open(f"{kernel}/drivers/gpu/drm/msm/msm_gpu_devfreq.c", encoding="utf-8").read()
+gmu = open(f"{kernel}/drivers/gpu/drm/msm/adreno/a6xx_gmu.c", encoding="utf-8").read()
+
+
+def function(name):
+    found = re.search(rf"^(?:static )?(?:bool|void|ssize_t) {name}\(.*?^}}$", devfreq, re.S | re.M)
+    if not found:
+        sys.exit(f"o grupo está na árvore, mas falta {name}")
+    return found.group(0)
+
+
+parts = []
+if "static bool bw_boost;" in devfreq:
+    parts += ["#define HAS_BANDWIDTH", *re.findall(r"^#define BW_BUSY_\w+\t.*$", devfreq, re.M),
+              *map(function, ("msm_devfreq_saturated", "msm_devfreq_vote_bw", "msm_devfreq_update_bw"))]  # fmt: skip
+if "static DEVICE_ATTR_RW(turbo);" in devfreq:
+    start = re.search(r"\tgmu->current_perf_index = gmu->nr_gpu_freqs - 1;\n\twhile .*?;\n", gmu, re.S).group(0)
+    parts += ["#define HAS_TURBO", *map(function, ("msm_devfreq_set_turbo", "turbo_show", "turbo_store", "msm_devfreq_leave_turbo")),
+              f"static void first_index(struct a6xx_gmu *gmu, struct msm_gpu *gpu)\n{{\n{start}}}"]  # fmt: skip
+if parts:
+    open(f"{out}/msm.h", "w", encoding="utf-8").write("\n".join(parts) + "\n")
 PY
 build() {
     gcc -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=undefined,address -fno-sanitize-recover=all "$@"
@@ -50,3 +74,11 @@ build -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers -W
 echo
 build -I"$tmp" "$here/floor_test.c" -o "$tmp/piso"
 "$tmp/piso"
+echo
+if [ -f "$tmp/msm.h" ]; then
+    # Só um dos dois grupos pode estar na árvore, e aí parte do teste fica sem uso.
+    build -Wno-unused-parameter -Wno-sign-compare -Wno-unused-function -I"$tmp" "$here/devfreq_test.c" -o "$tmp/grupos"
+    "$tmp/grupos"
+else
+    echo "Sem os grupos gpu-bandwidth e gpu-turbo nesta árvore."
+fi
