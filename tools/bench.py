@@ -34,6 +34,11 @@ class Invalid(ValueError):
     pass
 
 
+def good_alias(text):
+    """Apelido curto que não tem a forma de um número de série da Samsung nem de um IMEI."""
+    return bool(re.fullmatch(r"[a-z0-9-]{1,20}", text)) and not re.fullmatch(r"r[a-z0-9]{10}|\d{8,}", text)
+
+
 def load(path):
     with open(path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -46,8 +51,7 @@ def load(path):
                 raise Invalid(f"{where}: número de colunas errado")
             if not re.fullmatch(r"[0-9a-f]{7,40}", row["build_sha"]):
                 raise Invalid(f"{where}: build_sha inválido")
-            alias = row["device_alias"]
-            if not re.fullmatch(r"[a-z0-9-]{1,20}", alias) or re.fullmatch(r"r[a-z0-9]{10}|\d{8,}", alias):
+            if not good_alias(row["device_alias"]):
                 raise Invalid(f"{where}: device_alias parece um número de série, use um apelido")
             if row["unit"] not in UNITS:
                 raise Invalid(f"{where}: unidade {row['unit']!r} sem direção definida em UNITS")

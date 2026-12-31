@@ -95,19 +95,19 @@ def pick(binary, serial):
     return found[0]
 
 
-def confirm(adb, assume):
+def confirm(adb, assume, verb="coletar"):
     device = adb.prop("ro.product.device") or adb.prop("ro.product.vendor.device")
     model = adb.prop("ro.boot.em.model") or adb.prop("ro.product.vendor.model") or adb.prop("ro.product.model")
     hardware = adb.prop("ro.hardware") or adb.prop("ro.boot.hardware")
     if device == "r8s" or "exynos" in hardware.lower():
         raise SystemExit("Este é o r8s, com Exynos. Este port não serve para ele.")
     if device != "r8q":
-        raise SystemExit(f"O aparelho se identifica como {device or 'desconhecido'}, não como r8q. Nada foi coletado.")
+        raise SystemExit(f"O aparelho se identifica como {device or 'desconhecido'}, não como r8q. Nada foi feito.")
     print(f"Aparelho: {device}, modelo {model or 'não informado'}")
     if not MODELS.match(model):
         print("AVISO o modelo não é SM-G780G nem SM-G781. Confira a variante antes de comparar resultados.")
-    if not assume and input("Digite r8q para coletar deste aparelho: ").strip() != "r8q":
-        raise SystemExit("Cancelado, nada foi coletado.")
+    if not assume and input(f"Digite r8q para {verb} neste aparelho: ").strip() != "r8q":
+        raise SystemExit("Cancelado, nada foi feito.")
     return model
 
 
