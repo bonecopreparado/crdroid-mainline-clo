@@ -232,7 +232,7 @@ def main():
         **SOURCES["expect"],
         "BOARD_BOOTIMAGE_PARTITION_SIZE": str(limits["boot"]), "BOARD_RECOVERYIMAGE_PARTITION_SIZE": str(limits["recovery"]),
         "BOARD_DTBOIMG_PARTITION_SIZE": str(limits["dtbo"]), "BOARD_SUPER_PARTITION_SIZE": str(limits["super"]),
-        "TARGET_COPY_OUT_VENDOR": "vendor", "AB_OTA_UPDATER": "false", "TARGET_2ND_ARCH": "",
+        "TARGET_COPY_OUT_VENDOR": "vendor", "AB_OTA_UPDATER": "false", "TARGET_2ND_ARCH": "", "BOARD_INCLUDE_RECOVERY_DTBO": "true",
     }  # fmt: skip
     failed = 0
 

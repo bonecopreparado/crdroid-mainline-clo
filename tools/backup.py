@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_boot import boot_parts, overlays  # noqa: E402
 from collect_logs import Adb, confirm, pick  # noqa: E402
 
 # Sem estas, o aparelho pode perder IMEI e calibração, ou não ter como voltar.
@@ -54,6 +55,18 @@ def copy(adb, name, target):
         out.flush()
         os.fsync(out.fileno())
     return done, digest.hexdigest()
+
+
+def way_back(out):
+    """O que falta nestas cópias para voltar à ROM de antes."""
+    if overlays((out / "dtbo.img").read_bytes()) < 2:
+        yield "dtbo.img não é o da Samsung, que tem um overlay por revisão de placa. Tire o original do firmware oficial deste modelo."
+    try:
+        own = boot_parts((out / "recovery.img").read_bytes())[0]["recovery_dtbo_size"]
+    except ValueError:
+        own = 0
+    if not own:
+        yield "este recovery não leva o próprio overlay. Ele pode não iniciar depois que o port trocar o dtbo."
 
 
 def main():
@@ -115,6 +128,8 @@ def main():
     if bad:
         print(f"\n{len(bad)} cópia(s) não conferem: {', '.join(bad)}. Desmonte essas partições no recovery, apague {out} e repita.")
         return 1
+    for note in way_back(out):
+        print(f"AVISO {note}")
     print(f"\nPronto: {out}, {total / 1e6:.0f} MB. Guarde uma segunda cópia fora deste computador e não envie a ninguém.")
     return 0
 

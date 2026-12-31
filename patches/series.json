@@ -338,7 +338,20 @@
           "sha256": "28447d0c37149a03258db8d4693ea2cf688b7e8ad160b7130940be2e66291522"
         },
         {
-          "file": "0014-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0014-r8q-Put-the-overlay-into-the-recovery-image.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O bootloader não inicia um kernel sem aplicar um overlay no DTB dele. O recovery do port dependia da partição dtbo. Quem voltasse para uma ROM com o kernel da Samsung devolvia o dtbo dela e perdia o recovery.",
+          "test": "verificado no código: a árvore da Samsung faz igual, e os overlays dela usam símbolos que o DTB do port não tem. tools/check_boot.py confere o overlay dentro do recovery.img. Não se sabe se o bootloader lê esse campo. No aparelho: com o recovery do port e o dtbo original, ver se o recovery inicia.",
+          "revert": "O recovery do port volta a depender da partição dtbo.",
+          "sha256": "3e938be324d0d6185fca514766bb8c6c8446889dfbda60cdc6a43674fd1c16fb"
+        },
+        {
+          "file": "0015-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -352,10 +365,10 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "2d8928145f3e2821e076b4201b05c3f1a59a9fd14edd9b803f1689c13a66f68e"
+          "sha256": "fb28a0c85fc0f21f3d2992aedb36bb1198d286bb4beb4d3f925977a495b7ad0b"
         },
         {
-          "file": "0015-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "file": "0016-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
           "group": "power-hints",
           "decision": "opcional",
           "origin": {
@@ -365,7 +378,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "e41ed8c6cab4b29732a30bb447053a4b2e587c9f78e3b778b16101343a15f680"
+          "sha256": "035dd995882d8d7b13bdc3a3419255b4c6fdc97e22cbf545d17c67bc3e8fd073"
         }
       ]
     },

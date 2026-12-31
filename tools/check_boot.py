@@ -87,9 +87,17 @@ def boot_parts(raw):
         size = h[f"{name}_size"]
         if pos + size > len(raw):
             raise ValueError(f"{name} passa do fim do arquivo")
+        if name == "recovery_dtbo" and size and h["recovery_dtbo_offset"] != pos:
+            raise ValueError(f"o cabeçalho põe o overlay em {h['recovery_dtbo_offset']:#x}, e ele está em {pos:#x}")
         parts[name] = raw[pos : pos + size]
         pos += pages(size)
     return h, parts, pos
+
+
+def overlays(raw):
+    """Quantos overlays a tabela declara; 0 se não é uma tabela."""
+    magic, _, _, _, count = struct.unpack_from(">5I", raw.ljust(20, b"\0"))
+    return count if magic == 0xD7B7AB1E else 0
 
 
 def missing_memory(root):
@@ -268,24 +276,19 @@ def check_image(rep, where, path, limit, wanted, lab):
     return parts
 
 
-def check_dtbo(rep, path, limits, base):
-    try:
-        raw = path.read_bytes()
-    except OSError as e:
-        rep.fail(f"dtbo: {e}")
-        return
+def check_dtbo(rep, where, raw, limits, base):
     if not raw.strip(b"\0"):
-        rep.fail("dtbo: o arquivo está zerado, o bootloader exige um overlay real")
+        rep.fail(f"{where}: o arquivo está zerado, o bootloader exige um overlay real")
         return
-    rep.check(len(raw) <= min(limits), f"dtbo: {len(raw)} bytes cabem nas duas tabelas declaradas ({' e '.join(map(str, limits))})")
+    rep.check(len(raw) <= min(limits), f"{where}: {len(raw)} bytes cabem nas duas tabelas declaradas ({' e '.join(map(str, limits))})")
     if len(raw) < 32:
-        rep.fail("dtbo: menor que o cabeçalho")
+        rep.fail(f"{where}: menor que o cabeçalho")
         return
     magic, total, header, entry, count, offset, page, version = struct.unpack(">8I", raw[:32])
-    if not rep.check(magic == 0xD7B7AB1E, "dtbo: assinatura da tabela", f"{magic:#010x}"):
+    if not rep.check(magic == 0xD7B7AB1E, f"{where}: assinatura da tabela", f"{magic:#010x}"):
         return
     good = header == 32 and entry == 32 and offset >= 32 and total <= len(raw) and offset + count * entry <= total
-    if not rep.check(good and count > 0, f"dtbo: tabela v{version} com {count} overlay(s), página {page}"):
+    if not rep.check(good and count > 0, f"{where}: tabela v{version} com {count} overlay(s), página {page}"):
         return
     match = 0
     for i in range(count):
@@ -296,13 +299,13 @@ def check_dtbo(rep, path, limits, base):
                 raise fdt.FdtError("fora da tabela")
             root = fdt.parse(blob)
         except fdt.FdtError as e:
-            rep.fail(f"dtbo: overlay {i}: {e}")
+            rep.fail(f"{where}: overlay {i}: {e}")
             continue
         fixups = root.child("__fixups__")
         targets = {k for k in (fixups.props if fixups else {})}
         fine = root.u32("qcom,board-id") == [8, 0] and root.u32("dtbo-version") == [0] and "soc" in targets
         match += fine
-        rep.check(fine, f"dtbo: overlay {i} com board-id <8 0>, dtbo-version <0> e alvo &soc",
+        rep.check(fine, f"{where}: overlay {i} com board-id <8 0>, dtbo-version <0> e alvo &soc",
                   f"board-id {root.u32('qcom,board-id')}, dtbo-version {root.u32('dtbo-version')}, alvos {sorted(targets)}")
         if not base:
             continue
@@ -316,7 +319,7 @@ def check_dtbo(rep, path, limits, base):
             node = tree.find(path[0]) if path[0] else None
             if node is None or not node.u32("phandle"):
                 missing.append(name)
-        rep.check(not missing, f"dtbo: overlay {i} só usa símbolos que existem no DTB do boot, com phandle", " ".join(missing))
+        rep.check(not missing, f"{where}: overlay {i} só usa símbolos que existem no DTB, com phandle", " ".join(missing))
         if missing or not shutil.which("fdtoverlay"):
             continue
         with tempfile.TemporaryDirectory(prefix="r8q-dtbo-") as d:
@@ -324,9 +327,9 @@ def check_dtbo(rep, path, limits, base):
             (Path(d) / "o.dtbo").write_bytes(blob)
             r = subprocess.run(["fdtoverlay", "-i", f"{d}/base.dtb", "-o", f"{d}/out.dtb", f"{d}/o.dtbo"],
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
-            rep.check(r.returncode == 0, f"dtbo: overlay {i} aplica no DTB do boot", r.stdout.decode(errors="replace").strip()[:200])
+            rep.check(r.returncode == 0, f"{where}: overlay {i} aplica no DTB", r.stdout.decode(errors="replace").strip()[:200])
     if not match:
-        rep.fail("dtbo: nenhum overlay serve ao r8q")
+        rep.fail(f"{where}: nenhum overlay serve ao r8q")
 
 
 def main():
@@ -342,14 +345,23 @@ def main():
         ap.error("informe ao menos uma imagem")
     limits = json.loads(args.sources.read_text(encoding="utf-8"))["partitions"]
     wanted = [w for f in args.load for w in f.read_text().split()]
+    tables = [limits["dtbo"], limits["dtbo_downstream"]]
     rep, base = Report(), b""
     for where in ("boot", "recovery"):
         path = getattr(args, where)
         if path:
             parts = check_image(rep, where, path, limits[where], wanted, args.lab)
-            base = base or (parts or {}).get("dtb", b"")
+            if not parts:
+                continue
+            base = base or parts["dtb"]
+            own = parts["recovery_dtbo"]
+            if where == "recovery" and rep.check(own, "recovery: leva o próprio overlay", "sem ele, o recovery para quando o dtbo original volta"):
+                check_dtbo(rep, "recovery", own, tables, parts["dtb"])
     if args.dtbo:
-        check_dtbo(rep, args.dtbo, [limits["dtbo"], limits["dtbo_downstream"]], base)
+        try:
+            check_dtbo(rep, "dtbo", args.dtbo.read_bytes(), tables, base)
+        except OSError as e:
+            rep.fail(f"dtbo: {e}")
     print(f"\n{rep.failed} falha(s), {rep.warned} aviso(s). Aprovação estática não prova boot no aparelho.")
     return 1 if rep.failed else 0
 

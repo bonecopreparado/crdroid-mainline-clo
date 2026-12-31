@@ -172,7 +172,7 @@ def check(archive, sources, rep):
         for name, data in images.items():
             (Path(tmp) / name).write_bytes(data)
         base = (check_boot.check_image(inner, "boot", Path(tmp) / "boot", limits["boot"], [], False) or {}).get("dtb", b"")
-        check_boot.check_dtbo(inner, Path(tmp) / "dtbo", [limits["dtbo"], limits["dtbo_downstream"]], base)
+        check_boot.check_dtbo(inner, "dtbo", (Path(tmp) / "dtbo").read_bytes(), [limits["dtbo"], limits["dtbo_downstream"]], base)
     rep(not inner.failed, "boot.img e dtbo.img passam em check_boot")
 
 

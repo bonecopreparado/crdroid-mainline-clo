@@ -9,9 +9,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
 import backup  # noqa: E402
 import collect_logs  # noqa: E402
+import fixtures as fx  # noqa: E402
 
 FAKE = '''#!%s
 import hashlib, os, pathlib, sys
@@ -56,6 +57,9 @@ class Backup(unittest.TestCase):
         self.disk.mkdir()
         for i, name in enumerate((*backup.REQUIRED, "vbmeta", "modem", "super", "userdata")):
             (self.disk / name).write_bytes(name.encode() * (1000 + i))
+        self.stock = fx.dtbo(*({**fx.overlay_tree(), "qcom,board-id": fx.cells(8, n)} for n in range(3)), size=8192)
+        (self.disk / "dtbo").write_bytes(self.stock)
+        (self.disk / "recovery").write_bytes(fx.boot(overlay=self.stock))
 
     def run_tool(self, *args, out=None, **env):
         r = subprocess.run([sys.executable, "-B", str(ROOT / "tools/backup.py"), "--adb", str(self.adb), "--out", str(out or self.out), "--yes", *args],
@@ -74,11 +78,25 @@ class Backup(unittest.TestCase):
         self.assertEqual({stat.S_IMODE(p.stat().st_mode) for p in self.out.iterdir()}, {0o600})
         self.assertIn("ro.boot.bootloader=G781BXXSGHYC4\n", (self.out / "identidade.txt").read_text())
         self.assertIn("userdata ", (self.out / "tamanhos.txt").read_text())
+        self.assertNotIn("AVISO", out)
         self.assertNotIn("R5CN90ABCDE", out + "".join(p.read_text() for p in self.out.glob("*.txt")))
 
     def test_copia_extra(self):
         self.assertEqual(self.run_tool("--add", "super")[0], 0)
         self.assertTrue((self.out / "super.img").exists())
+
+    def test_copia_que_nao_serve_para_voltar(self):
+        port = fx.dtbo(fx.overlay_tree(), size=8192)
+        for name, data, text in (("dtbo", port, "dtbo.img não é o da Samsung"), ("dtbo", bytes(8192), "dtbo.img não é o da Samsung"),
+                                 ("recovery", fx.boot(), "não leva o próprio overlay"), ("recovery", b"x" * 9000, "não leva o próprio overlay")):  # fmt: skip
+            with self.subTest(text, size=len(data)):
+                before = (self.disk / name).read_bytes()
+                (self.disk / name).write_bytes(data)
+                code, out = self.run_tool(out=self.top / f"{name}-{hash(data) & 0xFFFF:x}")
+                (self.disk / name).write_bytes(before)
+                self.assertEqual(code, 0, out)
+                self.assertRegex(out, f"AVISO .*{text}")
+                self.assertEqual(out.count("AVISO"), 1)
 
     def test_copia_que_nao_confere(self):
         for env in ({"FAKE_CUT": "efs"}, {"FAKE_CHANGE": "efs"}):

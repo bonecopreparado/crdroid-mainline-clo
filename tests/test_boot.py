@@ -23,9 +23,9 @@ class Boot(unittest.TestCase):
         self.top = Path(tmp.name)
         (self.top / "load").write_text("a.ko\n")
 
-    def check(self, boot=None, dtbo=None, *extra):
+    def check(self, boot=None, dtbo=None, *extra, recovery=None):
         argv = ["check_boot.py", "--load", str(self.top / "load"), *extra]
-        for flag, data in (("--boot", boot), ("--dtbo", dtbo)):
+        for flag, data in (("--boot", boot), ("--dtbo", dtbo), ("--recovery", recovery)):
             if data is not None:
                 (self.top / flag).write_bytes(data)
                 argv += [flag, str(self.top / flag)]
@@ -37,9 +37,9 @@ class Boot(unittest.TestCase):
             sys.argv = saved
         return code, out.getvalue()
 
-    def refuse(self, text, boot=None, dtbo=None):
+    def refuse(self, text, boot=None, dtbo=None, recovery=None):
         with self.subTest(text):
-            code, out = self.check(boot, dtbo)
+            code, out = self.check(boot, dtbo, recovery=recovery)
             self.assertEqual(code, 1, out)
             self.assertRegex(out, f"FALHA .*{text}")
 
@@ -47,7 +47,7 @@ class Boot(unittest.TestCase):
         code, out = self.check(fx.boot(), fx.dtbo(fx.overlay_tree()))
         self.assertEqual(code, 0, out)
         if shutil.which("fdtoverlay"):
-            self.assertIn("aplica no DTB do boot", out)
+            self.assertIn("aplica no DTB", out)
 
     def test_cabecalho(self):
         self.refuse("header v4", fx.boot(version=4))
@@ -133,6 +133,16 @@ class Boot(unittest.TestCase):
             tree = fx.overlay_tree()
             change(tree)
             self.refuse(text, dtbo=fx.dtbo(tree))
+
+    def test_recovery_leva_o_proprio_overlay(self):
+        good = fx.dtbo(fx.overlay_tree())
+        code, out = self.check(fx.boot(), good, recovery=fx.boot(overlay=good))
+        self.assertEqual(code, 0, out)
+        self.assertIn("recovery: tabela v0 com 1 overlay", out)
+        self.refuse("leva o próprio overlay", recovery=fx.boot())
+        self.refuse("recovery: overlay 0 com board-id", recovery=fx.boot(overlay=fx.dtbo({**fx.overlay_tree(), "qcom,board-id": fx.cells(8, 3)})))
+        self.refuse("recovery: o cabeçalho põe o overlay em", recovery=fx.boot(overlay=good, overlay_at=4096))
+        self.refuse("recovery: o arquivo está zerado", recovery=fx.boot(overlay=bytes(4096)))
 
     def test_overlay_com_simbolo_que_o_dtb_nao_tem(self):
         tree = fx.overlay_tree()

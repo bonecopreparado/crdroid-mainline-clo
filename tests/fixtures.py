@@ -113,14 +113,16 @@ RAMDISK = {
 CMDLINE = "androidboot.hardware=r8q androidboot.boot_devices=soc@0/1d84000.ufshc panic=30"
 
 
-def boot(cmdline=CMDLINE, ramdisk=None, tree=None, image=None, version=2, page=PAGE, dtb_addr=0x1F00000, extra=b"", bad_id=False):
-    parts = [image or kernel(), lz4(cpio(RAMDISK if ramdisk is None else ramdisk)), b"", b"", fdt(dtb_tree() if tree is None else tree)]
+def boot(cmdline=CMDLINE, ramdisk=None, tree=None, image=None, version=2, page=PAGE, dtb_addr=0x1F00000, extra=b"", bad_id=False, overlay=b"", overlay_at=None):
+    parts = [image or kernel(), lz4(cpio(RAMDISK if ramdisk is None else ramdisk)), b"", overlay, fdt(dtb_tree() if tree is None else tree)]
     digest = hashlib.sha1()
     for p in parts:
         digest.update(p + struct.pack("<I", len(p)))
     head = b"ANDROID!" + struct.pack("<10I", len(parts[0]), 0x8000, len(parts[1]), 0x1000000, 0, 0xF00000, 0x100, page, version, 0)
     head += b"\0" * 16 + cmdline.encode()[:512].ljust(512, b"\0") + (b"\1" * 20 if bad_id else digest.digest()).ljust(32, b"\0")
-    head += extra.ljust(1024, b"\0") + struct.pack("<IQIIQ", 0, 0, 1660, len(parts[4]), dtb_addr)
+    if overlay_at is None:
+        overlay_at = PAGE + sum(-(-len(p) // PAGE) * PAGE for p in parts[:3]) if overlay else 0
+    head += extra.ljust(1024, b"\0") + struct.pack("<IQIIQ", len(overlay), overlay_at, 1660, len(parts[4]), dtb_addr)
     return b"".join(p + b"\0" * (-len(p) % PAGE) for p in [head, *parts])
 
 
