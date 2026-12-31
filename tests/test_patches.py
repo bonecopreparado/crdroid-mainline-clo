@@ -64,9 +64,9 @@ class Patches(unittest.TestCase):
     def save(self):
         self.series.write_text(json.dumps(self.data))
 
-    def run_tool(self, *args):
+    def run_tool(self, *args, env=ENV):
         r = subprocess.run([sys.executable, "-B", str(ROOT / "tools" / "patches.py"), "--series", str(self.series), *args],
-                           env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
+                           env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
         return r.returncode, r.stdout.decode()
 
     def head(self, path):
@@ -77,6 +77,18 @@ class Patches(unittest.TestCase):
 
     def ws_args(self, cmd, *extra):
         return self.run_tool(cmd, "--workspace", str(self.ws), *extra)
+
+    def test_mesmo_commit_em_qualquer_maquina(self):
+        """Inclusive onde o Git não tem identidade, caso em que o git am se recusa a rodar."""
+        heads = set()
+        nobody = {k: v for k, v in ENV.items() if not k.startswith(("GIT_COMMITTER_", "GIT_AUTHOR_"))} | {"HOME": str(self.top)}
+        for env in (ENV, nobody, {**ENV, "GIT_COMMITTER_NAME": "Outra"}):
+            code, out = self.run_tool("apply", "--workspace", str(self.ws), "--project", "a/um", env=env)
+            self.assertEqual(code, 0, out)
+            heads.add(self.head("a/um"))
+            self.assertEqual(self.ws_args("revert", "--project", "a/um")[0], 0)
+        self.assertEqual(len(heads), 1)
+        self.assertEqual(git(self.ws / "a/um", "log", "-1", "--format=%an", "r8q-crdroid@{1}"), "Autora")
 
     def test_check_aceita_a_serie(self):
         self.assertEqual(self.run_tool("check")[0], 0)

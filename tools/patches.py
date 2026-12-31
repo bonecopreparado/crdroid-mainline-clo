@@ -28,8 +28,11 @@ BRANCH = "r8q-crdroid"
 SHA = re.compile(r"[0-9a-f]{40}")
 DECISIONS = {"necessário", "opcional"}
 ORIGINS = {"próprio", "cherry-pick", "revert"}
-# git am sem hooks nem assinatura: o resultado não pode depender da máquina.
-GIT = ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0"]
+# git am sem hooks nem assinatura e com committer fixo: o resultado não pode depender
+# da máquina. O autor de cada patch continua o original.
+GIT = ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0",
+       "-c", "committer.name=r8q-crdroid", "-c", "committer.email=patches@r8q.invalid"]  # fmt: skip
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_COMMITTER_")}
 
 
 class Error(Exception):
@@ -37,7 +40,7 @@ class Error(Exception):
 
 
 def git(cwd, *args, stdin=None, check=True):
-    r = subprocess.run([*GIT, *args], cwd=cwd, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    r = subprocess.run([*GIT, *args], cwd=cwd, env=ENV, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if check and r.returncode:
         raise Error(f"git {' '.join(args[:3])}: {r.stderr.decode(errors='replace').strip()[-400:]}")
     return r.stdout.decode(errors="replace").strip() if check else r
