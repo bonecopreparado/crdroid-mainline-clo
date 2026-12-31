@@ -55,7 +55,11 @@ def dtb_tree():
             "tela": memory(0x9C000000, 0x9E400000), "samsung": memory(0x9F000000, 0xB1C00000, **{"no-map": b""}),
         },
         "compatible": text("samsung,r8q", "qcom,sm8250"), "qcom,msm-id": cells(0x164, 0x20001), "qcom,board-id": cells(8, 0),
-        "soc@0": {"compatible": text("simple-bus"), "phandle": cells(1)}, "__symbols__": {"soc": text("/soc@0")},
+        "soc@0": {
+            "compatible": text("simple-bus"), "phandle": cells(1),
+            "spmi@c440000": {"pmic@0": {"pon@800": {"mode-bootloader": cells(2), "mode-recovery": cells(1)}}},
+        },
+        "__symbols__": {"soc": text("/soc@0")},
     }  # fmt: skip
 
 

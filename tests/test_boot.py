@@ -86,6 +86,12 @@ class Boot(unittest.TestCase):
             change(tree)
             self.refuse(text, fx.boot(tree=tree))
 
+    def test_pedido_de_recovery(self):
+        for change in (lambda pon: pon.clear(), lambda pon: pon.update({"mode-recovery": fx.cells(2)})):
+            tree = fx.dtb_tree()
+            change(tree["soc@0"]["spmi@c440000"]["pmic@0"]["pon@800"])
+            self.refuse("DTB diz como pedir o recovery ao bootloader", fx.boot(tree=tree))
+
     def test_memoria_do_firmware(self):
         none = {"no-map": b""}
         for change, text in (

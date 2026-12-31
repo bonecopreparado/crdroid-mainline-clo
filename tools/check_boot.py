@@ -135,6 +135,8 @@ def check_dtb(rep, where, data):
     msm, board = root.u32("qcom,msm-id"), root.u32("qcom,board-id")
     rep.check(msm[:1] == [0x164], f"{where}: qcom,msm-id do SM8250 ({' '.join(map(hex, msm))})")
     rep.check(len(board) == 2, f"{where}: qcom,board-id presente ({' '.join(map(str, board))})")
+    pon = root.find("/soc@0/spmi@c440000/pmic@0/pon@800")
+    rep.check(pon is not None and pon.u32("mode-recovery") == [1], f"{where}: DTB diz como pedir o recovery ao bootloader", "um erro fatal do init vira reinício sem fim")
     lost = missing_memory(root)
     rep.check(not lost, f"{where}: memória do firmware reservada no DTB", lost)
 
