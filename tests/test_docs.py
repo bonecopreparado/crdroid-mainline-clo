@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """A documentação não pode divergir da série de patches nem apontar para arquivo que não existe."""
+import collections
+import csv
 import json
 import os
 import re
@@ -27,6 +29,30 @@ class Docs(unittest.TestCase):
             for link in re.findall(r"\]\((?!https?://|#)([^)#\s]+)", text):
                 with self.subTest(doc=doc.name, link=link):
                     self.assertTrue((doc.parent / link).exists())
+
+    def test_links_para_secoes_existem(self):
+        for doc in [*ROOT.glob("*.md"), *ROOT.glob("docs/**/*.md"), *ROOT.glob("research/*.md")]:
+            text = doc.read_text(encoding="utf-8")
+            titles = re.findall(r"^#+ (.+)$", re.sub(r"^```.*?^```", "", text, flags=re.M | re.S), re.M)
+            anchors = {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
+            for link in re.findall(r"\]\(#([^)]+)\)", text):
+                with self.subTest(doc=doc.name, link=link):
+                    self.assertIn(link, anchors)
+
+    def test_lista_de_commits_do_kernel(self):
+        """O CSV cobre o fork inteiro, e cada série aparece no documento com a contagem certa."""
+        kernel = json.loads((ROOT / "research/r8q-sources.json").read_text(encoding="utf-8"))["kernel"]
+        with open(ROOT / "research/kernel-7.4-commits.csv", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual([int(row["n"]) for row in rows], list(range(1, kernel["commits"] + 1)))
+        shas = {row["sha"] for row in rows}
+        self.assertEqual(len(shas), kernel["commits"])
+        self.assertEqual(rows[-1]["sha"], kernel["tip"])
+
+        text = (ROOT / "docs/kernel-7.4.md").read_text(encoding="utf-8")
+        stated = {name: int(n) for name, n in re.findall(r"^#### ([\w-]+) \((\d+) commits?\)$", text, re.M)}
+        self.assertEqual(stated, collections.Counter(row["series"] for row in rows))
+        self.assertEqual(set(re.findall(r"mainline/linux/-/commit/([0-9a-f]+)", text)) - shas, set())
 
     def test_comandos_citados_existem(self):
         """Todo tools/... e tests/... citado na documentação existe, e o que é programa pode ser executado."""

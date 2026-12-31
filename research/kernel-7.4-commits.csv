@@ -1,0 +1,374 @@
+n,sha,author,series,added,removed,subject
+1,4d57ddd2ae1b2a8352ba6612c06c604d16439d6d,Lee Jones,android,597,1,ANDROID: usb: gadget: configfs: Report USB state changes via uevents
+2,50515a63e8331fa48e1c3a229e1f73c372d9109f,Isaac J. Manjarres,android,298,0,ANDROID: mm: Add an ashmem compatibility layer for memfd
+3,98e11a944c8089d50679afc064b51d536ce327a1,Isaac J. Manjarres,android,21,1,ANDROID: mm: shmem: Handle ashmem ioctls on shmem files
+4,cd0dc89a632523b0c92f59af67e81acf581a819e,fwlta,android,1,1,ANDROID: mm: Drop the ashmem driver dependency from the memfd shim
+5,d841d7a65107559f92c82cf79cdcfefb3822191e,s-k-y.e,kernelsu,23638,0,KernelSU: Import 3.3.2+19
+6,a3dbf5622db6db18efca2f8766161c6aa350cedb,s-k-y.e,kernelsu,4,4,KernelSU: Adjust default hook options and enable full UID checks
+7,1d292c39d22e1c9debf888391d3f3ef30270e825,backslashxx,modulos,2,0,HACK: module: Ignore mismatched version magic
+8,e9d724a1c024d1afa22168b0c1359cdba61f8fda,fwlta,cgroup,54,1,cgroup: Support privileged Android process profiles on v1
+9,06fe8ec47955ca88ee0d42a05a71edc50044e3cf,fwlta,cgroup,3,1,cgroup: Allow Android system services to apply NFC process profiles
+10,1d4ab416a403920c71286a965f547a19c151cd26,s-k-y.e,modulos,3,32,HACK: module: Allow forced loading across symbol version mismatches
+11,c785351dd21bcf7eb4000d0b62b5f8ef7c5789f4,fwlta,nucleo,11,1,driver core: Stop deferred probes from retriggering each other
+12,551d8cca8ac82a1da7b999a988ef8be5dd91983a,fwlta,nucleo,13,0,smp: Retry a queued synchronous IPI before the CSD stall report
+13,683ab96d9b123794b82cd2e28e07d2984b1aaecf,s-k-y.e,nucleo,53,0,arm64: Capture remote GICv3 state before backtrace IPIs on r8q
+14,3c5e213b3af47f2fce799054ad7e8ae6667d3feb,fwlta,clk,9,3,clk: Avoid enabling parents when adopting unprepared orphan clocks
+15,b56e7ef39b359b5840b2140dc7302d11d6ba8bf2,s-k-y.e,clk,1,1,clk: qcom: dispcc-sm8250: Skip MDP clock parking at registration
+16,1b7780486e071604f92757ab33bddeca059bb5f3,fwlta,clk,11,1,clk: qcom: gcc-sm8250: Add the 26277 Hz GP2 rate for haptics
+17,3b360f53828108e0839e0e012ee1bfd00c232aae,s-k-y.e,clk,1,1,clk: qcom: camcc-sm8250: Use the active-only XO for the GDSC clock
+18,383edaf8f2e879ec9dfd1b64e609fc84582e7a82,s-k-y.e,clk,17,7,pwm: clk: Unprepare the clock when disabling the PWM
+19,652e2d8f37610a5041cf0302a233f685ceae395b,s-k-y.e,soc,102,0,soc: qcom: smem: Expose Samsung board revision from SMEM_ID_VENDOR1
+20,9d7a2bcc3ece86b97bbe9045ae1963096850ab2e,Milordick,soc,107,32,soc: qcom: rpmh: Abort timed-out requests
+21,f0d82bc4da38e38eae34eb081fbf2eea7432960d,fwlta,soc,27,8,soc: qcom: rpmh-rsc: Serialize TCS completion with abort
+22,0d46d1d34cffd8a450104ed3c1b34de2fcdf508a,s-k-y.e,soc,47,0,interconnect: qcom: Release the r8q ALC vote during RPMh sleep
+23,00f45d113dde912c5349f39a70776567e038f715,Santiago Villavicencio,geni,10,0,dmaengine: qcom: gpi: Set QUP execution environment offsets on r8q
+24,1fd039f8a78816c4c73ab4a42221810f60923daa,s-k-y.e,geni,7,3,i2c: qcom-geni: Add an option to force SE DMA on r8q
+25,bd002088fc055e2314e425d031b4da20decb7bdb,fwlta,geni,2,2,i2c: qcom-geni: Reset DMA after an address NACK on r8q
+26,4efd403320468d7fab2528d63b63a20caf653f18,Santiago Villavicencio,sd,9,1,mmc: sdhci-msm: Disable 64-bit DMA on Samsung r8q
+27,9128696c4bccb7fa8634c9320e35b95c5c14119f,Milordick,ufs,9,0,scsi: ufs: Disable WriteBooster on Samsung KLUDG4UHDB-B2D1
+28,185c9960f5a7f99c28157d3d4a6e66e7c1f93883,s-k-y.e,ufs,5,0,scsi: ufs: qcom: Set separate Hibern8 and autosuspend delays
+29,4008db88df9f65f74c45ba32bf1b37d72ab0148e,s-k-y.e,ufs,57,1,scsi: ufs: qcom: Drop the SM8250 UFS performance vote during suspend
+30,7c589b5968801ef5be96b4861e6de9d76ebae1ac,s-k-y.e,bindings,4,1,dt-bindings: input: zinitix: Document the ZT7650
+31,034d1098e9e3fa7442721d2913a2c5afd077d8e3,build,bindings,8,0,dt-bindings: sound: qcom: Define Q6Voice session IDs
+32,0547bb7dd073cd74d7d07814b4d6874547992f5d,s-k-y.e,bindings,6,0,"dt-bindings: PCI: qcom,pcie-sm8250: Describe the AOSS channel"
+33,a40dca2b23cc32354a3e1d820c3fe1d743035011,s-k-y.e,bindings,14,142,"dt-bindings: media: qcom,sm8250-camss: Allow clockless C-PHY endpoints"
+34,856d6b822307c7e980d6e925d7ceb5e8f6846aff,s-k-y.e,bindings,134,0,dt-bindings: media: Describe the Sony IMX555 image sensor
+35,4ff81fd30d3b2f99f87384779c5b59c5cc1dbd7e,s-k-y.e,bindings,27,3,dt-bindings: media: ak7375: Describe the AK7377 and focus calibration
+36,3382b093927ddae2e48810bba0c58d3d6175e798,s-k-y.e,bindings,8,5,dt-bindings: media: ak7375: Describe the Dongwoon DW9825A
+37,f2a772e557413921c198681a501197773de87efb,s-k-y.e,gpu-opp,27,42,arm64: dts: qcom: sm8250: Raise GPU clock to 680 MHz and lower voltages
+38,b84089bd3d76ca776b10500edf517b5b464a4d87,s-k-y.e,gpu-opp,12,0,arm64: dts: qcom: sm8250: Vote for the memory bandwidth of the GPU
+39,b7669a5b29d1f6fe638b1ed6058b3bc6195390e6,s-k-y.e,dts,1041,5,arm64: dts: qcom: sm8250-samsung-r8q: Describe board peripherals
+40,a981fbae5b54ca842b9aa63c8fffd9231133055f,s-k-y.e,dts-memoria,114,42,"arm64: dts: qcom: sm8250-samsung-r8q: Fix TZ, XPU and UH carveouts"
+41,ef7543ccf5f69b541622426745afeb351b14d0ce,EdwinHu-OvO,dts,12,0,arm64: dts: qcom: sm8250-samsung-r8q: Disable TZ-owned crypto
+42,82ebc1dc00b30b92bb8d3d148d9c8277c824bc9d,fwlta,dts,15,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable QCA6390 Bluetooth
+43,194741b4ba45d016adf27c352a4dc1f810170ef1,fwlta,dts,4,0,arm64: dts: qcom: sm8250-samsung-r8q: Add serial0 alias
+44,b3bf835cb0b124ce4fd65be100201a4e381cc2bc,fwlta,dts,32,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable SDX55M PCIe2 link
+45,b22ccc54dd8420a9695f6b3ba0e44ccde67f41d9,fwlta,dts,16,4,arm64: dts: qcom: sm8250-samsung-r8q: Drive the AP-to-modem GPIOs
+46,ad4d84920afc583b4404dc783fc7f512dda073e3,fwlta,dts,39,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable the S5K3L6 ultrawide camera
+47,6e2eb1a9fc0a67c1bfbbcec32f68fe0f7fc4c30e,fwlta,dts,41,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable the IMX616 front camera
+48,319e4778794a12237611cd0f1e0f18711d909cb6,fwlta,dts,7,0,arm64: dts: qcom: sm8250-samsung-common: Add the L10C regulator
+49,8392859ea8cd4b1e8c85983daf477eb6ce969cb6,fwlta,dts,21,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable MAX77705 haptics
+50,2ca3de548b24eebee6e8bf2c6a0073ff03d5eb57,s-k-y.e,dts,7,0,arm64: dts: qcom: sm8250-samsung-r8q: Route SDX55M MSIs via GICv3 MBI
+51,9eac721d9c75cc98da2b8ac9b279a775f76c4138,s-k-y.e,dts,28,0,arm64: dts: qcom: sm8250-samsung-r8q: Configure the KTD2692 flash
+52,a81520691d2236f73ce1dff9fe0d88e16ac7dd3c,s-k-y.e,dts,13,0,arm64: dts: qcom: sm8250-samsung-r8q: Describe the RT8547 flash
+53,f405dd8538d9551024c09ef7acc14e2ce06bdcbd,s-k-y.e,dts,10,3,arm64: dts: qcom: sm8250-samsung-r8q: Share the flash pin configuration
+54,ca6c4ff95036e42b06487710860302f059f2b626,Milordick,dts,5,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable the video codec
+55,5a9f670a62c56a210dd3b773b914c9c9ec3ab85f,Milordick,dts,10,1,arm64: dts: qcom: sm8250-samsung-r8q: Add the OTG VBUS regulator
+56,6d9e6b4a2b239d1e4d2590c29dafdd43e04d6302,Milordick,dts,100,3,arm64: dts: qcom: sm8250-samsung-r8q: Enable DisplayPort over USB-C
+57,84053f9f7c0fe0b840dad241851501b7f49c5816,Milordick,dts,249,0,arm64: dts: qcom: sm8250-samsung-r8q: Enable CS35L41 audio
+58,0fc5dcdc1f981d584177aa1d79f6e892d83d3c40,fwlta,dts,21,0,arm64: dts: qcom: sm8250-samsung-common: Add PM8150L L1C/L8C rails
+59,7bc3fc9eea9d3bdfe5f6da235dd22a14569200e2,Santiago Villavicencio,dts,53,0,arm64: dts: qcom: sm8250-samsung-r8q: Add Samsung S3FWRN5 NFC node
+60,e61e20b1a79dcdaf94d1641271614cf30837fdc9,fwlta,dts,3,11,arm64: dts: qcom: sm8250-samsung-r8q: Enable SLPI remoteproc
+61,9caa916f23da999f8e8465f807061213ca0fb1ce,s-k-y.e,dts,4,0,arm64: dts: qcom: sm8250-samsung-common: Wire PM8150 and PM8150L LDOs
+62,bd27e85aa09bd540438931b56ffbdbd29e89dbde,fwlta,dts,34,30,arm64: dts: qcom: sm8250-samsung-r8q: Move USB-C and DP to the board
+63,71b1397b8aa512bab4e6348d5edab435a3333272,fwlta,dts,4,4,arm64: dts: qcom: sm8250-samsung-r8q: Load split MDT firmware
+64,dcca7b41350d32ec534d458937d648f2e01aeb87,s-k-y.e,dts,12,3,arm64: dts: qcom: sm8250-samsung-r8q: Add NXP NCI NFC node at 0x2b
+65,413a2420fd9e572af3307606ad26823767e98773,s-k-y.e,dts,5,3,arm64: dts: qcom: sm8250-samsung-r8q: Wire the fuel gauge interrupt
+66,b26f214fa0acd1960b24a5ee7dfbacfe5a6ba9ad,s-k-y.e,dts,6,0,arm64: dts: qcom: sm8250-samsung-r8q: Drop the three lowest CPU0 OPPs
+67,ea265f421b28c7dfc08ca60572acf694856a7d44,s-k-y.e,dts,9,4,arm64: dts: qcom: sm8250-samsung-r8q: Link FTS5CU56A to panel power
+68,d4fe25d1f2854d2f58d5c3150cf40cda6495cada,s-k-y.e,dts,5,1,arm64: dts: qcom: sm8250-samsung-r8q: Link the ZT7650 to the panel
+69,92ddca42e086027caf2f994749b1f5dbf8c6e952,fwlta,dts,12,0,arm64: dts: qcom: sm8250-samsung-r8q: Connect the battery thermistor
+70,5ac44255d82512f7e03cce545c39533fc1b46983,fwlta,dts,46,0,arm64: dts: qcom: sm8250-samsung-r8q: Route calls through VoiceMMode1
+71,8120adef5f1e3dd34044e8fe73834182ba4320b3,s-k-y.e,dts,102,0,arm64: dts: qcom: sm8250-samsung-r8q: Connect the IMX555 over C-PHY
+72,a93167ba5877bffbd7637a1456a350e8d6a4618c,s-k-y.e,dts,10,4,arm64: dts: qcom: sm8250-samsung-r8q: Set IMX555 focus and rotation
+73,d7be115af2d51995a72e358a1e37014b953c918f,s-k-y.e,dts,21,11,arm64: dts: qcom: sm8250-samsung-r8q: Calibrate the IMX555 lens
+74,4ec6416b49ac6692395a1a16b56a19b2cb57934a,s-k-y.e,dts,21,1,arm64: dts: qcom: sm8250-samsung-r8q: Calibrate the HI847 lens
+75,15f2899b31088408972b091cad0bfc987e00c431,fwlta,dts,6,0,arm64: dts: qcom: sm8250-samsung-r8q: Disable ASPM on the modem link
+76,ca9674ec983253de9b3276686bec2a132ac58792,s-k-y.e,dts,1,0,arm64: dts: qcom: sm8250-samsung-r8q: Set PCIe2 Gen3 lane presets
+77,001647075acff1fce444d9e0351daf3b01644f90,s-k-y.e,dts,1,0,arm64: dts: qcom: sm8250-samsung-r8q: Connect PCIe2 to AOSS
+78,956b3d2316f017e3778089b273ca60b9a19ec502,s-k-y.e,dts-memoria,11,0,arm64: dts: qcom: sm8250-samsung-r8q: Reserve RKP and HDM memory
+79,56dbd258b5adfbe951699bbee24a78a91a845a6a,s-k-y.e,dts,50,0,arm64: dts: qcom: sm8250-samsung-r8q: Drop CPU DDR votes in RPMh sleep
+80,83d4284f8570fcade09e82b500db4db8f377c600,s-k-y.e,dts-memoria,1,0,arm64: dts: qcom: sm8250-samsung-r8q: Exclude RKP from the linear map
+81,13ee048ddcaf7956d20c3c93d054954b025f9276,s-k-y.e,dts-memoria,9,1,arm64: dts: qcom: sm8250-samsung-r8q: Expand ramoops crash records
+82,669c76aa5e2a871b77eb668699aaf153877d657a,fwlta,dts-memoria,1,1,arm64: dts: qcom: sm8250-samsung: Reserve the full uH heap on 8 GB models
+83,b9aeefcfeebec3f3de787dc36086509953caff79,s-k-y.e,dts-memoria,2,6,arm64: dts: qcom: sm8250-samsung-r8q: Trim the TZapp reservation
+84,8c1014ecdb4497da8206b59aef7b2e8718373f84,s-k-y.e,dts-memoria,7,1,arm64: dts: qcom: sm8250-samsung-r8q: Map the reserved splash buffer
+85,b4f08ca7758aef29184d8996ea11d2ca4c0c5f93,s-k-y.e,dts,11,0,arm64: dts: qcom: sm8250-samsung-r8q: Connect the PMX55 reset
+86,87d62e7fb3e56446976d6cf570ca335aa4e0dc40,s-k-y.e,dts,17,0,arm64: dts: qcom: sm8250-samsung-r8q: Adjust WLAN supply votes
+87,4368555bd7178cf60f9914f24b95eedd9d2e604d,s-k-y.e,dts,1,2,arm64: dts: qcom: sm8250-samsung-r8q: Allow L1 on PCIe2
+88,5fb501fcb1e9ed692c88bf7005c268758d65210f,fwlta,dts,6,0,arm64: dts: qcom: sm8250-samsung-r8q: Add the fingerprint sensor
+89,49902a7d36ca3b5cf6d795942824914879a2347b,Santiago,dts-memoria,11,0,arm64: dts: qcom: sm8250-samsung-r8q: Describe the QSEE app region
+90,03b417b0b55108b05b91af298ff2d1a5fc03739c,fwlta,dts,2,2,arm64: dts: qcom: sm8250-samsung-r8q: Share the amplifier interrupt as open drain
+91,5984d0f5474c4d543fe9f3c84e6002c6eb203d49,fwlta,camss,44,28,media: qcom: camss: Register subdevice nodes on bind
+92,2f070b5b4d1f5ec33f296a80451cc04acea370de,s-k-y.e,camss,124,24,media: qcom: camss: Support three C-PHY trios on SM8250
+93,ed6df98f635c6cba0a4ca2814072a5c5dfa21fe1,s-k-y.e,camss,5,4,media: qcom: camss: Leave SM8250 VFE clock rates to the VFE
+94,d2fc3f92c4044aa3620106c3505059e87adc7479,s-k-y.e,camss,42,22,media: qcom: camss: Bound RDI clock requests by C-PHY capacity
+95,30b85fc3fd57484a50d0120c16d0ab3a062bbe50,s-k-y.e,camss,8,3,media: qcom: camss: Make SM8250 C-PHY settle count configurable
+96,78024e03601f64f77e2131299cd8e6537bccec2e,s-k-y.e,camss,31,0,media: qcom: camss: Report SM8250 C-PHY receiver statistics on stop
+97,4067cfdad23331b5ce2634bab71374435aea4c94,s-k-y.e,camss,26,2,media: qcom: camss: Repack C-PHY RAW10 on the SM8250 RDI path
+98,70cbc7688741fe85bd1da4e7f7c73978bcf2e5d2,s-k-y.e,camss,66,0,media: qcom: camss: Trace SM8250 C-PHY frames from CSID to VFE
+99,bc4dc7d87801099c4d71abe2f4d1aa020ce559c9,s-k-y.e,camss,20,4,media: qcom: camss: Set the SM8250 CAMNOC AXI source rate
+100,a4756e8300e4d0903398b6193d059170764d0780,s-k-y.e,camss,10,0,media: qcom: camss: Ignore late write master interrupts when stopping
+101,983742948fbe874785fdec4f727e1ae990676c6f,s-k-y.e,sensores,140,2,media: i2c: hi847: Support Device Tree enumeration
+102,7619055bf6b2a54a22174d477965ec9208dd5885,fwlta,sensores,114,22,media: i2c: hi847: Correct line timing and report crop bounds
+103,ff517364155488dd8a200e584238f4a78f668bce,fwlta,sensores,92,0,media: i2c: hi847: Add frame interval support
+104,d6bc7a0ed0e124d3661ecb23a578b49cc2d9a379,fwlta,sensores,5,3,media: i2c: hi847: Expose linear analogue gain
+105,0be5f890f16a608ff942b855ccd83ac64ad89ce3,fwlta,sensores,985,0,media: i2c: Add a Samsung S5K3L6 sensor driver
+106,327589d18881c757b240b31debdc6002397f490c,fwlta,sensores,89,3,media: i2c: s5k3l6: Add frame interval support
+107,1cdb465c4350a219f6e11b4eecb1acdf277a4c44,fwlta,sensores,1973,0,media: i2c: Add a Sony IMX616 sensor driver
+108,e936d4362ab466d8ddc88b4602990c7f077d2dfc,fwlta,sensores,17,17,media: i2c: imx616: Lower CSI-2 link rates for SM8250
+109,d05fd047019c2ab73f45f7ce2d5d11c6c3ed7134,fwlta,sensores,0,111,media: i2c: imx616: Drop the unstable 32 MP mode
+110,a9ea7ab3e7a517d57aa9ae3fe099374b137c2b05,fwlta,sensores,19,4,media: i2c: imx616: Expose linear analogue gain
+111,dbb79f6934ab1fc8a09bc6a59c171a65bdfcebca,fwlta,sensores,89,3,media: i2c: imx616: Add frame interval support
+112,246b4401e4a481963cd814ddfe79b19aeada7770,s-k-y.e,sensores,6,2,media: i2c: imx616: Fix the frame rate of the full size modes
+113,29c8edc0262d649c54d85db582dea7f81e097a9f,s-k-y.e,sensores,243,21,media: i2c: imx616: Add 4K and 6K modes and support 60 fps with binning
+114,d29b6b373212ad4839c95cee26659aff1c47592d,s-k-y.e,sensores,3,3,media: i2c: imx616: Correct defective pixels in all modes
+115,cb9ce094718109da398a5556090663b49fee194c,s-k-y.e,sensores,10,3,media: i2c: imx616: Fix coloured spots in the unbinned modes
+116,b2e8c7cf1adf9d188cfe8fd4d0a9e2a0e64ffada,s-k-y.e,sensores,4512,0,media: i2c: Add a Sony IMX555 sensor driver
+117,68acfda50f919ff8b64e6caf1a1ac53f955748b4,s-k-y.e,sensores,28,22,media: i2c: imx555: Balance runtime PM and unwind probe failures
+118,aafb22176d7b709fccf9e9c76c5a3ca65627bc31,s-k-y.e,sensores,9,10,media: i2c: imx555: Report the C-PHY link used by the mode tables
+119,6f0ba04617ab71b9aac8718b83cb9559764a32b8,s-k-y.e,sensores,13,0,media: i2c: imx555: Expose the C-PHY bus configuration
+120,705fbc69f24cf0d313aa916ee620db80a7d15fda,s-k-y.e,sensores,25,12,media: i2c: imx555: Select initialization data by sensor revision
+121,30f277172c66e6a26197b8faee0a03c8add9e31b,s-k-y.e,sensores,5,5,media: i2c: imx555: Report the native GRBG Bayer order
+122,8a8d9269047f5010b1042b1b9b14f8f8f21804cd,s-k-y.e,sensores,67,11,media: i2c: imx555: Support 30 fps in binned modes
+123,e69dc491bcb14addba68c477a9e37755609288c7,s-k-y.e,sensores,31,23,media: i2c: imx555: Add an optional binned-only mode list
+124,fca6d2af90aa20dd123b2ca8949d39b4bc3da6f4,s-k-y.e,sensores,3,3,media: i2c: imx555: Enumerate intermediate binned frame rates
+125,dd0e96780c401c74c00e447dbda3ed3b16ddb646,s-k-y.e,sensores,30,2,media: i2c: imx555: Synchronize both exposures in full-resolution modes
+126,90c54b4d7be4dda7c9997805898db238c8da7d26,fwlta,sensores,15,4,media: i2c: imx555: Expose linear analogue gain
+127,83b8f89adfbaa5dd660bf962759ee226a9407b1b,s-k-y.e,sensores,240,13,media: i2c: imx555: Support 4032x2268 at 60 fps
+128,cf0c9700e7c507f94612f3ec35a5c35cb3688aee,s-k-y.e,sensores,270,7,media: i2c: imx555: Add 4032x2268 at 120 fps
+129,5edca1104c75ff69721edfe6f4e0e6b70258e321,s-k-y.e,foco,85,3,media: i2c: ak7375: Support the AK7377 and Samsung focus calibration
+130,d8c63d34aabc28b648106dbaaaec34dc115315ec,s-k-y.e,foco,6,0,media: i2c: ak7375: Wait for the AK7377 to leave standby
+131,259542273f7026bca231e821405d9e3ee27aba89,s-k-y.e,foco,7,4,media: i2c: ak7375: Support the Dongwoon DW9825A
+132,8204daa46c5995baf83fabc517896da53d091f96,fwlta,foco,32,4,media: i2c: ak7375: Ramp focus position changes
+133,f01fcd02d8615f113ece602f126ed985b78d4226,s-k-y.e,foco,2,0,media: i2c: ak7375: Disable supplies on mode write failure
+134,86bb50769c1ae04d5a6dfd93e394dea495175ac1,s-k-y.e,foco,3,5,media: i2c: ak7375: Leave idle lenses suspended on system resume
+135,b5829643d7a6865e9a53b5affc152c1d866ccc3e,s-k-y.e,foco,17,7,media: i2c: ak7375: Extend the calibrated AK7377 focus range
+136,480bb2b69d9e610157abca37ae9afadc2d6f7849,s-k-y.e,flash,7,2,leds: flash: ktd2692: Configure undervoltage protection and GPIOs
+137,3451cb8f2109a9d0a5c55a37203e054c4b6385c2,s-k-y.e,flash,411,0,leds: flash: Add RT8547 support
+138,da0208d300c12ac3e6b508dba3c5968c8355b890,s-k-y.e,flash,99,336,leds: flash: rt8547: Match the r8s driver configuration
+139,54600d07e8c48b3fec42a08ec5aa6b95e66ec2f1,s-k-y.e,flash,52,0,leds: flash: Select KTD2692 or RT8547 by Samsung board revision
+140,0a76fb289a67d9bf3f34ff467785c21727728dc9,fwlta,flash,1,2,leds: flash: Keep the r8q torch on during suspend
+141,c2a715433e161cc0290790d25c399cdd0a2fba46,fwlta,carga,5,1,power: supply: max17042: Make the platform IRQ optional
+142,fb84831bf93cc120df797aed7419aa817b616a9e,Milordick,carga,194,4,power: supply: max77705: Add bypass charging
+143,a2ac9e3bc7d4a177ab48a22f9526c99ce800ecc4,fwlta,carga,9,3,power: supply: max77705: Unlock CHGPROT for OTG VBUS
+144,fea2f0a463ac0778cc8b81f2468e5bd34e615940,Santiago Villavicencio,carga,18,0,power: supply: max77705: Report the USB supply type
+145,276b0e0eb4d2edd8efe63adc992bade95e794fad,s-k-y.e,carga,5,3,power: supply: max17042: Configure SOC alerts before enabling alert pin
+146,b7c7c1f652901a5d0146cb60821e7c3afa3b25ee,fwlta,carga,29,0,power: supply: max17042: Read an optional battery thermistor over IIO
+147,93ee05e51f2546b7b30922d7663dc38d725afc37,fwlta,carga,9,0,power: supply: max17042: Retry saturated MAX77705 thermistor readings
+148,ef3a5f1f1b12b1b61b202f24ecce4ade184ad29d,s-k-y.e,carga,4,0,power: supply: max17042: Skip empty MAX77705 fuel gauge alerts
+149,27c0e3f1ab09429c279f2780e1f819ca3c17d614,fwlta,carga,1,1,power: supply: max17042: Report cycle count in cycles
+150,257bf1a0cb5cd40ded0065251cedf690422a9d64,s-k-y.e,usb-c,482,0,usb: typec: Add a MAX77705 Type-C and MUIC driver
+151,27c8ac0df041e0af734c1aed48b1ec9752eae165,Milordick,usb-c,1365,48,usb: typec: max77705: Support DisplayPort Alternate Mode
+152,a78f35858e02434b87c764fa13f3b0db9e11d431,fwlta,usb-c,30,7,usb: typec: max77705: Keep the device role on SDP and CDP ports
+153,2f85158fab66ec744fbed70e7f4fde4ace733347,fwlta,usb-c,7,1,usb: typec: max77705: Recheck USB role after late BC1.2 detection
+154,5f777bbeb8ca8bd015b3d74be373c1d25512f312,fwlta,usb-c,14,6,usb: typec: max77705: Keep DWC3 in device mode for PD hosts
+155,f78ff2bca8dd50335b247acaa1c8ed6c022e0f7d,s-k-y.e,usb-c,3,1,usb: typec: max77705: Freeze port work during system sleep
+156,3be69eb9f26bdf18b91d7043a7516c1612e79fbb,fwlta,usb-c,21,4,usb: dwc3: gadget: Keep wakeup source active while connected
+157,659be17c5c7240e1a763ebd3081e72534088ed82,fwlta,usb-c,40,6,usb: dwc3: Release the gadget wakeup source on role switch detach
+158,7e5c359b672456ab949fc39951c03c88549a5464,fwlta,usb-c,4,4,usb: dwc3: Isolate gadget connection flags from bitfield updates
+159,2bd746fa58cd0e6eeede4c6c943bd592e0830f00,s-k-y.e,zap,30,1,drm/msm/a6xx: Add zap_secvid and no_ppt parameters
+160,4907034710e4d1814432b10e2bf348b4c8786cac,s-k-y.e,zap,46,17,drm/msm/adreno: Allocate DMA memory for the zap shader
+161,f6d80926b5fd71d687ee3f618330eaee302a9b44,fwlta,zap,8,0,drm/msm/adreno: Retry rejected r8q ZAP firmware from APNHLOS
+162,7289ecc4e75ae2448f5c7062c48a88da3f423e6c,Konrad Dybcio,gpu-dcvs,19,15,devfreq: Export devfreq_profile_set_freq_table()
+163,4f9cd620259ad4a576aae8459bd8d1659872cce3,Konrad Dybcio,gpu-dcvs,3,1,devfreq: Export devfreq_get_freq_level()
+164,44536d7be62b4876d3dee8a78d5ba64d9d3069b4,Konrad Dybcio,gpu-dcvs,173,0,firmware: qcom: scm: Add Adreno DCVS calls
+165,f59a4bbf4cd4de627f353084cbf65f530b89e716,Konrad Dybcio,gpu-dcvs,505,0,devfreq: Add the Qualcomm Adreno TrustZone governor
+166,c7e8754e309d846fc673fdf91a7282878c0e935a,s-k-y.e,gpu-dcvs,4,4,drm/msm: Stop exposing simple_ondemand thresholds in debugfs
+167,3b0c903313408988be71c0fa497a4f2a9edb1dab,Konrad Dybcio,gpu-dcvs,84,22,drm/msm: Use the Adreno TrustZone governor when available
+168,c67732e66205cb91c5a04b79291b17ca0b45df7d,s-k-y.e,gpu-dcvs,43,23,drm/msm: Fall back to simple_ondemand if Adreno TZ fails to start
+169,7fb561005ca0f154c23ef08fff0e4923e0d05d85,s-k-y.e,gpu-dcvs,32,20,firmware: qcom: scm: Separate DCVS errors from GPU level offsets
+170,6af551502075c3cb2fcafb075faec81adf5561bb,s-k-y.e,gpu-dcvs,20,15,devfreq: adreno_tz: Release the GPU boost under light load
+171,fa5f3e141c1c731adb5b506e1a2d8f876bad8c64,s-k-y.e,gpu-dcvs,49,70,firmware: qcom: scm: Share Adreno DCVS init buffers with TrustZone
+172,3b2521c5674a73a5fbc1a3300ec55159bf8f4453,s-k-y.e,gpu-dcvs,1,1,drm/msm: Extend the default GPU autosuspend delay to 80 ms
+173,2bd61b404940cf74186915dd55050aa69f1c26cc,fwlta,tela,40,5,drm/msm: Sync cached GEM buffers
+174,e639ca2c2f6f9563bbcf45bdc7c746f30f8cd30e,Milordick,tela,120,5,drm/msm: Guard scanout mappings and wait for VBIF to drain
+175,5ce03bbbe7d6e27fb58eeca26281abd989c7c876,s-k-y.e,tela,9,1,drm/simpledrm: Advertise a DSI connector
+176,87acaebb0826d6539fd71ad9eb1d8be087379c3b,s-k-y.e,tela,10,1,drm/msm/dsi: Avoid reprogramming link clocks for each command
+177,29c947615f30ec3707b050dfed3a77b82af03f1e,s-k-y.e,tela,105,8,drm/msm/dsi: Release the r8q PHY interface clock during system sleep
+178,e1949aa7a0ae50011a012fe0c3bc2da4f9588e31,Milordick,tela,111,19,drm/msm/dp: Improve link training resilience
+179,4e61da3989166a4fd87493d1acef5d4608a8382c,s-k-y.e,tela,1,1,drm/msm/dpu: Reduce command-mode idle_pc timeout to 33 ms
+180,2345ddce56f2984fa27e8afc138e04bdf2de6dcf,fwlta,tela,44,22,drm/msm/dpu: Coalesce CRTC frame events on overflow
+181,54715b05da5a14ebd9cbdb9c4fc2bc1f10c20c9e,s-k-y.e,tela,206,3,drm: Reclaim the Galaxy S20 FE splash buffer after DSI takeover
+182,fb20956a34e46b78225c6601a82965b5ced412e6,s-k-y.e,painel,776,0,"drm/panel: samsung-r8q: Support S6E3FC3, EA8079B and EA8076A panels"
+183,bc926278d25a0e9c7b9bfc9f20c96998325866c6,s-k-y.e,painel,18,0,drm/panel: samsung-r8q: Enable the factory 15% current limit
+184,15a1a15b0603cc8f4c9b6128ec012b3168f7412a,fwlta,painel,27,7,drm/panel: samsung-r8q: Serialize brightness and power changes
+185,fae5f6d77568e76c6837ce489391241dd0fcd880,fwlta,painel,8,2,drm/panel: samsung-r8q: Reset the panel on DSI shutdown errors
+186,88e9c9b7f309b88a67e8c07c10dacceed52a5376,fwlta,painel,137,0,drm/panel: samsung-r8q: Control fingerprint illumination with a timeout
+187,bb60e5d0d5ca377fa904709174fcf55b8cffec72,Santiago,painel,26,0,drm/panel: samsung-r8q: Apply the S6E3FC3 fingerprint brightness sequence
+188,73729e243fa53f15132e46db157a00d736c53726,s-k-y.e,touch,323,0,Input: fts5cu56a - add Samsung touchscreen support
+189,fc1719fc58195572f29a2d752861cbce7fb04c3c,s-k-y.e,touch,178,10,Input: fts5cu56a - follow DRM panel state and handle system sleep
+190,798f92ef4a6beb2016e956a54eac083f2aabfe12,s-k-y.e,touch,297,71,Input: zinitix - support the ZT7650 touch controller
+191,2c990191a88f5246858b8c9723c1e6f1600f77fa,s-k-y.e,touch,107,2,Input: zinitix - follow the DRM panel on r8q
+192,b84419433de2bd91e94cd12cfa76eef644cf09e7,fwlta,vibra,16,5,Input: max77693 - enable the MAX77705 haptic bias
+193,8a23423ddea250eacdaa1984848dfcebf7cb8db6,fwlta,vibra,40,14,Input: max77693 - synchronize playback and keep PWM enabled
+194,64cdd24c7ab8ab26acc00a5ee13a6827672b1455,s-k-y.e,vibra,38,12,Input: max77693 - power the MAX77705 motor only during playback
+195,1f4cab94ccd503ad12c4a7075a396810cf0b8f31,Santiago Villavicencio,digital,477,0,misc: goodix-gw9558: Add AP power and reset support
+196,4bb36ff38851f8d0dc449c0c58e07db575e84782,fwlta,digital,18,19,misc: goodix-gw9558: Guard sensor access during initialization
+197,12cdbef2db1372d3f6cb0db5a9b45cda196536fe,Santiago,digital,1420,1,firmware: qcom: Add the QSEECom userspace interface
+198,3124b91cc6996a690230718979bb15d5cf9023d3,fwlta,digital,53,15,firmware: qcom: Validate QSEE memory and require explicit module loading
+199,39c25ccb9538833963c4a392a29c5b371a8052d3,fwlta,digital,1,16,firmware: qcom: Leave QSEE app region setup to the r8q bootloader
+200,c4b145a699f0ba5a9fe771435a1e0db06849fc0f,Milordick,iris,49,9,media: qcom: iris: Handle system errors during end-of-stream drain
+201,0028c948832d85e29ce76fa2d79bffb1245790d6,fwlta,iris,3,1,media: qcom: iris: Submit an EOS buffer when draining the encoder
+202,b731f060a5c057b13970756377fd253cfc90a084,fwlta,iris,23,0,media: qcom: iris: Handle VP9 sequence changes on HFI gen1
+203,ccbb6e0f8c92ef5eba471b2656b2494180cfef00,s-k-y.e,iris,209,27,media: qcom: iris: Fix HFI gen1 encoder buffer and format settings
+204,ede2f12fb43dca56b2a254ec426f280f10447b8f,fwlta,iris,4,4,media: qcom: iris: Fix split-mode output buffer counts
+205,0524905d42ae95bfdad3a3724fe3529c2b87ebb2,fwlta,iris,4,1,media: qcom: iris: Skip sufficient sequence changes on SM8250
+206,19ba655663479f0bcc86f44e3337f0da629cafbe,fwlta,iris,8,1,media: qcom: iris: Propagate HFI session response errors
+207,8fe9e53f0a6d2d9d4766bad8d30862f04ee400e6,fwlta,iris,26,8,media: qcom: iris: Clear queue flags when releasing internal buffers
+208,507a8477c4b70b08c7313628d4830397390976e4,fwlta,iris,30,11,media: qcom: iris: Schedule firmware recovery on response timeout
+209,f96e19f41673bf36c25ce3a91c10facde29648ac,fwlta,iris,2,1,media: qcom: iris: Require at least 11 VP9 buffers
+210,703decf013cdb5c4c827d06fc172cf3795b8a392,fwlta,iris,13,5,media: qcom: iris: Derive HFI OUTPUT2 size from the active input
+211,6c9f04de55516cf9394b3350ffd7e6665db90028,fwlta,iris,9,4,media: qcom: iris: Preserve decoder crop across capture S_FMT
+212,6e734ae44ec41871c039656c94cbad95890ff5e6,fwlta,iris,7,3,media: qcom: iris: Avoid reconfiguring capture on active sessions
+213,95a6a3e1f93315027e043463fa7b38d4885c8f80,fwlta,iris,3,4,media: qcom: iris: Align HFI OUTPUT2 height to 32 lines
+214,89f08211912eb43ce258582b95094e0e5f75e8c1,fwlta,iris,17,0,media: qcom: iris: Requeue returned DPB buffers during active streaming
+215,d8ac02d3a3947bcbdfc386333177f2e038bff9fd,fwlta,iris,13,5,media: qcom: iris: Enforce minimum H.264 and HEVC DPB sizes
+216,a4181cc96279b63ef08aff72ac8132be0500627c,fwlta,iris,1,6,media: qcom: iris: Align HFI OUTPUT2 resolution with capture format
+217,5ef786b90bc2a4b24057ac23391b1519970389fa,fwlta,iris,36,0,media: qcom: iris: Use dynamic buffer allocation on HFI gen1
+218,f517d9606bd40a9bbdbbe2464f75653beff21d3d,Rafael Kluska,iris,29,28,media: qcom: iris: Sync capture plane layout on OUTPUT S_FMT
+219,65989205dce60085cd98281568cda4529a5aae86,Rafael Kluska,iris,58,9,media: qcom: iris: Reuse H.264 input scratch buffers on SM8250 restart
+220,e12e11571d6bd138860359b79c29008da4fbd58c,fwlta,iris,5,2,media: qcom: iris: Skip closing errored sessions on HFI gen1
+221,5fa2d94fb1a25fcd4b5eec15031a10a9a41556dc,fwlta,iris,13,3,media: qcom: iris: Flush all ports outside DRC in gen1 session stop
+222,6587fdaca4026df2748cc8e2d38f86f330558d3e,Huber,iris,14,0,media: qcom: iris: Clear pending DRC on decoder input streamoff
+223,3096d994218ff3c91aea9cf7994c23e562127b0c,fwlta,iris,4,3,media: qcom: iris: Fix HFI gen1 teardown and buffer release order
+224,c7c66ef343a47e898100dd790321cc45c9d25b1b,fwlta,iris,11,3,media: qcom: iris: Prevent duplicate session close after kill
+225,d170ac40db24125195766fa934dcd62ead8c1dd3,fwlta,iris,26,27,media: qcom: iris: Classify HFI gen1 errors by event ID
+226,95149450fe228b5a51d66f29378f409a7fa763b5,fwlta,iris,13,6,media: qcom: iris: Enforce the HFI gen1 VP9 DPB minimum at startup
+227,b903da7d3370d872e05a877f9bf9c5d65ea4c770,fwlta,iris,1,1,media: qcom: iris: Balance runtime PM on HFI resume failure
+228,dcb579ed2de83886675c976d58fc708d2e0eb380,fwlta,iris,36,23,media: qcom: iris: Serialize firmware initialization with recovery
+229,1e380211aa3ed99be2a76d0536c8bd97fbf4c76a,fwlta,iris,63,54,media: qcom: iris: Reject commands from sessions lost on firmware reset
+230,0565677766d07186277775125699ea46b2a24c35,fwlta,iris,9,2,media: qcom: iris: Hold runtime PM reference during firmware restart
+231,064fd5f67fd27883147cb47ed8d5b986a45e5ff5,fwlta,iris,9,1,media: qcom: iris: Abort gen1 sessions in error state
+232,fb468ccdcfd0f8897a8b7c7c5a32b82863940607,fwlta,iris,19,12,media: qcom: iris: Validate HFI gen1 fill-buffer responses
+233,7598a81baf8a287315186d86fe79346c0c33ad38,s-k-y.e,iris,27,6,media: qcom: iris: Send encoder timestamps in microseconds on HFI gen1
+234,83784bea9056f6dbe8995c6451889e840ff3e573,s-k-y.e,iris,31,1,media: qcom: iris: Encode large videos in the fast mode on HFI gen1
+235,cf090ac7cc34247b8877ea296a67d68af75cbf46,s-k-y.e,iris,9,1,media: qcom: iris: Keep the votes while the input queue is empty
+236,242ed76c92ed087f13552eaae46d48c3888a6079,s-k-y.e,iris,5,6,media: qcom: iris: Set the coded frame rate from the raw one
+237,58fd9824bb1cb4eb251b6341371039d81ddb125a,s-k-y.e,iris,6,2,media: qcom: iris: Allow H.264 level 6.0 when encoding on HFI gen1
+238,78e65cd845657621c7bb41da334c08ef37c840f6,s-k-y.e,iris,5,1,media: qcom: iris: Check input buffers against the negotiated size
+239,a2810f31e32711ca5dfe2ad15b2876f0cbdac3e2,s-k-y.e,iris,10,1,media: qcom: iris: Bound the H.264 DPB minimum by the frame size
+240,0ed24c9ef64115a089d422b664e5761100550751,fwlta,pcie,13,1,PCI: dwc: Allocate a coherent MSI target on r8q
+241,099228a4dc012fe8afb5a09a854e20e797a2c7b2,fwlta,pcie,4,0,PCI: OF: Trigger modem WAKE# on the falling edge on Samsung r8q
+242,70d16b4d0480ca790af90a8a72e7b1b8ee130aed,s-k-y.e,pcie,538,3,PCI: qcom: Hand PCIe2 to remote firmware during r8q suspend
+243,0566c38b43c3de46ed925ad16b35327fc977d4f3,s-k-y.e,pcie,59,0,phy: qcom: qmp-pcie: Support clock retention on the SM8250 modem PHY
+244,a7d4b2f3832f4675514358c98596760ce1f02862,s-k-y.e,pcie,67,31,PCI: qcom: Coordinate shared PHY clock votes during r8q DRV suspend
+245,ec5a02d6fa131bc51df70951abc9d70f413f871a,s-k-y.e,pcie,22,0,phy: qcom: qmp-pcie: Apply r8q modem lane tuning
+246,095be2430c7acf76b4e6ddff48c78435c422061e,s-k-y.e,pcie,15,6,PCI: qcom: Keep the r8q modem link in L0 through device resume
+247,314a13c4bdec272387fc6324bb081734ec125ec1,s-k-y.e,pcie,60,2,PCI: qcom: Retain CX for the r8q modem link during s2idle
+248,5fe94bf64a77bcb95fe04583b0e87e104f2d5d13,s-k-y.e,pcie,31,0,PCI: qcom: Clear hotplug capabilities for fixed Wi-Fi on r8q
+249,f5003c14a642b9401beaa11c1346499b4021d584,s-k-y.e,pcie,97,0,reset: qcom: Add PMX55 modem warm reset support
+250,8425793d913fad5da3d58923df22e0893b73b6dc,s-k-y.e,pcie,59,0,PCI: qcom: Retry SDX55 link training after a modem reset
+251,f5a4aa528546a7347effff8ecfc2920b20a0d5fa,fwlta,mhi,46,0,bus: mhi: host: Load SDX55M firmware on r8q
+252,ff368fcdd6d2600b12fea84ce44b4ad03d0b74b1,fwlta,mhi,13,2,bus: mhi: host: Register SDX55M EFS channels on r8q
+253,50a555ac58e7a3c7ac1ac6e051487acdc1ad3081,fwlta,mhi,567,0,bus: mhi: host: Add a character driver for UCI channels
+254,68b50ef444bbaba6638f708fa4ab452fb17cb1d1,fwlta,mhi,20,24,bus: mhi: host: Match the r8q SDX55M channel layout
+255,80b2e85b787cef350514753b16e8eabd1a1ae66c,fwlta,mhi,7,1,bus: mhi: host: Retry firmware load on ENOENT
+256,b505ec637951c4911f5a147d105ab76980cf3be4,fwlta,mhi,8,3,bus: mhi: host: Disable MSI-X on r8q SDX55M
+257,3a18598639734a418f4e6adadb86d88567ef7be9,s-k-y.e,mhi,16,1,bus: mhi: host: Keep the r8q SDX55M in M0 and PCI D0
+258,4196f02684fa7a1626427389049c0b9a9ac783a1,s-k-y.e,mhi,11,7,bus: mhi: host: Keep PCI enabled during suspend without M3
+259,85d2bc8ba14afb1f2ab2f99405edbed6d61818dc,fwlta,mhi,18,2,bus: mhi: host: Avoid suspend deadlock during recovery
+260,8faf895875fcb8a60614740de2f7a179bfdfcb92,fwlta,mhi,55,12,bus: mhi: host: Serialize AER recovery against reset
+261,bcec00185f5621cc7e7413f962ed25922c252b5b,fwlta,mhi,47,44,bus: mhi: host: Preserve recovery retries and fix PCI lookup on freeze
+262,b377024b4c5a3f8cdfe1f0389552c54c74254aaf,fwlta,mhi,8,0,bus: mhi: host: Register the SDX55M voice offload channel
+263,e2ae4cc238b2d7f7de37522bf6278a2407f07cb9,fwlta,mhi,19,8,bus: mhi: host: Restore runtime PM and health checks on suspend failure
+264,db3f185a2f32927c7657d9167451c0f540482adf,s-k-y.e,mhi,122,16,bus: mhi: host: Support host-only suspend from idle M0 or M2
+265,f4f0abc4e2ca31ed4423162f8c20b3bcee7afdfa,s-k-y.e,mhi,80,7,bus: mhi: host: Make SDX55 DRV handoff optional on r8q
+266,848c41e61ab77152d036e915fa29a4cc179ad8a8,s-k-y.e,mhi,34,5,bus: mhi: host: Protect asynchronous SDX55 recovery on r8q
+267,c36c15a020cd3f3d03acbfeef48aa43fe72b8780,Timo,mhi,1685,1,bus: mhi: host: Add the MHI satellite driver for SDX55 call audio
+268,913925c1809f1d016e9950879c2e7a1c8b4ac8cd,s-k-y.e,mhi,2,1,bus: mhi: host: Only timestamp an actual satellite rollback
+269,dc1b0a9ab908ef7af216313caecc30a0b26edb29,Timo,mhi,6,0,bus: mhi: host: Limit the SDX55 DMA window to 1 GiB
+270,31d65e2fb661b1c8e62830064ea80c62b35f4bc9,fwlta,mhi,8,1,bus: mhi: host: Defer PCI recovery during system sleep
+271,2a3b3099ec0717fe29c033de4ccda8e0d7a3b834,s-k-y.e,mhi,8,4,bus: mhi: host: Measure register polling time with a monotonic clock
+272,044fba2b0f390441ce34d74b916a609f24be563f,s-k-y.e,mhi,15,2,bus: mhi: host: Queue r8q PCI recovery on thaw during system sleep
+273,2006c32d811c5ff488eeb8179474bf6e5a3464e7,s-k-y.e,mhi,45,23,bus: mhi: host: Quiesce the r8q SDX55 in M3 while keeping PCIe in D0
+274,376b73f020bab3f2508bf53e806580a79ceb8caa,fwlta,mhi,18,1,bus: mhi: host: Retry recovery until mission mode
+275,27d46f80a0b43b51614f2831faf0408cbdd2b456,fwlta,mhi,17,9,bus: mhi: host: Keep r8q awake during SDX55 channel recovery
+276,5781e62546b457861b0d4bab9f1aa234a7594dc1,fwlta,mhi,32,0,bus: mhi: host: Resume the r8q modem asynchronously
+277,1de76bc32c81b67c82025bbe54245dcab46d14e9,s-k-y.e,mhi,21,6,bus: mhi: host: Account for lost M3 status on forced resume
+278,d4ba7c2e8622e5d748d3fa8b9f599d6727963e3d,fwlta,mhi,3,0,bus: mhi: host: Skip freeing an already released device context
+279,1ff55251dd15614da86e2886646d7d96863af03c,fwlta,mhi,11,6,bus: mhi: host: Do not access a released device context on channel teardown
+280,4a133e5048107552100dfa40ab734abce63d8c3f,s-k-y.e,qrtr,11,0,net: qrtr: mhi: Preserve channels on controllers without M3
+281,1a11444e121db5db1e547a75541520de81e04d1b,Timo,qrtr,184,1,net: qrtr: Forward between endpoints of different networks
+282,c3933afd86cef966398e164b1350b0ba8c748f2b,Timo,qrtr,20,8,net: qrtr: Retry server announcements to the SDX55
+283,5de7c28317b8dbdc972e9fc1a688de5f8872acea,s-k-y.e,qrtr,14,0,net: qrtr: mhi: Remember retained channels across PCIe reset
+284,973ddd5193e5762650912ab0c99aa53156fc1fe2,s-k-y.e,qrtr,37,5,net: qrtr: Keep MHI channels prepared during host-only fast suspend
+285,87b4c92daa071cc1a6d11b7cfe307ae8ca92edff,s-k-y.e,qrtr,2,3,net: qrtr: mhi: Remember channels retained in M3
+286,1fc528cac9cca34b0b626f9d84f032ccbfb7dd13,s-k-y.e,mhi,2,2,bus: mhi: host: Enable SDX55 DRV suspend by default on r8q
+287,5d883a06668cd7f5e1a225974c6d3a797f554911,s-k-y.e,pcie,64,9,PCI: qcom: Release r8q AUX and GPLL0 votes during modem handoff
+288,ab5809e548cef87abaf9bf2479ff225737739914,s-k-y.e,pcie,34,8,PCI: qcom: Sequence SDX55 PIPE around the retained PHY
+289,55c4e86377541e3a5e2aa442e119db2a25f16b88,s-k-y.e,mhi,7,2,bus: mhi: host: Allow ASPM L1 on the r8q SDX55
+290,eb07cc9564bd2b6990e86bb722f16e48cc051abf,s-k-y.e,pcie,53,15,PCI: qcom: Wait for the SDX55 link after DRV returns ownership
+291,1515fb0eac921ac20e5053c9b027559d9b48ecd4,s-k-y.e,pcie,4,0,PCI: qcom: Skip PHY restore if the r8q host clocks fail
+292,092fe5965e4c1612b92b0081e0dfdd7663aca141,s-k-y.e,mhi,2,1,bus: mhi: host: Prefer acknowledged M3 on r8q
+293,6adcbd96b7ac870910ae9aaded87a67df07cdad5,s-k-y.e,pcie,171,8,PCI: qcom: Add opt-in PCIe2 shutdown after SDX55 M3 on r8q
+294,e66f1e1f2121dbf6a7be6766f56482d328b8b3c9,s-k-y.e,pcie,106,22,PCI: qcom: Put the r8q SDX55 in D3hot before PME_Turn_Off
+295,1858ca7caa52ccdd37e6be5bb4d6f1790955cba4,s-k-y.e,mhi,49,21,bus: mhi: host: Rearm r8q PCIe shutdown on consecutive suspends
+296,9a924bfc96102072ee04b313a126b1437a142a84,fwlta,pcie,9,8,PCI: qcom: Mask global IRQ events while the controller is powered off
+297,271809af96cc02541819b79700fd2bd3ba2a92f0,fwlta,pcie,1,1,PCI: qcom: Power down PCIe2 after SDX55 M3 on r8q by default
+298,f79fe1f770aa19758cd36f7d8845543332be5b07,fwlta,mhi,1,0,bus: mhi: host: Restore bus mastering after SDX55 recovery
+299,74a2ea07232630a00c7d434678bc26711d33f568,fwlta,mhi,0,1,bus: mhi: host: Allow SDX55 poweroff after PCI error recovery
+300,f2e122ff88501633ede16ad8b7ebc4c761b9157e,s-k-y.e,wifi,3,0,wifi: ath11k: Handle lost M3 status on the r8q QCA6390
+301,4c6049d1382c70098a3cb731409f7a4a72a98807,s-k-y.e,wifi,10,0,wifi: ath11k: Mark system suspend for the r8q QCA6390
+302,3fd578f6cace2e84de3333de74e4915e6f62cb90,fwlta,wifi,5,4,wifi: ath11k: Complete restart_completed when default suspend fails
+303,8b197a22017cc95e0ffd84047d015d3a131efb7e,fwlta,wifi,1,0,wifi: ath11k: Reset pending TX count when freeing the data path
+304,f3d72cdf24d8dc486a3bda304324a5a9a405722b,fwlta,wifi,8,1,wifi: ath11k: Don't wait for restart after a failed resume power up
+305,31b49c73af6985421e8d9f2713eb40edb9a74501,fwlta,wifi,1,0,wifi: ath11k: Report the boot time of received management frames
+306,534aa185698295088af70d39af02ff3ddcaf2802,fwlta,wifi,4,0,wifi: ath11k: Do not advertise WoWLAN on r8q
+307,926f95229516c0d2c910f82e01a6dc600994e2dc,fwlta,wifi,22,0,wifi: ath11k: Enable idle power save after firmware start
+308,abf10f1e65d1febc961e619f95077265eb85087d,fwlta,bt,2,2,Bluetooth: hci_sync: Keep the controller configured when setup fails
+309,61386e593b6edfc6ab14c595d26825f0cd0cce76,fwlta,nfc,221,0,nfc: s3fwrn5: Expose /dev/s3fwrn5-nci raw NCI device
+310,1b108eef63790c8cbe72bedd11cfbc5bcf28865b,s-k-y.e,nfc,37,4,nfc: s3fwrn5: Check hardware presence before claiming shared NFC GPIOs
+311,123a509734b46ea07ddcf6267037fe6b72fa1339,fwlta,nfc,7,7,nfc: s3fwrn5: Use cansleep GPIO accessors
+312,829f35488d9a3a1dc816ab3a0879b6d01a4ab995,fwlta,nfc,21,15,nfc: s3fwrn5: Fix NCI power-on sequence during presence probe
+313,8522ea8ef197149e346f7de1413edaab0bc93f06,fwlta,nfc,53,2,nfc: s3fwrn5: Let the controller sleep while the raw device is idle
+314,a3869b6a1f88952abbab59df39786ebd8d73e5b8,s-k-y.e,nfc,292,0,nfc: nxp-nci: Probe for hardware and expose a raw NCI device
+315,af008b9c94028cd0b05d05afa37b20f4eb7940fe,Milordick,audio,161,5,ASoC: cs35l41: Support 32-bit TDM slots
+316,ea329f8e1a094f29d37c4e0daf86e580a5eb6f20,fwlta,audio,13,4,ASoC: qcom: q6afe: Pass TDM timing settings to the DSP
+317,c7bdb3cbe75ced6ec9df4a14406fd285d2f6dd35,fwlta,audio,5,2,ASoC: qcom: sm8250: Select 24-bit TDM playback for CS35L41
+318,7e9c05b750e8451c067ecda616cd8ad19c51e3bd,fwlta,audio,15,5,ASoC: qcom: q6adm: Skip closing unopened COPPs
+319,980af388f0536744e4731a1435b7a6d94c3f6930,fwlta,audio,20,2,ASoC: qcom: q6routing: Reject unconfigured BE ports
+320,31d2e047303e971eaeaed2074d214cc21546a5e7,fwlta,audio,13,1,ASoC: qcom: sm8250: Stop the TDM bit clock when the stream closes
+321,dc572bb7f851d240d7b9b799277d9561973cb207,build,audio,2637,0,ASoC: qcom: Add Q6Voice support
+322,f4d332b7f2a5f67c441ed238cf5fc9d9e69cff5c,fwlta,audio,338,7,ASoC: qcom: Connect Q6Voice to the SDX55M mailbox
+323,bcb08cf514018f06aaa7c45ae0e28d6013e8025e,fwlta,audio,6,4,ASoC: qcom: Allocate a contiguous Q6Voice mailbox for the modem
+324,9b84bab787caa6e8bb40aeab29c8adab924245a0,Timo,audio,3,2,ASoC: qcom: q6voice: Disable transmit processing by default
+325,9adf6b355c2e17e3be325af610c7109c302040e2,Timo,audio,54,0,ASoC: qcom: q6voice: Wait for both peers before mailbox setup
+326,0ac7c3ae747f1881efe62789a1195ead15d5525e,s-k-y.e,reinicio,13,9,firmware: psci: Factor out the architectural warm reset request
+327,6a99a4c7bea08d1a02179b9b58aeaa458a32bef4,s-k-y.e,reinicio,21,0,arm64: Try a warm reset after panic on Samsung r8q
+328,014ee4de46791a7a1ed0a51237bf1cafbfcc4186,s-k-y.e,reinicio,65,21,arm64: Prepare PS_HOLD for warm resets on Samsung r8q
+329,25f8e30b246aba9b47343cc0eca990890262b4e3,s-k-y.e,reinicio,22,18,Input: pm8941-pwrkey - verify PS_HOLD programming on r8q
+330,262ac37253288dcdd308f93ce8d73e5fb9338f02,s-k-y.e,reinicio,35,30,arm64: Let the r8q watchdog preserve ramoops on warm restart
+331,c1078acfae2ede0dc6e5bd328d7ed2b092b45281,s-k-y.e,camss,1,0,media: qcom: camss: Select GENERIC_PHY_MIPI_DPHY
+332,d4dc1da2d55f8de8e605da5550dfa61b51c67fd2,s-k-y.e,dts,5,0,arm64: dts: qcom: sm8250-samsung-r8q: Keep the display clock on at boot
+333,13ccd930509a00bb53ee99ea6bf25eb624e2426a,fwlta,carga,241,15,power: supply: max77705: Support wireless input and power sharing
+334,0b560bdf70de7842e2fd13c41f56dc7a11cb698c,fwlta,carga,864,0,power: supply: Add IDT P9320 wireless charger driver
+335,c3c0c1379226bbb7ae37bfe49db150849b6e313c,fwlta,carga,58,1,arm64: dts: qcom: sm8250-samsung-r8q: Add wireless charging
+336,3520fa1a18d84c7e76f33c803d29118402cd8cf6,fwlta,painel,1,0,drm/panel: samsung-r8q: Describe the backlight as linear
+337,b1b8b0fe106a64e8aa03b81e564b422378f5e98e,fwlta,iris,5,0,media: iris: Ignore stale output buffers while flushing
+338,791622414344b0cf1dcba438473770b5bf2859ab,fwlta,wifi,72,5,wifi: cfg80211: Do not refuse APs with a stuck channel switch announcement
+339,04b5820a4dee5512ca1f72ea9611405e7b148618,fwlta,wifi,2,4,wifi: ath11k: Keep r8q connected and use WoW during suspend
+340,32bf6f7b1b982846e0f8667a2d856367a6048504,fwlta,bt,42,6,Bluetooth: hci_qca: Send commands queued during suspend after resume
+341,bb59a394ee91cbe1bd557b40883ba1bc6c6b9dbe,s-k-y.e,nfc,83,37,"nfc: nxp-nci, s3fwrn5: Do not look for the controller at the same time"
+342,8781330811ca76c7388b4999568dbdad47fc7b08,s-k-y.e,painel,29,0,drm/panel: samsung-r8q: Wait until the fingerprint brightness shows
+343,8f4cad647dce3cdc25fae2d63ddf8a0c186f8889,s-k-y.e,touch,340,27,Input: zinitix - detect proximity with the ZT7650
+344,9c567a4945a977f76cf3cc2964b12f56afe72b52,s-k-y.e,touch,321,33,Input: fts5cu56a - detect proximity
+345,3d2ff34828e62d9a67292f75996787ce0aaf290a,zenzer0s,clk,18,2,clk: qcom: camcc-sm8250: Enable runtime PM
+346,1bcdd7b08ad2e68b25f86deb16ec59791e57a0c2,zenzer0s,clk,4,1,clk: qcom: camcc-sm8250: Do not pin MMCX with the GDSC clock
+347,414de7259ab36d3493e7cf533fc7f6d820529692,zenzer0s,ufs,10,0,phy: qcom-qmp-ufs: enable runtime PM so ufs_phy_gdsc can power off
+348,0a30180e080ea3cb41bdcc21a6bea229e995f1aa,zenzer0s,ufs,3,3,scsi: ufs: qcom: Scale up the clocks at a lower load
+349,ca1fc5b92cf52608b1db71b15486c4b7893bad73,zenzer0s,soc,93,3,soc: qcom: stats: Expose system and subsystem sleep stats via sysfs
+350,e9382b421255f1382cd0bb402e9badbe26823f7b,s-k-y.e,carga,51,14,power: supply: max77705: Do not take our own VBUS for a charger
+351,3c7e6dc6a0f07835c8319112819fae18fe214256,s-k-y.e,carga,44,4,usb: typec: max77705: Tell the charger when the port supplies VBUS
+352,4b29266d510bb06a26193765a4ba0439819867da,s-k-y.e,wifi,297,24,wifi: ath11k: Recover from a firmware lost in system suspend
+353,adec1ceaa58b5442b12797db4b3cfaf0fdda542f,s-k-y.e,dts,96,0,arm64: dts: qcom: sm8250: Add OPP tables for the PCIe controllers
+354,20bb082483c09a3fc571e0314d9400b3e6e3c3af,s-k-y.e,sensores,38,8,media: i2c: imx616: Power cycle a sensor that does not answer
+355,828819ed664146d13a1d5d72de30d30522903320,s-k-y.e,audio,136,2,ASoC: qcom: qdsp6: Add the SLIMbus 7 ports
+356,6b1bc6cc45db1b3dc661b91ab41662b67d4b1417,s-k-y.e,audio,35,33,ASoC: qcom: q6voice: Pass the format of Bluetooth ports to the DSP
+357,f22566e43783593e2f50f7dbd300d1e3bb10200e,s-k-y.e,audio,493,0,ASoC: codecs: Add QCA6390 Bluetooth SLIMbus driver
+358,63cb805e4d43c25155ffcf8c194fc6db8e26ef52,s-k-y.e,audio,34,0,ASoC: qcom: sm8250: Support the Bluetooth SLIMbus links
+359,f75d248085585780b2a09d30b3dc52d4a89e3c2d,s-k-y.e,audio,25,0,arm64: dts: qcom: sm8250: Add the SLIMbus controller
+360,219b16837c91221056ba395ec89d543b3171ce69,s-k-y.e,audio,66,0,arm64: dts: qcom: sm8250-samsung-r8q: Connect Bluetooth call audio
+361,2d3781a0d2483661911a990e2609b3ce61fe2a18,s-k-y.e,usb-c,44,10,usb: dwc3: Disconnect the gadget when the role switch detaches it
+362,16ce9b6d5ebc9dac98abaf791516cb88236879b8,s-k-y.e,nucleo,17,2,iommu/iova: Limit the alignment of large allocations
+363,61333d9419a7054b1c79c43b732be7bc308ba36a,s-k-y.e,pcie,8,9,PCI: dwc: Notice sooner that the link is up
+364,8136035a6e7078a3a810a24996cdd4fcf3232de8,s-k-y.e,pcie,56,3,PCI: qcom: Shorten the link waits on resume for r8q
+365,5c0c1510480d5bb92951e6dcac0889153d02d8cd,s-k-y.e,tela,8,1,drm/msm/dsi: Shorten the controller reset on 6G v2 and newer
+366,1ad84e7fc789f7dbebc002a17e03af1324220ac0,s-k-y.e,painel,66,17,drm/panel: samsung-r8q: Send the first frame while the panel gets ready
+367,9b31c1fc604e9f4903e7d9cbdc36a7ca14190699,s-k-y.e,tela,178,0,drm/msm/dpu: Change the refresh rate without a full modeset
+368,0638e722c4d5fd4c680a496036b98759bddd4f0f,s-k-y.e,painel,32,0,drm/panel: samsung-r8q: Switch between 60 and 120 Hz while on
+369,ed1a329d247099228a7887730f3e98f8dba79324,s-k-y.e,audio,20,3,ASoC: qcom: q6afe: Repeat a refused LPASS hardware vote
+370,0eb51f77f8e92e0611292fc90ad434b00da85981,s-k-y.e,qrtr,31,2,net: qrtr: mhi: Let the SDX55 send its HELLO first
+371,bd7e45b088c66d50456ae5bde3b20636a0bb8460,s-k-y.e,dts,11,1,arm64: dts: qcom: sm8250-samsung-r8q: Power the main microphone
+372,840c063c9378459b9e0f88a01fd6b5137cd756bf,s-k-y.e,dts-memoria,7,0,arm64: dts: qcom: sm8250-samsung-r8q: Support the stock bootloader
+373,cb117b4283a5a5302975430a9eddfed0175b78aa,s-k-y.e,semente,5,1,of: fdt: Ignore an all-zero rng-seed
