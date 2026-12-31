@@ -552,7 +552,7 @@
           "why": "Preserva o recorte da imagem quando o formato muda. No iris não faz diferença, porque o driver já guarda o recorte.",
           "test": "verificado no código: iris_vdec.c:310-318. Não testado no aparelho neste port.",
           "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
-          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "base_reason": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
           "sha256": "caafd8147f45b4a62464a6245393912fb6b99cf1d31ca57732242b56973d6517"
         },
         {
@@ -643,7 +643,7 @@
           "why": "Usa o período do GOP quando o driver não aceita pedido de quadro-chave. O iris aceita.",
           "test": "verificado no código: iris_ctrls.c:158. Não testado no aparelho neste port.",
           "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
-          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "base_reason": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
           "sha256": "a2b8c5f284db186f6ab0bf0becbd335aa3eef7fe78201cb20c562b56069fd5cc"
         },
         {
@@ -749,7 +749,7 @@
           "why": "Só vale para o driver Venus, que não é o usado aqui.",
           "test": "verificado no código. Não testado no aparelho neste port.",
           "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
-          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "base_reason": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
           "sha256": "7673c29525ba723b827e167453d0b239970e3a9b80ca041bd7ef1b388696d6df"
         },
         {
@@ -780,7 +780,7 @@
           "why": "Evita limpar o cache do quadro inteiro a cada entrada do codificador. O autor mediu meio núcleo a menos em 2160p60; não há medida neste port.",
           "test": "verificado no código. Não testado no aparelho neste port.",
           "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
-          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "base_reason": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
           "sha256": "b3600cb4187bc231a3f6a96aa6eaa78281861c72698ad460d3eae7de2bd14e02"
         },
         {
@@ -796,7 +796,7 @@
           "why": "Recurso novo: H.264 até o nível 6.0 e 100 Mbit/s.",
           "test": "verificado no código. Não testado no aparelho neste port.",
           "revert": "Remover a série inteira do projeto. Os commits dependem uns dos outros.",
-          "kept_with_range": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
+          "base_reason": "Faz parte da série linear de 24 commits que o autor testou junta. Um subconjunto novo seria uma combinação que ninguém testou.",
           "sha256": "9b306335a5df80995872927070a6f561ca8be6eb418ba9affa589c6d5404274a"
         },
         {

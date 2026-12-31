@@ -88,7 +88,7 @@ def check(data, base_dir):
                 bad.append(f"{where}: grupo desconhecido {p.get('group')!r}")
             if p.get("decision") not in DECISIONS:
                 bad.append(f"{where}: decisão {p.get('decision')!r}")
-            if p.get("group") == "base" and p.get("decision") != "necessário" and not p.get("kept_with_range"):
+            if p.get("group") == "base" and p.get("decision") != "necessário" and not p.get("base_reason"):
                 bad.append(f"{where}: patch opcional no grupo base sem explicação")
             for key in ("why", "test", "revert"):
                 if not str(p.get(key, "")).strip():
