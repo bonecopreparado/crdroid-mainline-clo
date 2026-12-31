@@ -114,13 +114,28 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 
 O que cada patch faz, de onde veio e como desfazer está em [PORTS.md](../research/PORTS.md).
 
-### O que andou depois do recorte
+### O que mudou desde o recorte
 
-Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A atualização tem série, lock e testes próprios, na branch `r8q-7.4-update-20261231`.
+Esta branch parte da `r8q-7.4-bringup` e leva dez projetos às versões de 31 de dezembro. **Use esta para o primeiro boot.** No recorte, se o chip de Wi-Fi perde a conexão com o processador durante a suspensão, o kernel pode cair. O autor relata essa queda e testou a correção em um S20 FE. O recorte fica como ponto conhecido para comparar e para bisect.
 
-**Para o primeiro boot, use a atualização.** Neste recorte, se o chip de Wi-Fi perde a conexão com o processador durante a suspensão, o kernel pode cair. O autor relata essa queda e testou a correção em um S20 FE. Este recorte fica como ponto conhecido para comparar e para bisect.
+| Projeto | O que entrou |
+| --- | --- |
+| `kernel/mainline/sm8250` | [Doze commits](kernel-7.4.md#o-que-entrou-em-31-de-dezembro): queda do Wi-Fi, fone USB-C, piso da GPU e alto-falantes |
+| `device/samsung/r8q` | [Escalonador do disco](performance.md#o-disco) e vizinhos de rede mantidos na troca de banda. A proteção dos alto-falantes entrou como patch |
+| `vendor/samsung/r8q-firmware` | [Os cinco arquivos dos alto-falantes](../research/FIRMWARE.md) |
+| `build/make`, `build/soong` e `vendor/lineage` | Andam juntos. Trocar só um deles quebra a build |
+| `frameworks/base`, `Launcher3`, `hardware/mainline/common` e o manifesto da ROM | Correções pequenas, e o `dtbtool` como projeto novo |
 
-`build/make`, `build/soong` e `vendor/lineage` tiveram o histórico reescrito, então os commits deste recorte podem sumir do GitHub algum dia. O [check_remotes.py](../tools/check_remotes.py) avisa se isso acontecer.
+O que ficou de fora:
+
+| O que | Por quê |
+| --- | --- |
+| Dolby Atmos, `80ed43e5c2e1`, `ecea01cc98bc` e `59f623eba97f` do aparelho | São 21 arquivos fechados em um processo de 32 bits, que trocam o aplicativo de efeitos do sistema. O autor não testou com Bluetooth |
+| WebView sem a parte de 32 bits, `a84f211c3478` do aparelho | Poupa 84 MB, mas só com o fork do WebView da Vanadium. Aqui fica o da ROM |
+
+O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
+
+`build/make`, `build/soong` e `vendor/lineage` tiveram o histórico reescrito, então os commits do recorte podem sumir do GitHub algum dia. O [check_remotes.py](../tools/check_remotes.py) avisa se isso acontecer.
 
 ## Ambiente desta rodada
 
@@ -137,7 +152,7 @@ Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A at
 
 | Conferência | Resultado | Para repetir |
 | --- | --- | --- |
-| Testes sem rede | 158 testes, 0 falhas | `tests/run.py` |
+| Testes sem rede | 164 testes, 0 falhas | `tests/run.py` |
 | Produto, com e sem os seis grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
 | Kernel do port na VM | 99 verificações, 0 falhas | `tests/vm/run_vm.py` |
 | O mesmo com KASAN, lockdep, kmemleak e falta de memória | 99 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |

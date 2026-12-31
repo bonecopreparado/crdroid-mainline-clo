@@ -2,6 +2,7 @@
 
 Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel Linux 7.4. **Nenhuma build deste repositório foi iniciada em um aparelho**, e não há ROM pronta para baixar. O que já foi provado, e como, está em [docs/status.md](docs/status.md).
 
+- Esta branch usa as fontes de 31 de dezembro. O recorte anterior fica na `r8q-7.4-bringup`, [para comparar](docs/status.md#o-que-mudou-desde-o-recorte).
 - Mira o SM-G780G, o SM-G781B, o SM-G781N e o SM-G7810. Cada um ainda precisa da sua validação.
 - **Não serve para o SM-G780F**, que é Exynos (`r8s`).
 - Os seus dados ficam [sem criptografia](docs/recovery.md#seus-dados-ficam-sem-criptografia). Não use no telefone que guarda o que você não pode expor.
