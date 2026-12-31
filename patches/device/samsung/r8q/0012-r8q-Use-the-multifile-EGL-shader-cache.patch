@@ -1,4 +1,4 @@
-From e24dff5e7e28ef7630031f767c8e156032de3d9a Mon Sep 17 00:00:00 2001
+From 4c5a7ea5a9d7120afcf68ce061ec375a5938c8ab Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 03:59:44 +0000
 Subject: [PATCH] r8q: Use the multifile EGL shader cache
@@ -20,7 +20,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  1 file changed, 4 insertions(+)
 
 diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
-index e3c4c3b545ecb6770164d07a0717359e9086b5e6..b468c49ec8d715a16640f6b33e03c04be8db1bd1 100644
+index 9ccb2d4347888d07e7b7b9cb946ad8f16b340334..299d8847323e23979510fb7fc9782e8ee9bc42b4 100644
 --- a/configs/properties/vendor.prop
 +++ b/configs/properties/vendor.prop
 @@ -56,6 +56,10 @@ ro.surface_flinger.supports_background_blur=0

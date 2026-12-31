@@ -234,7 +234,20 @@
           "sha256": "c7418df6411f73497b1ca9d2f9b15486c589a34f8d4c5c37753cca95e2f054d3"
         },
         {
-          "file": "0011-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0011-r8q-display-Let-drm_hwcomposer-find-the-display-card.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O HWC só abria /dev/dri/card1. Se o msm falhar depois de tirar a simpledrm e tentar de novo, ou se a simpledrm não registrar, a tela vira card0 e fica preta, com o ADB vivo.",
+          "test": "verificado no código: drm_drv.c dá o menor número livre, msm_kms.c tira a simpledrm antes dos passos que ainda podem falhar, e sem a propriedade o drm_hwcomposer abre toda placa com CRTC, conector e encoder. No aparelho: conferir ls /dev/dri e se dumpsys SurfaceFlinger --display-id continua com a porta 0.",
+          "revert": "Volta o número fixo, que funciona enquanto o msm for a segunda placa.",
+          "sha256": "620350a8d3d5d0463b7c86a3b36dbae272b8cc2003848131d33c96d4d013002e"
+        },
+        {
+          "file": "0012-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -248,10 +261,10 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "a8da7ee0b38581b01ea2e8466e3c0066a09d648d08fd17fc3bd7fcf476c8d121"
+          "sha256": "0bac280fa1943af38ba1517666cf7e016cf07d6256b4287b30cbcd4cb042ccb8"
         },
         {
-          "file": "0012-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "file": "0013-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
           "group": "power-hints",
           "decision": "opcional",
           "origin": {
@@ -261,7 +274,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "75aca8dc5902c8eb9e2187ec411a82f2004a8bc0f728e8c52198ee9956e60bf3"
+          "sha256": "ceecec867a6848c691bb4dc54775feb78ef89a70bbbc7d9180b1678411a86b37"
         }
       ]
     },
