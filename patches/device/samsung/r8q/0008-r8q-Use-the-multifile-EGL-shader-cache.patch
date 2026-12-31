@@ -1,4 +1,4 @@
-From ca451e953ac3af1ca8e5779eafc279c95df947e4 Mon Sep 17 00:00:00 2001
+From e24dff5e7e28ef7630031f767c8e156032de3d9a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 03:59:44 +0000
 Subject: [PATCH] r8q: Use the multifile EGL shader cache
@@ -8,7 +8,8 @@ The monolithic cache keeps 2 MiB per app and drops every shader above
 
 Do not take this change without the fixes to blob_get_compressed() in
 external/mesa and to MultifileBlobCache::get() in frameworks/native.
-Mesa would get no hit for small shaders and a wrong one for large ones.
+With neither, the cache never hits. With only the second, Mesa gets a
+different shader for the entries above 64 KiB.
 
 To compare both modes on the same build, set
 debug.egl.blobcache.multifile to false and restart the app.

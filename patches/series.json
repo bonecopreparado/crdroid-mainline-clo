@@ -70,8 +70,8 @@
             "kind": "próprio",
             "commits": []
           },
-          "why": "O Mesa lê o cache do Android com um buffer de 64 KiB e não confere o tamanho devolvido. No modo multifile, um shader maior volta com o conteúdo do anterior.",
-          "test": "testado no host: o teste novo falha no Mesa original e passa com o patch, sob ASan e UBSan, junto com os outros 10 de cache_test. Com o MultifileBlobCache real, Scudo e zlib (tests/shader_cache): 40 de 40 shaders grandes certos. Sem o patch, 39 de 40 trocados.",
+          "why": "O Mesa lê o cache do Android com um buffer de 64 KiB e não confere o tamanho devolvido. No modo multifile já corrigido no frameworks/native, um shader maior volta com o conteúdo do anterior.",
+          "test": "testado no host: o teste novo falha no Mesa original e passa com o patch, sob ASan e UBSan, junto com os outros 10 de cache_test. Com o MultifileBlobCache real, Scudo e zlib (tests/shader_cache): 40 de 40 shaders grandes certos. Só com a correção do frameworks/native, 39 de 40 voltam trocados. Sem nenhuma das duas, nada volta do cache.",
           "revert": "Desfaça antes a propriedade do r8q. Com o modo multifile ligado, os shaders grandes voltam trocados.",
           "sha256": "0afbc5da88654dc469cc0cd2bbd36424120bd0038b66156027c2041afb8e0e85"
         }
@@ -92,7 +92,7 @@
             ]
           },
           "why": "MultifileBlobCache::get() comparava o tamanho gravado com o do buffer de quem pede. O Mesa sempre pede 64 KiB, então todo shader menor dava falta.",
-          "test": "testado no host: 0 de 200 shaders pequenos lidos sem o patch, 200 de 200 com ele. Os 29 testes AOSP de MultifileBlobCache passam antes e depois.",
+          "test": "testado no host: 0 de 200 shaders pequenos lidos sem o patch, 200 de 200 com ele. Os 29 testes AOSP de MultifileBlobCache passam antes e depois, com char sem sinal como no arm64.",
           "revert": "Desfaça antes a propriedade do r8q. Os shaders continuam gravados, e nunca lidos.",
           "sha256": "494ec3aba11516028f361b6dd4a70d4cd5411deeb2ab66d31d10b16e4f095cb6"
         }
@@ -208,7 +208,7 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "e26e3f8b89afbd5118037eb7b16d0665fd61191bc3b1a886fcef719cf7f69e8c"
+          "sha256": "a8da7ee0b38581b01ea2e8466e3c0066a09d648d08fd17fc3bd7fcf476c8d121"
         }
       ]
     },
