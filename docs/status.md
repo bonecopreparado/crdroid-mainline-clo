@@ -174,7 +174,7 @@ O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
 
 | Suíte | Motivo |
 | --- | --- |
-| Soong (`m nothing`) e build da ROM | `bloqueado`: rede, disco e RAM |
+| Soong (`m nothing`) e build da ROM | `bloqueado`: rede, disco e RAM. Nos 328 projetos da ROM que dá para ler daqui, nenhum módulo tem o nome de um do port. Os outros 923 estão no servidor bloqueado |
 | `checkvintf` na imagem final | `bloqueado`. Fora da build, as declarações cabem na matriz 202604 |
 | Teste de rótulos Treble e rótulos dos APEX | `bloqueado`: rodam dentro da build |
 | VTS | `não testado`. Os módulos estão na [matriz](hal-matrix.md#suítes-vts) |
