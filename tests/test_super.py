@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests")]
+import fixtures  # noqa: E402
 from check_super import FORMAT  # noqa: E402
 
 BLOCK = 4096
@@ -91,6 +92,35 @@ class Super(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("sobram 0 MiB", out)
         self.refuse("passa 1048576 bytes", "product", sparse(ext4(blocks=4), blank=fits + 1))
+
+    def table(self, data):
+        file = self.top / "tabela"
+        file.write_bytes(data)
+        r = subprocess.run([sys.executable, "-B", str(ROOT / "tools/check_super.py"), "--table", str(file)], stdout=subprocess.PIPE)
+        return r.returncode, r.stdout.decode()
+
+    def test_tabela_logica(self):
+        good = fixtures.super_empty()
+        code, out = self.table(good)
+        self.assertEqual(code, 0, out)
+        self.assertIn("partição vendor_dlkm: 0 bytes em qti_dynamic_partitions", out)
+        # No aparelho a tabela vem depois de 4096 bytes livres e de duas geometrias.
+        self.assertEqual(self.table(bytes(BLOCK) + good[:BLOCK] * 2 + good[BLOCK:].ljust(1 << 16, b"\0"))[0], 0)
+
+    def test_tabela_logica_ruim(self):
+        good = fixtures.super_empty()
+        flip = lambda at: good[:at] + bytes([good[at] ^ 1]) + good[at + 1 :]  # noqa: E731
+        for text, data in {
+            "super de": fixtures.super_empty(size=9126805504), "grupos": fixtures.super_empty(group=9122611200),
+            "partições system, vendor": fixtures.super_empty(names=["system", "vendor"]),
+            "a geometria não confere": flip(44), "cabeçalho da tabela lógica inválido": flip(BLOCK + 60),
+            "a tabela lógica não confere": flip(len(good) - 1), "a tabela lógica não confere ": good[:-1],
+            "não há tabela lógica": bytes(9000), "não há tabela lógica ": b"",
+        }.items():  # fmt: skip
+            with self.subTest(text):
+                code, out = self.table(data)
+                self.assertEqual(code, 1, out)
+                self.assertIn(text.strip(), out)
 
 
 if __name__ == "__main__":

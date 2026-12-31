@@ -114,3 +114,24 @@ def boot(cmdline=CMDLINE, ramdisk=None, tree=None, image=None, version=2, page=P
     head += b"\0" * 16 + cmdline.encode()[:512].ljust(512, b"\0") + (b"\1" * 20 if bad_id else digest.digest()).ljust(32, b"\0")
     head += extra.ljust(1024, b"\0") + struct.pack("<IQIIQ", 0, 0, 1660, len(parts[4]), dtb_addr)
     return b"".join(p + b"\0" * (-len(p) % PAGE) for p in [head, *parts])
+
+
+LOGICAL = ["odm", "product", "system", "system_dlkm", "system_ext", "vendor", "vendor_dlkm"]
+
+
+def super_empty(size=10292822016, group=10288627712, names=LOGICAL):
+    """A mesma imagem que "lpmake --metadata-size 65536 --metadata-slots 2" grava para o r8q, sem conteúdo."""
+    sealed = lambda head, at: head[:at] + hashlib.sha256(head).digest() + head[at + 32 :]  # noqa: E731
+    name = lambda n: n.encode().ljust(36, b"\0")  # noqa: E731
+    tables = [
+        [name(n) + struct.pack("<IIII", 1, 0, 0, 1) for n in names], [],
+        [name("default") + struct.pack("<IQ", 0, 0), name("qti_dynamic_partitions") + struct.pack("<IQ", 0, group)],
+        [struct.pack("<QIIQ", 2048, 1 << 20, 0, size) + name("super") + struct.pack("<I", 0)],
+    ]  # fmt: skip
+    data, rows = b"", b""
+    for table, entry in zip(tables, (52, 24, 48, 64)):
+        rows += struct.pack("<III", len(data), len(table), entry)
+        data += b"".join(table)
+    header = struct.pack("<IHHI", 0x414C5030, 10, 0, 128) + bytes(32) + struct.pack("<I", len(data)) + hashlib.sha256(data).digest() + rows
+    geometry = struct.pack("<II", 0x616C4467, 52) + bytes(32) + struct.pack("<III", 65536, 2, PAGE)
+    return sealed(geometry, 8).ljust(PAGE, b"\0") + sealed(header, 12) + data

@@ -4,12 +4,17 @@
 
     tools/check_super.py --dir "$OUT"
     tools/check_super.py --image system=system.img --image vendor=vendor.img --partial
+    tools/check_super.py --table super_empty.img
 
 Aceita imagens cruas e esparsas. Não monta nada nem precisa de root. O limite é
 o declarado nas árvores: a tabela física de cada variante ainda tem que ser
 medida no aparelho antes de instalar.
+
+--table lê a tabela lógica de um super_empty.img ou dos primeiros 256 KiB de uma
+cópia do super e mostra grupos e partições. Não lê o conteúdo das partições.
 """
 import argparse
+import hashlib
 import json
 import struct
 import sys
@@ -86,14 +91,81 @@ def filesystem(reader):
     return "desconhecido", "", 0
 
 
+def lp_table(data):
+    """Tabela lógica do liblp: tamanho do super, grupos e partições em bytes.
+
+    A imagem do lpmake começa na geometria. No aparelho há 4096 bytes livres antes
+    e uma segunda cópia da geometria depois.
+    """
+    sha = lambda raw: hashlib.sha256(raw).digest()  # noqa: E731
+    start = 0 if data[:4] == b"gDla" else 4096
+    if data[start : start + 4] != b"gDla":
+        raise ImageError("não há tabela lógica no começo do arquivo")
+    size = struct.unpack_from("<I", data, start + 4)[0]
+    geometry = data[start : start + size]
+    if sha(geometry[:8] + bytes(32) + geometry[40:]) != geometry[8:40]:
+        raise ImageError("a geometria não confere com o próprio hash")
+    at = start + (4096 if start == 0 else 8192)
+    magic, major, minor, size = struct.unpack_from("<IHHI", data, at)
+    header = data[at : at + size]
+    if magic != 0x414C5030 or major != 10 or sha(header[:12] + bytes(32) + header[44:]) != header[12:44]:
+        raise ImageError("cabeçalho da tabela lógica inválido")
+    length, digest = struct.unpack_from("<I32s", header, 44)
+    tables = data[at + size : at + size + length]
+    if len(tables) != length or sha(tables) != digest:
+        raise ImageError("a tabela lógica não confere com o próprio hash")
+    rows = []
+    for n, form in enumerate(("<36sIIII", "<QIQI", "<36sIQ", "<QIIQ36sI")):
+        offset, count, entry = struct.unpack_from("<III", header, 80 + 12 * n)
+        rows.append([struct.unpack_from(form, tables, offset + i * entry) for i in range(count)])
+    partitions, extents, groups, devices = rows
+    name = lambda raw: raw.rstrip(b"\0").decode()  # noqa: E731
+    return {
+        "version": f"{major}.{minor}",
+        "devices": {name(d[4]): d[3] for d in devices},
+        "groups": {name(g[0]): g[2] for g in groups},
+        "partitions": {name(p[0]): (name(groups[p[4]][0]), 512 * sum(e[0] for e in extents[p[2] : p[2] + p[3]])) for p in partitions},
+    }
+
+
+def table_problems(table, limits):
+    """O que na tabela diverge do que as árvores declaram para o r8q."""
+    out = []
+    if table["devices"] != {"super": limits["super"]}:
+        out.append(f"super de {table['devices']}, declarado {limits['super']}")
+    groups = {k: v for k, v in table["groups"].items() if k != "default"}
+    if list(groups.values()) != [limits["group"]]:
+        out.append(f"grupos {groups}, esperado um de {limits['group']}")
+    if set(table["partitions"]) != set(limits["logical"]):
+        out.append(f"partições {', '.join(sorted(table['partitions']))}")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", type=Path, help="diretório com <partição>.img")
     ap.add_argument("--image", action="append", default=[], metavar="NOME=ARQUIVO")
     ap.add_argument("--partial", action="store_true", help="não exige as sete partições")
+    ap.add_argument("--table", type=Path, help="só lê a tabela lógica deste arquivo")
     ap.add_argument("--sources", type=Path, default=ROOT / "research" / "r8q-sources.json")
     args = ap.parse_args()
     limits = json.loads(args.sources.read_text(encoding="utf-8"))["partitions"]
+    if args.table:
+        try:
+            with open(args.table, "rb") as f:
+                table = lp_table(f.read(256 << 10))
+        except (OSError, ImageError, struct.error, IndexError, UnicodeDecodeError) as e:
+            print(f"FALHA {args.table}: {e}")
+            return 1
+        print(f"versão {table['version']}, dispositivos {table['devices']}")
+        for name, size in table["groups"].items():
+            print(f"grupo {name}: limite {size} bytes")
+        for name, (group, size) in table["partitions"].items():
+            print(f"partição {name}: {size} bytes em {group}")
+        problems = table_problems(table, limits)
+        for text in problems:
+            print(f"FALHA {text}")
+        return 1 if problems else 0
     images = {n: args.dir / f"{n}.img" for n in limits["logical"] if args.dir and (args.dir / f"{n}.img").exists()}
     for item in args.image:
         name, sep, path = item.partition("=")
