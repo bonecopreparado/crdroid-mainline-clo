@@ -55,7 +55,8 @@ m() { echo "m $*" >>"$LOG"; }
 mka() {
     echo "mka $*" >>"$LOG"
     local k=$OUT/obj/KERNEL_OBJ
-    mkdir -p "$k/arch/arm64/boot" "$OUT/obj/PACKAGING/kernel_modules_intermediates/lib/modules/7.4.0" "$OUT/vendor/etc"
+    mkdir -p "$k/arch/arm64/boot" "$k/include/config" "$OUT/obj/PACKAGING/kernel_modules_intermediates/lib/modules/7.4.0-teste" "$OUT/vendor/etc"
+    echo 7.4.0-teste >"$k/include/config/kernel.release"
     printf 'CONFIG_CC_VERSION_TEXT="clang"\\n' >"$k/.config"
     printf 'Linux version 7.4.0-teste (x)\\n' >"$k/arch/arm64/boot/Image"
     echo simbolos | tee "$k/vmlinux" >"$k/System.map"
@@ -124,6 +125,9 @@ class BuildRom(unittest.TestCase):
         self.assertRegex(log[9], r"breakfast r8q userdebug lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
         self.assertTrue(log[10].endswith(" TARGET_RESTRICTS_ASHMEM_USAGE RELEASE_A RELEASE_B"))
         self.assertTrue(log[-3].endswith("-r8q-v13.2.zip"))
+        modules = next(line for line in log if line.startswith("check_modules"))
+        self.assertIn("/kernel_modules_intermediates/lib/modules/7.4.0-teste --installed ", modules)
+        self.assertIn("/r8q/vendor_dlkm/lib/modules --image ", modules)
 
         public = next(self.ws.glob("relatorios/r8q.*-userdebug/publico"))
         names = {f.relative_to(public).as_posix() for f in public.rglob("*") if f.is_file()}

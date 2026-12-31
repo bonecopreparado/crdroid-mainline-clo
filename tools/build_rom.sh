@@ -180,11 +180,11 @@ checks() {
     local bad=0 kernel=$OUT/obj/KERNEL_OBJ modules lists zip variant=()
     lists=$(mktemp)
     get_build_var BOARD_VENDOR_KERNEL_MODULES_LOAD >"$lists"
-    modules=$(echo "$OUT"/obj/PACKAGING/kernel_modules_intermediates/lib/modules/*/)
+    modules=$OUT/obj/PACKAGING/kernel_modules_intermediates/lib/modules/$(cat "$kernel/include/config/kernel.release")
     zip=$(find "$OUT" -maxdepth 1 -name 'crDroidAndroid-*-r8q-*.zip' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)
     [ "$VARIANT" != lab ] || variant=(--variant lab)
     tool kernel_config.py check --config "$kernel/.config" "${variant[@]}" || bad=1
-    tool check_modules.py --modules "${modules%/}" --image "$kernel/arch/arm64/boot/Image" --load "$lists" \
+    tool check_modules.py --modules "$modules" --installed "$OUT/vendor_dlkm/lib/modules" --image "$kernel/arch/arm64/boot/Image" --load "$lists" \
         --dtb "$kernel/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dtb" --options device/samsung/r8q/configs/modprobe/modules.options || bad=1
     [ "$VARIANT" != lab ] || variant=(--lab)
     tool check_boot.py --boot "$OUT/boot.img" --recovery "$OUT/recovery.img" --dtbo "$OUT/dtbo.img" --load "$lists" "${variant[@]}" || bad=1

@@ -39,7 +39,7 @@ class Modules(unittest.TestCase):
         self.files = {"clk.ko": fx.module(RELEASE) + b"parmtype=rapido:bool\0", "base.ko": fx.module(RELEASE), "cam.ko": fx.module(RELEASE)}
         self.builtin_modinfo = b"ufs.alias=of:N*T*Cx,ufs\0pmic.alias=of:N*T*Cx,pmic\0"
 
-    def run_tool(self):
+    def run_tool(self, *extra):
         for name, data in self.files.items():
             (self.mods / name).write_bytes(data)
         (self.mods / "modules.dep").write_text(self.deps)
@@ -50,7 +50,7 @@ class Modules(unittest.TestCase):
             (self.top / name).write_bytes(data)
         r = subprocess.run(
             [sys.executable, "-B", str(ROOT / "tools/check_modules.py"), "--modules", str(self.mods), "--storage", "/soc@0/ufs@1", "--verbose",
-             *(a for n in ("image", "dtb", "load", "options") for a in (f"--{n}", str(self.top / n)))],
+             *(a for n in ("image", "dtb", "load", "options") for a in (f"--{n}", str(self.top / n))), *extra],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
         return r.returncode, r.stdout.decode()
 
@@ -94,6 +94,18 @@ class Modules(unittest.TestCase):
         self.refuse("clk não tem o parâmetro devagar")
         self.options = "options fantasma a=1\n"
         self.refuse("o módulo fantasma não existe")
+
+    def test_modulo_que_sobrou_de_outra_build(self):
+        out_dir = self.top / "vendor_dlkm/lib/modules"
+        out_dir.mkdir(parents=True)
+        for name in self.files:
+            (out_dir / name).write_bytes(b"")
+        (out_dir / "modules.dep").write_text("".join(f"/vendor_dlkm/lib/modules/{name}:\n" for name in self.files))
+        self.assertEqual(self.run_tool("--installed", str(out_dir))[0], 0)
+        (out_dir / "antigo.ko").write_bytes(b"")
+        code, out = self.run_tool("--installed", str(out_dir))
+        self.assertEqual(code, 1, out)
+        self.assertIn("módulo de outra build: antigo.ko.", out)
 
     def test_sem_driver_so_avisa(self):
         self.builtin_modinfo = b"ufs.alias=of:N*T*Cx,ufs\0"

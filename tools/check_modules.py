@@ -107,6 +107,7 @@ def main():
     ap.add_argument("--load", type=Path, action="append", default=[], help="lista de módulos do primeiro estágio")
     ap.add_argument("--extra", action="append", default=[], help="módulo avulso do primeiro estágio")
     ap.add_argument("--options", type=Path)
+    ap.add_argument("--installed", type=Path, help="pasta que vira vendor_dlkm, para achar módulo que sobrou de outra build")
     ap.add_argument("--storage", default="/soc@0/ufshc@1d84000")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
@@ -117,6 +118,7 @@ def main():
         root = fdt.parse(args.dtb.read_bytes())
         builtin = {Path(x).stem.replace("-", "_") for x in (args.modules / "modules.builtin").read_text().split()}
         wanted = [w for f in args.load for w in f.read_text().split()] + args.extra
+        stale = sorted({f.name for f in args.installed.rglob("*.ko")} - set(read_deps(args.installed))) if args.installed else []
     except (OSError, fdt.FdtError) as e:
         print(f"ERRO  {e}")
         return 2
@@ -182,6 +184,10 @@ def main():
     for name in FILESYSTEMS:
         if name not in builtin and name not in stems:
             bad.append(f"{name} não está embutido nem no primeiro estágio")
+
+    # O kernel.mk copia por cima e nunca apaga. O módulo que saiu da .config continua na imagem.
+    if stale:
+        bad.append(f"{args.installed} tem módulo de outra build: {', '.join(stale)}. Apague essa partição e a pasta _intermediates dela e compile de novo")
 
     if args.options:
         for line in args.options.read_text().splitlines():
