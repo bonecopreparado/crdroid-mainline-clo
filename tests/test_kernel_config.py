@@ -48,8 +48,28 @@ class Policy(unittest.TestCase):
         self.assertEqual(self.run_tool(config(POLICY["symbols"]), "--variant", "lab")[0], 1)
         self.assertNotEqual(self.run_tool(lab, "--variant", "nenhuma")[0], 0)
 
+    def test_grupo_troca_as_regras_dele(self):
+        """Uma opção de grupo que aparece sozinha reprova, e a que falta no grupo também."""
+        base = config(POLICY["symbols"])
+        for group, rules in POLICY["groups"].items():
+            with self.subTest(group):
+                mine = config(POLICY["symbols"] | rules)
+                self.assertEqual(self.run_tool(mine, "--group", group)[0], 0)
+                self.assertEqual(self.run_tool(base, "--group", group)[0], 1)
+                self.assertEqual(self.run_tool(mine)[0], 1)
+        self.assertEqual(self.run_tool(base, "--group", "sem-regra-propria")[0], 0)
+
+    def test_thinlto_sem_binder_reprova(self):
+        """O que o pedido sozinho de ThinLTO faz: o Kconfig desliga Rust e Binder e não avisa."""
+        lto = POLICY["symbols"] | POLICY["groups"]["thinlto"]
+        broken = config(lto, RUST="n", ANDROID_BINDER_IPC_RUST="n", GENDWARFKSYMS="n")
+        code, out = self.run_tool(broken, "--group", "thinlto")
+        self.assertEqual(code, 1)
+        for name in ("RUST", "ANDROID_BINDER_IPC_RUST", "GENDWARFKSYMS"):
+            self.assertIn(f"CONFIG_{name}=n", out)
+
     def test_toda_regra_tem_motivo(self):
-        for rules in (POLICY["symbols"], *POLICY["variants"].values()):
+        for rules in (POLICY["symbols"], *POLICY["variants"].values(), *POLICY["groups"].values()):
             for name, rule in rules.items():
                 self.assertTrue(rule["why"].strip() and rule["allowed"], name)
 
@@ -72,8 +92,10 @@ class Explain(unittest.TestCase):
             Path(d, "BoardConfig.mk").write_text(
                 "TARGET_KERNEL_CONFIG := defconfig\nTARGET_KERNEL_CONFIG_EXT := \\\n    $(DEVICE_PATH)/a.config \\\n    kernel/configs/b.config\n"
                 "ifeq ($(R8Q_LAB_BUILD),true)\nTARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/lab.config\nendif\n"
+                "TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/thinlto.config\n"
             )
-            self.assertEqual(kernel_config.board_fragments(d), (["defconfig"], ["$(DEVICE_PATH)/a.config", "kernel/configs/b.config"]))
+            want = (["defconfig"], ["$(DEVICE_PATH)/a.config", "kernel/configs/b.config", "$(DEVICE_PATH)/thinlto.config"])
+            self.assertEqual(kernel_config.board_fragments(d), want)
 
 
 if __name__ == "__main__":
