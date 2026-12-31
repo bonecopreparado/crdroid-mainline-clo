@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Compila a política SELinux inteira do r8q com a do crDroid, sem a build Android.
 
-    tools/check_sepolicy.py --workspace WS [--off FLAG ...] [--cil SAÍDA]
+    tools/check_sepolicy.py --workspace WS [--vars ARQUIVO] [--cil SAÍDA]
 
 Junta os mesmos arquivos, na mesma ordem e com as mesmas definições de
 system/sepolicy/build/soong/policy.go, e usa o checkpolicy de external/selinux, que
@@ -12,9 +12,13 @@ de m4, make, cc, flex e bison.
 Além de compilar, confere na política final quem pode gravar nas partições sensíveis
 (WRITERS) e as permissões de que os patches do r8q dependem (NEEDS).
 
-Não cobre: file_contexts, seapp_contexts, a divisão por versão do Treble e os
-valores reais das flags da release, que ficam em build/release. O padrão é toda flag
-ligada; --off desliga uma. A build da ROM continua sendo a prova final.
+As pastas, as flags da release e a regra de ashmem são as que o build/make do crDroid
+resolve para lineage_r8q-cp2a. Se o produto mudar, elas envelhecem: --vars lê os
+valores da build, no formato NOME='valor' de soong_ui --dumpvars-mode, e é assim que
+tools/build_rom.sh chama.
+
+Não cobre: file_contexts, seapp_contexts e a divisão por versão do Treble. A build da
+ROM continua sendo a prova final.
 """
 
 import argparse
@@ -27,29 +31,45 @@ import tempfile
 from pathlib import Path
 
 SYSTEM = "system/sepolicy"
-LINEAGE = "device/lineage/sepolicy/common"
-COMMON = "device/mainline/common"
-QCOM = "device/mainline/qcom-common"
 R8Q = "device/samsung/r8q"
 
-PLATFORM = [f"{SYSTEM}/public", f"{SYSTEM}/private"]
-SYSTEM_EXT_PUBLIC = [f"{LINEAGE}/public"]
-SYSTEM_EXT_PRIVATE = [f"{COMMON}/sepolicy/private", f"{R8Q}/sepolicy/system_ext/private", f"{LINEAGE}/private"]
-VENDOR = [
-    f"{SYSTEM}/vendor",
-    f"{COMMON}/sepolicy/vendor",
-    f"{COMMON}/sepolicy/vendor/minigbm",
-    f"{COMMON}/optional/thermal-hal_linaro-libpm/sepolicy",
-    f"{QCOM}/sepolicy/vendor",
-    f"{QCOM}/soc/sm8250/sepolicy/vendor",
-    "hardware/mainline/qcom/power-off-alarm/sepolicy/vendor",
-    "hardware/linaro/libpm/sepolicy/thermal",
-    "external/minigbm-upstream/cros_gralloc/sepolicy",
-    f"{R8Q}/sepolicy/vendor",
-    f"{R8Q}/sepolicy/vendor/lineage",
-    f"{LINEAGE}/dynamic",
-    f"{LINEAGE}/vendor",
-]
+# O grupo power-hints troca o Power HAL, e a política dele só entra com esta escolha.
+HINTS_CHOICE = "TARGET_POWER_HAL := perfmgr-lineage"
+HINTS_POLICY = "device/lineage/sepolicy/libperfmgr/vendor"
+HINTS_NEEDS = {("hal_power_default", "cgroup", "file", "write"): "dicas de CPU"}
+
+PRODUCT = {
+    "SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS": "device/lineage/sepolicy/common/public",
+    "SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS": """
+        device/mainline/common/sepolicy/private
+        device/lineage/sepolicy/libion/system_ext/private
+        device/samsung/r8q/sepolicy/system_ext/private
+        device/lineage/sepolicy/common/private""",
+    "BOARD_VENDOR_SEPOLICY_DIRS": f"""
+        external/minigbm-upstream/cros_gralloc/sepolicy
+        device/mainline/common/sepolicy/vendor/minigbm
+        {HINTS_POLICY}
+        hardware/linaro/libpm/sepolicy/thermal
+        device/mainline/common/optional/thermal-hal_linaro-libpm/sepolicy
+        device/mainline/common/sepolicy/vendor
+        hardware/mainline/qcom/power-off-alarm/sepolicy/vendor
+        hardware/sony/timekeep/sepolicy/vendor
+        device/mainline/qcom-common/soc/sm8250/sepolicy/vendor
+        device/mainline/qcom-common/sepolicy/vendor
+        device/lineage/sepolicy/libion/vendor
+        device/samsung/r8q/sepolicy/vendor
+        device/samsung/r8q/sepolicy/vendor/lineage
+        device/lineage/sepolicy/common/dynamic
+        device/lineage/sepolicy/common/vendor""",
+    "TARGET_RESTRICTS_ASHMEM_USAGE": "true",
+}
+# As flags da política que a cp2a deixa desligadas. As outras estão ligadas.
+OFF = {
+    "RELEASE_AVF_ENABLE_MICROFUCHSIA",
+    "RELEASE_BLUETOOTH_SOCKET_SERVICE",
+    "RELEASE_SEPOLICY_RESTRICT_KERNEL_KEYRING_SEARCH",
+    "RELEASE_UNLOCKED_STORAGE_API",
+}
 
 # policyConfOrder, em policy.go. O checkpolicy exige esta ordem.
 ORDER = """flagging_macros security_classes initial_sids access_vectors global_macros neverallow_macros
@@ -66,10 +86,19 @@ WRITERS = {
 
 NEEDS = {("hal_usb_default", "sysfs_usbcore", "file", "write"): "trava de USB"}
 
-# O grupo power-hints troca o Power HAL, e a política dele só entra com esta escolha.
-HINTS_CHOICE = "TARGET_POWER_HAL := perfmgr-lineage"
-HINTS_POLICY = "device/lineage/sepolicy/libperfmgr/vendor"
-HINTS_NEEDS = {("hal_power_default", "cgroup", "file", "write"): "dicas de CPU"}
+
+def product_values(workspace, dump):
+    """O que o produto resolve: da build, quando ela informa, ou o que foi anotado aqui."""
+    flags = re.findall(r'"(RELEASE_[A-Z0-9_]+)"', (workspace / SYSTEM / "flagging/Android.bp").read_text())
+    if dump:
+        values = dict(re.findall(r"^(\w+)='(.*)'$", dump.read_text(), re.M))
+        if missing := sorted({*PRODUCT, *flags} - set(values)):
+            raise SystemExit(f"{dump}: falta {', '.join(missing)}")
+        return values
+    values = {**PRODUCT, **{f: str(f not in OFF).lower() for f in flags}}
+    if HINTS_CHOICE not in (workspace / R8Q / "device.mk").read_text().splitlines():
+        values["BOARD_VENDOR_SEPOLICY_DIRS"] = values["BOARD_VENDOR_SEPOLICY_DIRS"].replace(HINTS_POLICY, "")
+    return values
 
 
 def build_files(workspace):
@@ -96,10 +125,12 @@ def sources(workspace, patterns, folders):
 
 def compile_policy(args, tmp, name, variant, recovery=False, vendor_only=False, extra=None):
     """Devolve o texto do erro, vazio quando compila."""
+    product = {name: value.split() for name, value in args.product.items()}
     if vendor_only:  # o vendor só enxerga o que a plataforma declara público
-        folders = [f"{SYSTEM}/public", f"{SYSTEM}/reqd_mask"] + SYSTEM_EXT_PUBLIC + VENDOR
+        folders = [f"{SYSTEM}/public", f"{SYSTEM}/reqd_mask"] + product["SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS"]
     else:
-        folders = PLATFORM + SYSTEM_EXT_PUBLIC + SYSTEM_EXT_PRIVATE + VENDOR
+        folders = [f"{SYSTEM}/public", f"{SYSTEM}/private"] + product["SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS"] + product["SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS"]
+    folders += [f"{SYSTEM}/vendor"] + product["BOARD_VENDOR_SEPOLICY_DIRS"]
     files = sources(args.workspace, args.patterns, folders)
     if extra:
         rule = tmp / f"{name}.te"
@@ -112,10 +143,10 @@ def compile_policy(args, tmp, name, variant, recovery=False, vendor_only=False, 
         "target_full_treble": split, "target_compatible_property": split, "target_treble_sysprop_neverallow": "true",
         "target_enforce_sysprop_owner": "true", "target_exclude_build_test": "false",
         "target_requires_insecure_execmem_for_swiftshader": "false", "target_enforce_debugfs_restriction": "true",
-        "target_recovery": str(recovery).lower(), "target_restricts_ashmem_usage": "false",
-        "target_board_api_level": "202604",
+        "target_recovery": str(recovery).lower(), "target_board_api_level": "202604",
+        "target_restricts_ashmem_usage": args.product["TARGET_RESTRICTS_ASHMEM_USAGE"] or "false",
     }  # fmt: skip
-    defines.update({f"target_flag_{f}": str(f not in args.off).lower() for f in args.flags})
+    defines.update({f"target_flag_{f}": v or "false" for f, v in args.product.items() if f.startswith("RELEASE_")})
     newline = tmp / "newline"
     m4 = ["m4", "--fatal-warnings", *(f"-D{k}={v}" for k, v in defines.items()), "-s"]
     m4 += [str(p) for source in files for p in (source, newline)]
@@ -198,18 +229,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--workspace", type=Path, required=True)
     ap.add_argument("--checkpolicy", type=Path, help="binário já compilado de external/selinux")
-    ap.add_argument("--off", action="append", default=[], help="flag de release desligada")
+    ap.add_argument("--vars", type=Path, help="valores do produto escritos por soong_ui --dumpvars-mode")
     ap.add_argument("--cil", type=Path, help="grava a política final da variante user em CIL")
     args = ap.parse_args()
     args.workspace = args.workspace.resolve()
     args.patterns = build_files(args.workspace)
-    needs = dict(NEEDS)
-    if HINTS_CHOICE in (args.workspace / R8Q / "device.mk").read_text().splitlines():
-        VENDOR.append(HINTS_POLICY)
-        needs |= HINTS_NEEDS
-    args.flags = re.findall(r'"(RELEASE_[A-Z0-9_]+)"', (args.workspace / SYSTEM / "flagging/Android.bp").read_text())
-    if unknown := set(args.off) - set(args.flags):
-        raise SystemExit(f"flag que a política não usa: {', '.join(sorted(unknown))}")
+    args.product = product_values(args.workspace, args.vars)
+    hints = HINTS_POLICY in args.product["BOARD_VENDOR_SEPOLICY_DIRS"].split()
+    needs = NEEDS | (HINTS_NEEDS if hints else {})
 
     with tempfile.TemporaryDirectory(prefix="r8q-sepolicy-") as name:
         tmp = Path(name)

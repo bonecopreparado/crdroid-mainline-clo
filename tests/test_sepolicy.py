@@ -48,6 +48,31 @@ class Sepolicy(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 check_sepolicy.sources(top, ["*.te"], ["a", "falta"])
 
+    def test_valores_do_produto(self):
+        """Sem --vars valem os anotados. Com --vars, só os da build, e nenhum pode faltar."""
+        with tempfile.TemporaryDirectory(prefix="r8q-sepolicy-") as name:
+            top = Path(name)
+            for f, text in {
+                "system/sepolicy/flagging/Android.bp": '"RELEASE_UNLOCKED_STORAGE_API", "RELEASE_RANGING_STACK"',
+                "device/samsung/r8q/device.mk": "x := y\n",
+            }.items():
+                (top / f).parent.mkdir(parents=True)
+                (top / f).write_text(text)
+            values = check_sepolicy.product_values(top, None)
+            self.assertEqual((values["RELEASE_UNLOCKED_STORAGE_API"], values["RELEASE_RANGING_STACK"]), ("false", "true"))
+            self.assertNotIn(check_sepolicy.HINTS_POLICY, values["BOARD_VENDOR_SEPOLICY_DIRS"])
+            self.assertIn("hardware/sony/timekeep/sepolicy/vendor", values["BOARD_VENDOR_SEPOLICY_DIRS"].split())
+            (top / "device/samsung/r8q/device.mk").write_text(check_sepolicy.HINTS_CHOICE + "\n")
+            self.assertIn(check_sepolicy.HINTS_POLICY, check_sepolicy.product_values(top, None)["BOARD_VENDOR_SEPOLICY_DIRS"])
+
+            dump = top / "vars"
+            lines = [f"{k}='outra'" for k in [*check_sepolicy.PRODUCT, "RELEASE_UNLOCKED_STORAGE_API", "RELEASE_RANGING_STACK"]]
+            dump.write_text("\n".join(lines) + "\n")
+            self.assertEqual(set(check_sepolicy.product_values(top, dump).values()), {"outra"})
+            dump.write_text("\n".join(lines[1:]) + "\n")
+            with self.assertRaisesRegex(SystemExit, "falta SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS"):
+                check_sepolicy.product_values(top, dump)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,8 +31,10 @@ init)
     ;;
 manifest) while [ $# -gt 0 ]; do [ "$1" != -o ] || echo "<manifest/>" >"$2"; shift; done ;;
 sync)
-    mkdir -p build kernel/mainline/sm8250/.git
+    mkdir -p build/soong system/sepolicy/flagging kernel/mainline/sm8250/.git
     cp "$FAKES/envsetup.sh" build/envsetup.sh
+    cp "$FAKES/soong_ui.bash" build/soong/soong_ui.bash
+    echo '"RELEASE_B", "RELEASE_A"' >system/sepolicy/flagging/Android.bp
     ;;
 esac
 '''
@@ -63,6 +65,8 @@ mka() {
 }
 '''
 
+SOONG_UI = '#!/bin/sh\necho "soong_ui" $2 >>"$LOG"\n'
+
 
 class BuildRom(unittest.TestCase):
     def setUp(self):
@@ -83,7 +87,7 @@ class BuildRom(unittest.TestCase):
         (self.kit / "patches/a.patch").write_text("x")
         (self.kit / "patches/series.json").write_text(json.dumps({"projects": [{"path": "kernel/mainline/sm8250"}, {"path": "external/mesa"}]}))
         compilers = dict.fromkeys(["git-lfs", "m4", "make", "cc", "flex", "bison"], "#!/bin/sh\n")
-        for name, text in {"repo": REPO, "envsetup.sh": ENVSETUP, **compilers}.items():
+        for name, text in {"repo": REPO, "envsetup.sh": ENVSETUP, "soong_ui.bash": SOONG_UI, **compilers}.items():
             (fakes / name).write_text(text)
             (fakes / name).chmod(0o755)
         self.env = {
@@ -111,13 +115,14 @@ class BuildRom(unittest.TestCase):
         steps = [" ".join(line.split()[:2]) for line in log]
         self.assertEqual(steps, [
             "repo init", "repo init", "repo manifest", "check_sources --planned", "repo sync", "repo manifest", "check_sources --effective",
-            "patches apply", "patches status", "check_sepolicy --workspace", "breakfast r8q", "m nothing", "breakfast r8q", "m kernel", "m bootimage", "breakfast r8q", "mka bacon",
+            "patches apply", "patches status", "breakfast r8q", "soong_ui --vars=BOARD_VENDOR_SEPOLICY_DIRS", "check_sepolicy --workspace", "m nothing", "breakfast r8q", "m kernel", "m bootimage", "breakfast r8q", "mka bacon",
             "breakfast r8q", "kernel_config check", "check_modules --modules", "check_boot --boot", "check_super --dir", "check_ota " + log[-3].split()[1],
             "breakfast r8q", "patches status"])  # fmt: skip
         self.assertEqual(log[1], "repo init -m recorte.xml")
         self.assertEqual(log[4], "repo sync -c -j4 --no-tags --no-clone-bundle --fail-fast")
         self.assertNotRegex(" ".join(log), "force|no-repo-verify")
-        self.assertRegex(log[10], r"breakfast r8q userdebug lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
+        self.assertRegex(log[9], r"breakfast r8q userdebug lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
+        self.assertTrue(log[10].endswith(" TARGET_RESTRICTS_ASHMEM_USAGE RELEASE_A RELEASE_B"))
         self.assertTrue(log[-3].endswith("-r8q-v13.2.zip"))
 
         public = next(self.ws.glob("relatorios/r8q.*-userdebug/publico"))
@@ -162,7 +167,7 @@ class BuildRom(unittest.TestCase):
         log = self.refuse("a etapa patch falhou", "patch", "product", FAIL="patches apply")
         self.assertEqual(len(log), 1)
         log = self.refuse("a etapa product falhou", "product", FAIL="check_sepolicy")
-        self.assertEqual(log, [f"check_sepolicy --workspace {self.ws}"])
+        self.assertRegex(log[-1], rf"^check_sepolicy --workspace {self.ws} --vars \S+$")
 
     def test_produto_errado(self):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
@@ -186,7 +191,7 @@ class BuildRom(unittest.TestCase):
         self.assertRegex(log, r"kernel_config check --config \S+ --variant lab .* check_boot .* --lab ")
         log = self.run_it("patch", "product", R8Q_VARIANT="user", R8Q_GROUPS="udfps ims", R8Q_LAB_BUILD="true")[2]
         self.assertEqual(log[0], f"patches apply --workspace {self.ws} --group udfps --group ims")
-        self.assertIn("breakfast r8q user lab= ", log[3])
+        self.assertIn("breakfast r8q user lab= ", log[2])
 
     def test_repositorio_modificado(self):
         (self.kit / "novo").write_text("x")

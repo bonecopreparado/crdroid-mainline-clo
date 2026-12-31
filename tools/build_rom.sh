@@ -154,15 +154,24 @@ check_vars() {
     return $bad
 }
 
-product() { check_vars && m nothing; }
+# A build só compila a política no meio do caminho. Aqui leva segundos, com as
+# pastas e as flags que o produto resolveu.
+policy() {
+    local vars bad=0
+    vars=$(mktemp)
+    build/soong/soong_ui.bash --dumpvars-mode --vars="BOARD_VENDOR_SEPOLICY_DIRS SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS \
+        SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS TARGET_RESTRICTS_ASHMEM_USAGE \
+        $(grep -o 'RELEASE_[A-Z0-9_]*' system/sepolicy/flagging/Android.bp | sort -u | tr '\n' ' ')" >"$vars" &&
+        tool check_sepolicy.py --workspace "$WS" --vars "$vars" || bad=1
+    rm -f "$vars"
+    return $bad
+}
+
+product() { check_vars && policy && m nothing; }
 images() { m kernel dtboimage && m bootimage recoveryimage; }
 rom() { mka bacon; }
 
-stage_product() {
-    # A build só compila a política no meio do caminho. Aqui leva segundos.
-    tool check_sepolicy.py --workspace "$WS"
-    android product
-}
+stage_product() { android product; }
 stage_images() { android images; }
 stage_rom() { android rom; }
 
