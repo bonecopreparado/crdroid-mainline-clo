@@ -133,6 +133,9 @@ stage_patch() {
 android() (
     set +eu
     cd "$WS" || exit 1
+    # Se o produto não resolver, o crDroid procura a árvore no GitHub e roda repo sync
+    # --force-sync nela, o que desfaria a série sem avisar. Assim ele só diz o que faria.
+    export ROOMSERVICE_DRYRUN=true
     # shellcheck source=/dev/null
     source build/envsetup.sh
     breakfast r8q "$BUILD" || exit 1

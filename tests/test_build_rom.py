@@ -40,7 +40,7 @@ esac
 '''
 ENVSETUP = '''export OUT=$PWD/$OUT_DIR/target/product/r8q
 false  # o envsetup de verdade tem comandos que falham
-breakfast() { echo "breakfast $* lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR" >>"$LOG"; BUILT=$2; }
+breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR" >>"$LOG"; BUILT=$2; }
 get_build_var() {
     case $1 in
     TARGET_PRODUCT) echo "${PRODUCT:-lineage_r8q}" ;;
@@ -122,7 +122,7 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(log[1], "repo init -m recorte.xml")
         self.assertEqual(log[4], "repo sync -c -j4 --no-tags --no-clone-bundle --fail-fast")
         self.assertNotRegex(" ".join(log), "force|no-repo-verify")
-        self.assertRegex(log[9], r"breakfast r8q userdebug lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
+        self.assertRegex(log[9], r"breakfast r8q userdebug dryrun=true lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
         self.assertTrue(log[10].endswith(" TARGET_RESTRICTS_ASHMEM_USAGE RELEASE_A RELEASE_B"))
         self.assertTrue(log[-3].endswith("-r8q-v13.2.zip"))
         modules = next(line for line in log if line.startswith("check_modules"))
@@ -190,13 +190,13 @@ class BuildRom(unittest.TestCase):
     def test_variantes(self):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
         log = " ".join(self.run_it("product", "rom", "check", R8Q_VARIANT="lab", R8Q_GROUPS="udfps")[2])
-        self.assertIn("breakfast r8q userdebug lab=true", log)
+        self.assertIn("breakfast r8q userdebug dryrun=true lab=true", log)
         self.assertIn("out=out-lab", log)
         self.assertRegex(log, r"kernel_config check --config \S+ --variant lab .* check_boot .* --lab ")
         self.assertRegex(log, r"check_hals --out \S+ --group udfps ")
         log = self.run_it("patch", "product", R8Q_VARIANT="user", R8Q_GROUPS="udfps ims", R8Q_LAB_BUILD="true")[2]
         self.assertEqual(log[0], f"patches apply --workspace {self.ws} --group udfps --group ims")
-        self.assertIn("breakfast r8q user lab= ", log[2])
+        self.assertIn("breakfast r8q user dryrun=true lab= ", log[2])
 
     def test_repositorio_modificado(self):
         (self.kit / "novo").write_text("x")
