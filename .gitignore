@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+# Saídas locais. Logs do aparelho e imagens nunca entram no repositório.
+/logs/
+/out/
+/reports/private/
+*.img
+*.zip
+*.pem
+*.pk8
+*.x509.pem
