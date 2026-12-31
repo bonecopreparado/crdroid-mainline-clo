@@ -1,13 +1,33 @@
 {
-  "schema": 1,
+  "schema": 2,
   "groups": {
-    "base": "Sempre aplicado. Correções necessárias para o r8q no crDroid com Linux 7.4.",
-    "udfps": "Escurecimento da tela só durante o toque no leitor de digitais.",
-    "camera-labels": "Nome e ordem das lentes na Aperture.",
-    "ims": "VoLTE: disponibilidade e áudio da ligação.",
-    "shader-cache": "Cache de shaders EGL maior, com as duas correções de que ele depende.",
-    "power-hints": "Experimento: dicas curtas de CPU ao abrir app, tocar na tela e carregar jogo.",
-    "blur": "Desfoque atrás das janelas, como na árvore original de 31 de dezembro. Custa GPU."
+    "base": {
+      "about": "Sempre aplicado. Correções necessárias para o r8q no crDroid com Linux 7.4."
+    },
+    "udfps": {
+      "about": "Escurecimento da tela só durante o toque no leitor de digitais."
+    },
+    "camera-labels": {
+      "about": "Nome e ordem das lentes na Aperture."
+    },
+    "ims": {
+      "about": "VoLTE: disponibilidade e áudio da ligação."
+    },
+    "shader-cache": {
+      "about": "Cache de shaders EGL maior, com as duas correções de que ele depende."
+    },
+    "power-hints": {
+      "about": "Experimento: dicas curtas de CPU ao abrir app, tocar na tela e carregar jogo."
+    },
+    "blur": {
+      "about": "Desfoque atrás das janelas, como na árvore original de 31 de dezembro. Custa GPU."
+    }
+  },
+  "profiles": {
+    "reference": {
+      "about": "Só a base. Serve para medir cada variável nova.",
+      "groups": []
+    }
   },
   "projects": [
     {

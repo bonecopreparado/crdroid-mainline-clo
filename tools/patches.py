@@ -3,14 +3,24 @@
 """Confere, aplica e desfaz as séries de patches de patches/series.json.
 
     tools/patches.py check
+    tools/patches.py list
     tools/patches.py status --workspace ~/android/r8q-crdroid
-    tools/patches.py apply  --workspace ~/android/r8q-crdroid [--group udfps ...]
+    tools/patches.py apply  --workspace ~/android/r8q-crdroid [--profile performance] [--group udfps ...]
     tools/patches.py revert --workspace ~/android/r8q-crdroid
+    tools/patches.py id --profile performance [--extra manifests/lock/....xml]
 
 `check` não usa rede nem árvore Android. `apply` só trabalha em projeto limpo e
 na base registrada, reconhece patches que já estão lá e, no primeiro conflito,
 desfaz o que fez naquele projeto. Os outros projetos seguem, menos os que
 dependem do que falhou (campo needs).
+
+Um grupo pode exigir outros (requires), que entram junto, e excluir outros
+(conflicts), que não podem estar na árvore. Um perfil é uma lista de grupos. Com
+--profile, a árvore tem que ficar só com os grupos dele: para trocar de perfil,
+rode revert antes.
+
+`id` imprime a identidade do conjunto: muda se mudar um grupo, a base de um
+projeto ou o conteúdo de um patch.
 
 Saída: 0 tudo certo, 1 algum projeto falhou, 2 uso ou arquivo inválido.
 """
@@ -56,17 +66,105 @@ def load(series):
         data = json.loads(series.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise Error(f"{series}: {e}") from e
-    if data.get("schema") != 1:
+    if data.get("schema") != 2:
         raise Error(f"{series}: schema desconhecido")
     return data
 
 
-def check(data, base_dir):
-    """Devolve a lista de problemas da série, sem tocar em nenhuma árvore."""
-    bad, seen, listed = [], {}, set()
-    groups = data.get("groups", {})
+def cycle(groups):
+    """Um ciclo de requires, como lista de nomes, ou None."""
+    state, trail = {}, []
+
+    def visit(name):
+        state[name] = "aberto"
+        trail.append(name)
+        for need in groups.get(name, {}).get("requires", []):
+            if state.get(need) == "aberto":
+                return [*trail[trail.index(need) :], need]
+            if need not in state and (found := visit(need)):
+                return found
+        state[name] = "fechado"
+        trail.pop()
+        return None
+
+    return next((found for name in groups if name not in state and (found := visit(name))), None)
+
+
+def clash(groups, chosen):
+    """Um par de grupos que não podem ficar juntos, ou None. Basta um dos dois declarar."""
+    for name in sorted(chosen):
+        for other in groups[name].get("conflicts", []):
+            if other in chosen:
+                return name, other
+    return None
+
+
+def choose(data, names):
+    """Os grupos pedidos, mais base e tudo o que eles exigem."""
+    groups, chosen, queue = data["groups"], {"base"}, list(names)
+    while queue:
+        name = queue.pop()
+        if name not in groups:
+            raise Error(f"grupo desconhecido: {name}")
+        if name not in chosen:
+            chosen.add(name)
+            queue += groups[name].get("requires", [])
+    if pair := clash(groups, chosen):
+        raise Error(f"{pair[0]} e {pair[1]} não podem ficar juntos: {groups[pair[0]].get('why_not', 'veja patches/series.json')}")
+    return chosen
+
+
+def identity(data, chosen, extra=()):
+    """Doze dígitos que mudam com os grupos, as bases, os patches e os arquivos de extra."""
+    digest = hashlib.sha256()
+    for project in data["projects"]:
+        used = [p["sha256"] for p in project["patches"] if p["group"] in chosen]
+        digest.update(f"{project['path']} {project['base']} {' '.join(used)}\n".encode())
+    digest.update((" ".join(sorted(chosen)) + "\n").encode())
+    for file in extra:
+        digest.update(hashlib.sha256(Path(file).read_bytes()).hexdigest().encode())
+    return digest.hexdigest()[:12]
+
+
+def check_groups(data):
+    """Problemas nos grupos e nos perfis."""
+    bad, groups = [], data.get("groups", {})
     if "base" not in groups:
         bad.append("falta o grupo base")
+    for name, group in groups.items():
+        if not re.fullmatch(r"[a-z0-9-]+", name) or not str(group.get("about", "")).strip():
+            bad.append(f"grupo {name}: nome inválido ou sem about")
+        for key in ("requires", "conflicts"):
+            for other in group.get(key, []):
+                if other not in groups or other in (name, "base"):
+                    bad.append(f"grupo {name}: {key} aponta para {other!r}")
+    if bad:
+        return bad
+    if found := cycle(groups):
+        return [f"ciclo entre grupos: {' → '.join(found)}"]
+    for name in groups:
+        try:
+            choose(data, [name])
+        except Error as e:
+            bad.append(f"grupo {name}: {e}")
+    for name, profile in data.get("profiles", {}).items():
+        try:
+            if not re.fullmatch(r"[a-z0-9-]+", name) or not str(profile.get("about", "")).strip():
+                raise Error("nome inválido ou sem about")
+            chosen = choose(data, profile.get("groups", []))
+            if missing := chosen - {"base", *profile["groups"]}:
+                raise Error(f"escreva também o que ele exige: {', '.join(sorted(missing))}")
+        except Error as e:
+            bad.append(f"perfil {name}: {e}")
+    if data.get("profiles", {}).get("reference", {}).get("groups") != []:
+        bad.append("o perfil reference tem que existir e não ter grupos opcionais")
+    return bad
+
+
+def check(data, base_dir):
+    """Devolve a lista de problemas da série, sem tocar em nenhuma árvore."""
+    bad, seen, listed = check_groups(data), {}, set()
+    groups = data.get("groups", {})
     for project in data.get("projects", []):
         path = project.get("path", "")
         if not path or path.startswith("/") or ".." in Path(path).parts:
@@ -116,6 +214,8 @@ def check(data, base_dir):
                 if target != b"/dev/null" and (not re.match(rb"[ab]/", target) or b".." in target.split(b"/")):
                     bad.append(f"{where}: caminho suspeito no diff: {target.decode(errors='replace')}")
                     break
+    for name in set(groups) - {"base"} - {g for used in seen.values() for g in used}:
+        bad.append(f"grupo {name}: não tem nenhum patch")
     for file in sorted(base_dir.rglob("*.patch")):
         if file not in listed:
             bad.append(f"{file.relative_to(base_dir)}: não está em series.json")
@@ -170,11 +270,16 @@ def dependents(workspace, path, data, base_dir):
     return out
 
 
-def apply_project(workspace, project, groups, data, base_dir):
+def apply_project(workspace, project, groups, exact, data, base_dir):
     tree = workspace / project["path"]
     state, foreign = inspect(tree, project, base_dir)
     if foreign:
         raise Error(f"a base avançou ou há {len(foreign)} commit(s) que não são da série, o primeiro é {foreign[0][:12]}")
+    there = {p["group"] for p, commit in state if commit}
+    if exact and (extra := there - groups):
+        raise Error(f"a árvore tem {', '.join(sorted(extra))}, que não é do perfil. Rode revert e aplique de novo")
+    if pair := clash(data["groups"], there | {g for g in groups if any(p["group"] == g for p in project["patches"])}):
+        raise Error(f"{pair[0]} e {pair[1]} não podem ficar juntos. Rode revert e aplique só um")
     todo = [p for p, commit in state if not commit and p["group"] in groups]
     present = sum(1 for _, commit in state if commit)
     if not todo:
@@ -223,12 +328,17 @@ def main():
     ap.add_argument("--series", type=Path, default=ROOT / "patches" / "series.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
-    for name in ("status", "apply", "revert"):
+    sub.add_parser("list", help="mostra os grupos e os perfis")
+    for name in ("status", "apply", "revert", "id", "groups"):
         s = sub.add_parser(name)
-        s.add_argument("--workspace", type=Path, required=True)
-        s.add_argument("--project", action="append", help="limita a estes caminhos")
-        if name == "apply":
-            s.add_argument("--group", action="append", default=[], help="grupo opcional, além de base")
+        if name in ("status", "apply", "revert"):
+            s.add_argument("--workspace", type=Path, required=True)
+            s.add_argument("--project", action="append", help="limita a estes caminhos")
+        if name in ("apply", "id", "groups"):
+            s.add_argument("--profile", help="os grupos deste perfil, e só eles")
+            s.add_argument("--group", action="append", default=[], help="grupo opcional, além de base e do perfil")
+        if name == "id":
+            s.add_argument("--extra", type=Path, action="append", default=[], help="outro arquivo que faz parte da identidade")
     args = ap.parse_args()
     try:
         data = load(args.series)
@@ -242,9 +352,27 @@ def main():
         if args.cmd == "check":
             print(f"OK    {total} patches em {len(data['projects'])} projetos")
             return 0
-        groups = {"base", *getattr(args, "group", [])}
-        if groups - set(data["groups"]):
-            raise Error(f"grupo desconhecido: {', '.join(sorted(groups - set(data['groups'])))}")
+        if args.cmd == "list":
+            for name, g in data["groups"].items():
+                extra = "".join(f" [{word} {', '.join(g[key])}]" for key, word in (("requires", "exige"), ("conflicts", "exclui")) if g.get(key))
+                print(f"{name:16} {sum(p['group'] == name for q in data['projects'] for p in q['patches']):3}  {g['about']}{extra}")
+            for name, p in data["profiles"].items():
+                print(f"perfil {name}: {' '.join(p['groups']) or 'só base'}. {p['about']}")
+            return 0
+        profile = getattr(args, "profile", None)
+        if profile and profile not in data["profiles"]:
+            raise Error(f"perfil desconhecido: {profile}. Há {', '.join(data['profiles'])}")
+        groups = choose(data, [*(data["profiles"][profile]["groups"] if profile else []), *getattr(args, "group", [])])
+        if args.cmd == "id":
+            print(identity(data, groups, args.extra))
+            return 0
+        if args.cmd == "groups":
+            print(" ".join(name for name in data["groups"] if name in groups - {"base"}))
+            return 0
+        if args.cmd != "apply":
+            groups = set(data["groups"])
+        if len(getattr(args, "group", [])) + bool(profile) and args.cmd == "apply":
+            print(f"      grupos: {' '.join(name for name in data['groups'] if name in groups)}")
         projects = [p for p in data["projects"] if not args.project or p["path"] in args.project]
         if args.project and len(projects) != len(set(args.project)):
             raise Error("projeto fora da série")
@@ -256,13 +384,14 @@ def main():
         projects.reverse()
     for project in projects:
         tree = args.workspace / project["path"]
-        if args.cmd == "apply" and not any(p["group"] in groups for p in project["patches"]):
+        # Com perfil, um projeto só de grupos opcionais é visitado para ver se não sobrou um de outro perfil.
+        if args.cmd == "apply" and not any(p["group"] in groups for p in project["patches"]) and not (profile and tree.is_dir()):
             continue
         try:
             if not tree.is_dir():
                 raise Error("projeto ausente do workspace")
             if args.cmd == "apply":
-                message = apply_project(args.workspace, project, groups, data, base_dir)
+                message = apply_project(args.workspace, project, groups, bool(profile), data, base_dir)
             elif args.cmd == "revert":
                 message = revert_project(args.workspace, project, data, base_dir)
             else:
