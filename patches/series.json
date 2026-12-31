@@ -893,6 +893,25 @@
       ]
     },
     {
+      "path": "packages/modules/Wifi",
+      "base": "2302cc2649bd802d9f358ca3d336b68362242418",
+      "patches": [
+        {
+          "file": "0001-WifiNative-Tell-who-loses-an-interface-without-a-ven.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O port não tem HAL de Wi-Fi, e a conexão e o hotspot se revezam na wlan0. O framework só avisava quem perde a interface quando há um HAL pronto. Depois do hotspot, o Wi-Fi aparecia ligado e não achava rede até alguém desligar e ligar.",
+          "test": "testado no host: os métodos do WifiNative, tirados do arquivo e rodados com substitutos, não avisam ninguém no original e avisam uma vez com o patch, também com o Wi-Fi Direct ativo. Os testes do AOSP já esperam o aviso. No aparelho: conectar a uma rede, ligar e desligar o hotspot e ver se a conexão volta sozinha.",
+          "revert": "O Wi-Fi volta a precisar ser desligado e ligado depois de cada hotspot.",
+          "sha256": "ada4f3b56bd8b3d1eb9734c90b4677e95bb4b3468d8966e4ed39620eaa67815e"
+        }
+      ]
+    },
+    {
       "path": "packages/apps/Aperture",
       "base": "5d239ebf9b60cf9d00be4fdbbebbe987e82f8335",
       "patches": [

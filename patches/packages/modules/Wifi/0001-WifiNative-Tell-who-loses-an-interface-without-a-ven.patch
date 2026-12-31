@@ -1,0 +1,66 @@
+From ac35af78d4f3984c932de1a4b3a3bd1efc9ba945 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:40:04 +0000
+Subject: [PATCH] WifiNative: Tell who loses an interface without a vendor HAL
+
+Without a vendor HAL, the station and the hotspot take turns on wlan0.
+WifiNative removes the one that has it but only tells its mode manager when
+the HAL is ready, which never happens on such a device. After a hotspot, the
+client mode manager still believed that it had its interface. Wi-Fi was shown
+as on and found no network until the user turned it off and on again.
+
+The condition is there for a HAL that crashed. Do not apply it to a device
+that has none. The unit tests already expect the callback in this case. They
+pass because their mock reports a HAL that is missing and ready.
+
+Wi-Fi Direct does not share wlan0 and has no such listener, so leave its
+interface alone when the station and the hotspot take turns.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../com/android/server/wifi/WifiNative.java   | 21 +++++++++++--------
+ 1 file changed, 12 insertions(+), 9 deletions(-)
+
+diff --git a/service/java/com/android/server/wifi/WifiNative.java b/service/java/com/android/server/wifi/WifiNative.java
+index e2f6205fe5fb0e22c27ff8043b008f8289071c68..80e0bfd854bb37402a47d6106792803fe7186d11 100644
+--- a/service/java/com/android/server/wifi/WifiNative.java
++++ b/service/java/com/android/server/wifi/WifiNative.java
+@@ -657,17 +657,20 @@ public class WifiNative {
+                         + ", pre-map=" + mIfaces);
+             }
+             Iface removedIface = null;
+-            // The number of ifaces in the database could be 1 existing & 1 new at the max.
+-            if (mIfaces.size() > 2) {
+-                Log.wtf(TAG, "More than 1 existing interface found");
+-            }
+             Iterator<Map.Entry<Integer, Iface>> iter = mIfaces.entrySet().iterator();
+             while (iter.hasNext()) {
+                 Map.Entry<Integer, Iface> entry = iter.next();
+-                if (entry.getKey() != newIfaceId) {
+-                    removedIface = entry.getValue();
+-                    iter.remove();
++                // P2P has an interface of its own, which goes when its service stops.
++                if (entry.getKey() == newIfaceId
++                        || entry.getValue().type == Iface.IFACE_TYPE_P2P) {
++                    continue;
++                }
++                // There could be 1 existing & 1 new at the max.
++                if (removedIface != null) {
++                    Log.wtf(TAG, "More than 1 existing interface found");
+                 }
++                removedIface = entry.getValue();
++                iter.remove();
+             }
+             return removedIface;
+         }
+@@ -985,8 +988,8 @@ public class WifiNative {
+             }
+             // Invoke the external callback only if the iface was not destroyed because of vendor
+             // HAL crash. In case of vendor HAL crash, let the crash recovery destroy the mode
+-            // managers.
+-            if (mWifiVendorHal.isVendorHalReady()) {
++            // managers. A device without a vendor HAL is never ready and has no such recovery.
++            if (mWifiVendorHal.isVendorHalReady() || !mWifiVendorHal.isVendorHalSupported()) {
+                 iface.externalListener.onDestroyed(iface.name);
+             }
+         }
