@@ -475,6 +475,99 @@ static void test_resources(void)
 /* ------------------------------------------------------------ USB gadget */
 
 #define G "/config/usb_gadget/g1"
+#define USB_AUTH "/sys/module/usbcore/parameters/authorized_default"
+#define XHCI "/sys/bus/pci/drivers/xhci_hcd/"
+
+/*
+ * Como o host recebeu o dispositivo deste fabricante: 1 configurado, 0 barrado,
+ * -1 não apareceu. Um dispositivo barrado enumera, mas fica sem configuração e
+ * nenhum driver de interface chega a vê-lo.
+ */
+static int usb_seen(const char *vendor)
+{
+	const char *base = "/sys/bus/usb/devices";
+	int found = -1;
+
+	for (int tries = 50; tries-- && found < 1; usleep(100000)) {
+		DIR *d = opendir(base);
+		struct dirent *e;
+		char path[320];
+
+		while (d && (e = readdir(d))) {
+			snprintf(path, sizeof(path), "%s/%s/idVendor", base, e->d_name);
+			if (strcmp(get(path), vendor))
+				continue;
+			snprintf(path, sizeof(path), "%s/%s/bConfigurationValue", base, e->d_name);
+			found = get(path)[0] != 0;
+		}
+		if (d)
+			closedir(d);
+		/* Dá um segundo para uma configuração tardia aparecer. */
+		if (found == 0 && tries > 10)
+			tries = 10;
+	}
+	return found;
+}
+
+/*
+ * No r8q o xHCI nasce quando a porta vira host. Aqui o xHCI virtual sai e volta,
+ * com o dispositivo do QEMU sempre ligado nele.
+ */
+static int usb_new_host(void)
+{
+	static char dev[32];
+	DIR *d = dev[0] ? NULL : opendir(XHCI);
+	struct dirent *e;
+	int rc;
+
+	while (d && (e = readdir(d)))
+		if (!strncmp(e->d_name, "0000:", 5))
+			strncpy(dev, e->d_name, sizeof(dev) - 1);
+	if (d)
+		closedir(d);
+	if (!dev[0])
+		return -ENODEV;
+	rc = put(XHCI "unbind", dev);
+	usleep(100000);
+	return rc ? rc : put(XHCI "bind", dev);
+}
+
+/*
+ * O HAL de USB do LineageOS bloqueia dispositivos por /proc/sys/kernel/deny_new_usb,
+ * que não existe neste kernel. O r8q usa o parâmetro do próprio usbcore.
+ */
+static void test_usb_lock(const char *udc)
+{
+	const char *tablet = "0627";
+	int free_port, open_port, blocked, after, rc;
+	char initial[8];
+
+	strncpy(initial, get(USB_AUTH), sizeof(initial) - 1);
+	initial[sizeof(initial) - 1] = 0;
+	free_port = usb_seen(tablet);
+	if (free_port < 0) {
+		result("usb-bloqueio", "SKIP", "sem xHCI virtual");
+		return;
+	}
+	CHECK("usb-host-livre", free_port == 1 && !strcmp(initial, "1"),
+	      "padrão=%s configurado=%d deny_new_usb=%s", initial, free_port,
+	      access("/proc/sys/kernel/deny_new_usb", F_OK) ? "ausente" : "presente");
+
+	rc = put(USB_AUTH, "0");
+	open_port = put(G "/UDC", udc) ? -1 : usb_seen("18d1");
+	put(G "/UDC", "\n");
+	CHECK("usb-bloqueio-limite", !rc && open_port == 1,
+	      "rc=%d um host que já existia continua aceitando: configurado=%d", rc, open_port);
+
+	rc = usb_new_host();
+	blocked = usb_seen(tablet);
+	CHECK("usb-bloqueio", !rc && blocked == 0, "host novo rc=%d configurado=%d", rc, blocked);
+
+	rc = put(USB_AUTH, "1");
+	rc = rc ? rc : usb_new_host();
+	after = usb_seen(tablet);
+	CHECK("usb-desbloqueio", !rc && after == 1, "host novo rc=%d configurado=%d", rc, after);
+}
 
 static void test_usb(void)
 {
@@ -517,6 +610,7 @@ static void test_usb(void)
 	gone = !strcmp(get(state), "DISCONNECTED");
 	CHECK("usb-uevent", !bind && !strcmp(seen, "CONFIGURED") && gone,
 	      "bind=%d ligado=%s desligado=%s", bind, seen, get(state));
+	test_usb_lock(udc);
 }
 
 /* ---------------------------------------------------------- proteções */

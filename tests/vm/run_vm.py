@@ -88,7 +88,7 @@ def boot(args, initramfs, mode):
     cmdline = f"{cmdline} console=ttyAMA0 loglevel=7 rdinit=/init{extra}".strip()
     cmd = [
         "qemu-system-aarch64", "-M", "virt,gic-version=3", "-cpu", args.cpu, "-smp", "4", "-m", "2048",
-        "-nographic", "-nic", "none", "-no-reboot",
+        "-nographic", "-nic", "none", "-no-reboot", "-device", "qemu-xhci,id=x", "-device", "usb-tablet,bus=x.0",
         "-kernel", args.kernel_out / "arch/arm64/boot/Image", "-initrd", initramfs, "-append", cmdline,
     ]  # fmt: skip
     try:
