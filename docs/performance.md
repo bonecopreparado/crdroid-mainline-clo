@@ -215,6 +215,8 @@ tools/bench.py medidas.csv --base reference --candidate performance --goal disk-
 
 A árvore original passou a ligar o desfoque em 31 de dezembro, junto com o piso da GPU. O autor relata 10% de quadros perdidos na cortina com os dois, o mesmo de antes sem nenhum. Falta o número que interessa aqui: o piso sem o desfoque. Por isso o desfoque virou um grupo, desligado por padrão.
 
+No mesmo dia, o crDroid ligou o desfoque também no painel de volume, no menu de energia e na tela de bloqueio. Sem o grupo, essas telas usam cor opaca e não pedem desfoque ao SurfaceFlinger: `verificado no código`. Com o grupo, o custo inclui as três, e o cenário da cortina não as mede.
+
 Para saber quanto ele custa neste aparelho, compile com o grupo e compare. `performance` é com o desfoque:
 
 ```bash
