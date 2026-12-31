@@ -18,9 +18,17 @@ Cenários:
 
 Opções do sistema (--option), com o valor ligado e o desligado:
   gpu-load-limit  50 e 100: piso de carga da GPU, ou só a decisão do TrustZone
+  gpu-bw-boost    1 e 0: mais banda para a GPU saturada. Pede o grupo gpu-bandwidth
+  cpu-rampup      16000 e 0: a frequência sobe mais cedo na CPU ocupada. Pede o grupo cpu-rampup
+  cpu-pelt        2 e 1: meia-vida de 16 ms na medida de carga. Pede o grupo sched-pelt
+  sched-bore      1 e 0: penalidade do BORE. Pede o grupo sched-bore. Desligado não é o EEVDF puro
   io-scheduler    kyber e mq-deadline, no sda
   window-blur     0 e 1 em disable_window_blurs: o desfoque atrás das janelas. Pede uma
                   build com o grupo blur
+
+Com --aa, os dois lados usam o valor desligado e viram reference e reference-aa. É o ruído da
+própria medida, e tools/bench.py o desconta com --aa reference-aa. Use rodadas com outros
+números, por exemplo --first-run 101.
 
 Alterna a ordem a cada par, espera a temperatura voltar ao ponto de partida e marca
 como inválida a rodada com limitação térmica, troca de frequência da tela, abertura
@@ -44,15 +52,21 @@ from pathlib import Path
 from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bench import FIELDS, PAIR_START, good_alias  # noqa: E402
+from bench import EXTRA, FIELDS, PAIR_START, good_alias  # noqa: E402
 from collect_logs import Adb, confirm, pick  # noqa: E402
 
 MIN_FRAMES = 200
 PROBE = "/data/local/tmp/r8q-disk-probe"
 HAS_BLUR = "ro.surface_flinger.supports_background_blur"
 # Só estas. Um caminho livre deixaria gravar em tensão, carga e temperatura.
+# As que o coletor de sessões longas também muda estão em tools/soc_sampler.c, com os mesmos caminhos.
+RAMPUP = " ".join(f"/sys/devices/system/cpu/cpufreq/policy{n}/schedutil/rampup_us" for n in (0, 4, 7))
 OPTIONS = {
     "gpu-load-limit": ("/sys/module/governor_adreno_tz/parameters/busy_percent_max", "50", "100"),
+    "gpu-bw-boost": ("/sys/module/msm/parameters/bw_boost", "1", "0"),
+    "cpu-rampup": (RAMPUP, "16000", "0"),
+    "cpu-pelt": ("/proc/sys/kernel/sched_pelt_multiplier", "2", "1"),
+    "sched-bore": ("/proc/sys/kernel/sched_bore", "1", "0"),
     "io-scheduler": ("/sys/block/sda/queue/scheduler", "kyber", "mq-deadline"),
     "window-blur": ("disable_window_blurs", "0", "1"),
 }
@@ -90,12 +104,17 @@ class Device(Adb):
         place = OPTIONS[name][0]
         text = self.shell(f"cat {place}" if place.startswith("/") else f"settings get global {place}").strip()
         chosen = re.search(r"\[([\w-]+)\]", text)  # o disco lista todos: none [mq-deadline] kyber
-        return chosen.group(1) if chosen else text
+        if chosen:
+            return chosen.group(1)
+        values = {{"Y": "1", "N": "0"}.get(v, v) for v in text.split("\n")}  # o kernel mostra 1 e 0 como Y e N
+        if len(values) > 1:
+            raise Failed(f"{name} está diferente entre os núcleos: {', '.join(sorted(values))}. Reinicie o aparelho.")
+        return values.pop()
 
     def write(self, name, value, timeout=30):
         place = OPTIONS[name][0] if name in OPTIONS else ""
         if place.startswith("/"):
-            command = f"echo {value} > {place}"
+            command = " && ".join(f"echo {value} > {p}" for p in place.split())
         elif place:
             command = f"settings delete global {place}" if value == "null" else f"settings put global {place} {value}"
         else:
@@ -190,8 +209,7 @@ def shade(device, args):
     total, missed = int(total.group(1)), int(missed.group(1))
     if total < args.min_frames:
         return {}, f"só {total} quadros, são precisos {args.min_frames}"
-    # Meio quadro a mais, para zero perdido não virar divisão por zero na comparação.
-    return {("missed-frames", "jank_pct"): 100 * (missed + 0.5) / (total + 1)}, ""
+    return {("missed-frames", "jank_pct"): 100 * missed / total}, ""
 
 
 def disk(device, args):
@@ -210,6 +228,21 @@ def disk(device, args):
         device.run(["shell", f"rm -f {PROBE} {PROBE}.dat"], 30)
     rows = [line.split() for line in out.splitlines()]
     return {(metric, unit, scenario): float(value) for scenario, metric, unit, value in rows}, ""
+
+
+def conditions(device, component):
+    """O que tem que ser igual nos dois lados de um par, para tools/bench.py conferir."""
+    package, battery = component.split("/")[0], device.shell("dumpsys battery")
+    version = re.search(r"versionName=(\S+)", device.shell(f"dumpsys package {package}"))
+    sizes = re.findall(r"size: (\d+x\d+)", device.shell("wm size"))
+    level = re.search(r"level: (\d+)", battery)
+    return {
+        "app_version": re.sub(r"[^\w.+-]", "_", version.group(1)) if version else "",
+        "resolution": sizes[-1] if sizes else "",  # a última é a que está em uso
+        "brightness": device.shell("settings get system screen_brightness").strip(),
+        "power_source": "+".join(re.findall(r"(AC|USB|Wireless|Dock) powered: true", battery)).lower() or "bateria",
+        "battery_pct": level.group(1) if level else "",
+    }
 
 
 def cool(device, target, limit):
@@ -234,12 +267,12 @@ def measure(device, args, sha, write):
     original, start, bad = device.get(args.option), None, 0
     try:
         for run in range(args.first_run, args.first_run + args.pairs):
-            order = [("reference", args.off), (args.candidate, args.on)]
-            for profile, value in order if run % 2 else reversed(order):
+            order = [("reference", args.off), ("reference-aa", args.off) if args.aa else (args.candidate, args.on)]
+            for position, (profile, value) in enumerate(order if run % 2 else reversed(order), 1):
                 begin = cool(device, start, args.cool)
                 start = begin if start is None else start
                 device.set(args.option, value)
-                hz = device.refresh()
+                hz, same = device.refresh(), conditions(device, args.component)
                 values, why = scenario(device, args)
                 end = device.temperature()
                 if not why and device.throttled():
@@ -251,7 +284,8 @@ def measure(device, args, sha, write):
                 for (metric, unit, *own), number in (values or {("nenhuma", "ms"): 0}).items():
                     write(dict(build_sha=sha, profile=profile, device_alias=args.alias, scenario=own[0] if own else args.scenario, run=run, refresh_hz=hz,
                                ambient_c=args.ambient, start_temp_c=begin, end_temp_c=end, primary_metric=metric, unit=unit,
-                               value=f"{number:.3f}", energy_mwh="", trace_id="", result="invalid" if why else "ok"))  # fmt: skip
+                               value=f"{number:.3f}", energy_mwh="", trace_id="", result="invalid" if why else "ok",
+                               position=position, cooling=args.cooling, **same))  # fmt: skip
     finally:
         device.write(args.option, original, 10)
     return bad
@@ -266,6 +300,8 @@ def main():
     option.add_argument("--option", choices=OPTIONS, help="opção do sistema, da lista acima")
     ap.add_argument("--on", help="padrão: true, ou o valor da lista acima")
     ap.add_argument("--off", help="padrão: false, ou o valor da lista acima")
+    ap.add_argument("--aa", action="store_true", help="mede a referência contra ela mesma, para saber o ruído")
+    ap.add_argument("--cooling", default="nenhuma", help="refrigeração externa, por exemplo ventoinha")
     ap.add_argument("--candidate", default="performance", help="nome do perfil com a opção ligada")
     ap.add_argument("--scenario", choices=SCENARIOS, default="app-start")
     ap.add_argument("--component", default="com.android.settings/.Settings")
@@ -288,6 +324,8 @@ def main():
     # Estes valores entram em comandos no aparelho.
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.option) or not re.fullmatch(r"[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+", args.component):
         ap.error("propriedade ou componente com caractere inválido")
+    if not re.fullmatch(r"[a-z0-9-]{1,20}", args.cooling):
+        ap.error("--cooling é uma palavra curta, como ventoinha")
     if not all(re.fullmatch(r"[A-Za-z0-9_.-]*", v) for v in (args.on, args.off)) or args.on == args.off:
         ap.error("--on e --off têm de ser valores simples e diferentes")
     if not good_alias(args.alias):
@@ -299,8 +337,10 @@ def main():
     try:
         sha = build_sha(device, args.build_sha)
         new = not args.out.exists()
+        if not new and args.out.read_text(encoding="utf-8").split("\n")[0].strip() != ",".join(FIELDS + EXTRA):
+            raise Failed(f"{args.out} foi criado por uma versão antiga, com outras colunas. Grave em outro arquivo.")
         with open(args.out, "a", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, FIELDS)
+            writer = csv.DictWriter(f, FIELDS + EXTRA)
             if new:
                 writer.writeheader()
 

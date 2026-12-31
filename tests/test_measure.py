@@ -23,6 +23,8 @@ PROP = "vendor.powerhal.r8q.launch"
 LIMIT = "/sys/module/governor_adreno_tz/parameters/busy_percent_max"
 DISK = "/sys/block/sda/queue/scheduler"
 BLUR = "disable_window_blurs"
+BOOST = "/sys/module/msm/parameters/bw_boost"
+RAMP = measure.RAMPUP.split()
 PROBE = "/data/local/tmp/r8q-disk-probe"
 FAKE = '''#!%s
 import json, os, sys
@@ -46,13 +48,21 @@ elif words[0] == "setprop":
     if state.get("refuse"):
         print("Failed to set property"); json.dump(state, open(state_file, "w")); sys.exit(1)
     props[words[1]] = words[2].strip("'")
-elif words[0] == "cat" and words[1] in nodes:
-    value = nodes[words[1]]
-    print(value if value.isdigit() else "none " + " ".join("[%%s]" %% s if s == value else s for s in ("mq-deadline", "kyber", "bfq")))
+elif words[0] == "cat" and set(words[1:]) <= set(nodes):
+    for value in (nodes[w] for w in words[1:]):
+        print(value if value.isdigit() or value in "YN" else "none " + " ".join("[%%s]" %% s if s == value else s for s in ("mq-deadline", "kyber", "bfq")))
 elif words[0] == "echo" and words[2] == ">" and words[3] in nodes:
     if state.get("refuse"):
         print("Permission denied"); json.dump(state, open(state_file, "w")); sys.exit(1)
-    nodes[words[3]] = words[1]
+    for part in command.split(" && "):
+        _, value, _, node = part.split()
+        nodes[node] = {"1": "Y", "0": "N"}[value] if nodes[node] in "YN" else value
+elif command == "dumpsys package com.android.settings":
+    print("Packages:\\n    versionCode=37 minSdk=37\\n    versionName=17 (r8q)\\n")
+elif command == "wm size":
+    print("Physical size: 1080x2400" + ("\\nOverride size: 720x1600" if state.get("small") else ""))
+elif command == "settings get system screen_brightness":
+    print(128)
 elif words[:3] == ["settings", "get", "global"]:
     print(state["settings"].get(words[3], "null"))
 elif words[:3] == ["settings", "put", "global"]:
@@ -68,7 +78,8 @@ elif command == "dumpsys SurfaceFlinger --timestats -dump -maxlayers 0":
     print("SurfaceFlinger TimeStats:\\nLegacy stats are as follows:\\nstatsStart = 1\\ntotalFrames = %%d\\nmissedFrames = %%d\\n"
           "clientCompositionFrames = 9\\n\\ntotalTimelineFrames = 7" %% (total, total // (2 if nodes["%s"] == "100" else 10)))
 elif command == "dumpsys battery":
-    print("Current Battery Service state:\\n  temperature: %%d" %% state["temp"].pop(0) if len(state["temp"]) > 1 else "  temperature: %%d" %% state["temp"][0])
+    print("Current Battery Service state:\\n  AC powered: false\\n  USB powered: %%s\\n  level: 80\\n  temperature: %%d"
+          %% (str(not state.get("unplugged")).lower(), state["temp"].pop(0) if len(state["temp"]) > 1 else state["temp"][0]))
 elif command == "dumpsys thermalservice":
     print("IsStatusOverride: false\\nThermal Status: %%d" %% state.get("status", 0))
 elif command == "dumpsys display":
@@ -101,6 +112,8 @@ ALLOWED = re.compile(rf"getprop [\w.]+|setprop {re.escape(PROP)} '(true|false|)'
                      r"am force-stop com\.android\.settings|am start -W -n com\.android\.settings/\.Settings|"
                      r"dumpsys gfxinfo com\.android\.settings (reset|framestats)|input swipe [\d ]+|"
                      rf"cat ({LIMIT}|{DISK})|echo (50|100|70) > {LIMIT}|echo (kyber|mq-deadline|bfq) > {DISK}|"
+                     rf"cat ({' '.join(RAMP)}|{BOOST})|{' && '.join(rf'echo (?:0|16000) > {p}' for p in RAMP)}|echo [01] > {BOOST}|"
+                     r"dumpsys package com\.android\.settings|wm size|settings get system screen_brightness|"
                      rf"chmod 755 {PROBE} && {PROBE} {PROBE}\.dat 256 2|rm -f {PROBE} {PROBE}\.dat|"
                      rf"settings (get global {BLUR}|put global {BLUR} [01]|delete global {BLUR})|"
                      r"dumpsys SurfaceFlinger --timestats (-clear|-dump -maxlayers 0)|cmd statusbar (expand-notifications|collapse)")  # fmt: skip
@@ -117,7 +130,7 @@ class Measure(unittest.TestCase):
 
     def run_tool(self, *args, props=None, option=("--prop", PROP), **state):
         props = {"ro.product.device": "r8q", "ro.boot.em.model": "SM-G780G", "ro.build.version.incremental": "r8q.0123456789ab", **(props or {})}
-        self.state.write_text(json.dumps({"props": props, "nodes": {LIMIT: "50", DISK: "bfq"}, "settings": {}, "commands": [], "temp": [300], **state}))
+        self.state.write_text(json.dumps({"props": props, "nodes": {LIMIT: "50", DISK: "bfq", BOOST: "N", **dict.fromkeys(RAMP, "0")}, "settings": {}, "commands": [], "temp": [300], **state}))
         r = subprocess.run(
             [sys.executable, "-B", str(ROOT / "tools/measure.py"), "--adb", str(self.adb), "--alias", "r8q-a", "--ambient", "24", *option,
              "--settle", "0", "--cool", "0.3", "--out", str(self.csv), "--yes", *args],
@@ -177,6 +190,47 @@ class Measure(unittest.TestCase):
         code, out = self.run_tool(refuse=True, option=("--option", "io-scheduler"))
         self.assertEqual((code, self.after["nodes"][DISK]), (2, "bfq"))
         self.assertIn("precisa de shell root", out)
+
+    def test_condicoes_do_par(self):
+        code, out = self.run_tool("--pairs", "1", "--repeat", "1", "--cooling", "ventoinha", small=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual({k: v for k, v in self.rows()[0].items() if k in measure.EXTRA},
+                         {"position": "1", "app_version": "17", "resolution": "720x1600", "brightness": "128", "power_source": "usb", "cooling": "ventoinha",
+                          "battery_pct": "80"})  # fmt: skip
+        self.assertEqual([r["position"] for r in self.rows()], ["1", "2"])
+
+    def test_opcao_em_todos_os_nucleos(self):
+        code, out = self.run_tool("--pairs", "1", "--repeat", "1", option=("--option", "cpu-rampup"))
+        self.assertEqual(code, 0, out)
+        writes = [c for c in self.after["commands"] if c.startswith("echo")]
+        self.assertEqual([c.split()[1] for c in writes], ["0", "16000", "0"])
+        self.assertTrue(all(c.count(" > ") == 3 for c in writes))
+        nodes = {LIMIT: "50", DISK: "bfq", BOOST: "N", RAMP[0]: "0", RAMP[1]: "8000", RAMP[2]: "0"}
+        code, out = self.run_tool("--pairs", "1", nodes=nodes, option=("--option", "cpu-rampup"))
+        self.assertEqual(code, 2)
+        self.assertIn("diferente entre os núcleos", out)
+
+    def test_chave_que_o_kernel_mostra_como_letra(self):
+        code, out = self.run_tool("--pairs", "1", "--repeat", "1", option=("--option", "gpu-bw-boost"))
+        self.assertEqual((code, self.after["nodes"][BOOST]), (0, "N"), out)
+        self.assertEqual([c for c in self.after["commands"] if c.startswith("echo")], [f"echo {v} > {BOOST}" for v in "010"])
+
+    def test_referencia_contra_ela_mesma(self):
+        code, out = self.run_tool("--pairs", "3", "--repeat", "1", "--aa", "--first-run", "101", option=("--option", "cpu-rampup"))
+        self.assertEqual(code, 0, out)
+        self.assertEqual({r["profile"] for r in self.rows()}, {"reference", "reference-aa"})
+        self.assertEqual({c.split()[1] for c in self.after["commands"] if c.startswith("echo")}, {"0"})
+        code, out = self.run_tool("--pairs", "5", "--repeat", "2")
+        result = subprocess.run([sys.executable, "-B", str(ROOT / "tools/bench.py"), str(self.csv), "--candidate", "performance", "--goal", "app-start",
+                                 "--aa", "reference-aa"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
+        self.assertEqual(result.returncode, 0, result.stdout.decode())
+        self.assertNotIn("sem par", result.stdout.decode())
+
+    def test_nao_mistura_formatos(self):
+        self.csv.write_text("build_sha,profile\n")
+        code, out = self.run_tool("--pairs", "1", "--repeat", "1")
+        self.assertEqual((code, self.csv.read_text()), (2, "build_sha,profile\n"))
+        self.assertIn("versão antiga", out)
 
     def test_rodada_invalida(self):
         code, out = self.run_tool("--pairs", "1", "--repeat", "1", launch="WARM")
