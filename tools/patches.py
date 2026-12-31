@@ -16,8 +16,8 @@ dependem do que falhou (campo needs).
 
 Um grupo pode exigir outros (requires), que entram junto, e excluir outros
 (conflicts), que não podem estar na árvore. Um perfil é uma lista de grupos. Com
---profile, a árvore tem que ficar só com os grupos dele: para trocar de perfil,
-rode revert antes.
+--profile, a árvore tem que ficar só com os grupos dele. Para trocar de perfil,
+rode revert antes ou use --switch, que devolve à base só os projetos com sobra.
 
 `id` imprime a identidade do conjunto: muda se mudar um grupo, a base de um
 projeto ou o conteúdo de um patch.
@@ -337,6 +337,10 @@ def main():
         if name in ("apply", "id", "groups"):
             s.add_argument("--profile", help="os grupos deste perfil, e só eles")
             s.add_argument("--group", action="append", default=[], help="grupo opcional, além de base e do perfil")
+        if name == "apply":
+            s.add_argument("--switch", action="store_true", help="com --profile, desfaz antes os projetos que têm grupos de outro perfil")
+        if name == "groups":
+            s.add_argument("--in", dest="inside", metavar="PROJETO", help="só os que têm patch neste projeto")
         if name == "id":
             s.add_argument("--extra", type=Path, action="append", default=[], help="outro arquivo que faz parte da identidade")
     args = ap.parse_args()
@@ -367,7 +371,8 @@ def main():
             print(identity(data, groups, args.extra))
             return 0
         if args.cmd == "groups":
-            print(" ".join(name for name in data["groups"] if name in groups - {"base"}))
+            here = {p["group"] for q in data["projects"] if args.inside in (None, q["path"]) for p in q["patches"]}
+            print(" ".join(name for name in data["groups"] if name in (groups & here) - {"base"}))
             return 0
         if args.cmd != "apply":
             groups = set(data["groups"])
@@ -382,6 +387,14 @@ def main():
     failed = 0
     if args.cmd == "revert":  # quem depende sai primeiro
         projects.reverse()
+    if getattr(args, "switch", False) and profile:
+        for project in reversed(projects):
+            try:
+                state, _ = inspect(args.workspace / project["path"], project, base_dir)
+                if any(commit and p["group"] not in groups for p, commit in state):
+                    print(f"OK    {project['path']}: {revert_project(args.workspace, project, data, base_dir)}, para trocar de perfil")
+            except (Error, OSError):
+                pass  # o motivo aparece de novo na aplicação
     for project in projects:
         tree = args.workspace / project["path"]
         # Com perfil, um projeto só de grupos opcionais é visitado para ver se não sobrou um de outro perfil.

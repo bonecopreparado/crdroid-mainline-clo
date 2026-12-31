@@ -132,12 +132,13 @@ def build_sha(device, given):
     if given:
         return given
     name = device.prop("ro.build.version.incremental")
-    found = re.search(r"r8q\.([0-9a-f]{12})(-modificado)?", name)
+    # Commit do repositório e identidade do conjunto de patches: dois perfis do mesmo commit são builds diferentes.
+    found = re.search(r"r8q\.([0-9a-f]{12})(?:\.([0-9a-f]{12}))?(-modificado)?", name)
     if not found:
         raise Failed(f"a build se chama {name!r}, não foi feita por tools/build_rom.sh. Passe --build-sha.")
-    if found.group(2):
+    if found.group(3):
         raise Failed("a build saiu de uma árvore com mudanças sem commit, não dá para dizer o que ela mede. Passe --build-sha se souber.")
-    return found.group(1)
+    return found.group(1) + (found.group(2) or "")
 
 
 def app_start(device, args):

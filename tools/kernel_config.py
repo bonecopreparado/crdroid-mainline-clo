@@ -185,6 +185,8 @@ def check(args):
         if args.variant not in policy.get("variants", {}):
             raise SystemExit(f"variante desconhecida: {args.variant}")
         rules.update(policy["variants"][args.variant])
+    for group in args.group:  # um grupo sem opção própria não tem regra
+        rules.update(policy.get("groups", {}).get(group, {}))
     failures = 0
     for symbol, rule in sorted(rules.items()):
         allowed = rule["allowed"]
@@ -216,6 +218,7 @@ def main():
     chk.add_argument("--config", required=True)
     chk.add_argument("--policy", default=str(Path(__file__).resolve().parent.parent / "research" / "kernel-policy.json"))
     chk.add_argument("--variant", help="aplica também as regras desta variante, como lab")
+    chk.add_argument("--group", action="append", default=[], help="aplica também as regras deste grupo da série")
     chk.add_argument("--verbose", action="store_true")
     chk.set_defaults(func=check)
     args = parser.parse_args()

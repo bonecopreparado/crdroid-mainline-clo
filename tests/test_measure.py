@@ -129,7 +129,7 @@ class Measure(unittest.TestCase):
         self.adb.chmod(0o755)
 
     def run_tool(self, *args, props=None, option=("--prop", PROP), **state):
-        props = {"ro.product.device": "r8q", "ro.boot.em.model": "SM-G780G", "ro.build.version.incremental": "r8q.0123456789ab", **(props or {})}
+        props = {"ro.product.device": "r8q", "ro.boot.em.model": "SM-G780G", "ro.build.version.incremental": "r8q.0123456789ab.fedcba987654", **(props or {})}
         self.state.write_text(json.dumps({"props": props, "nodes": {LIMIT: "50", DISK: "bfq", BOOST: "N", **dict.fromkeys(RAMP, "0")}, "settings": {}, "commands": [], "temp": [300], **state}))
         r = subprocess.run(
             [sys.executable, "-B", str(ROOT / "tools/measure.py"), "--adb", str(self.adb), "--alias", "r8q-a", "--ambient", "24", *option,
@@ -153,7 +153,7 @@ class Measure(unittest.TestCase):
         self.assertEqual(code, 0, out)
         rows = self.rows()
         self.assertEqual([r["profile"] for r in rows[:4]], ["reference", "performance", "performance", "reference"])
-        self.assertEqual({(r["build_sha"], r["refresh_hz"], r["energy_mwh"], r["result"]) for r in rows}, {("0123456789ab", "120", "", "ok")})
+        self.assertEqual({(r["build_sha"], r["refresh_hz"], r["energy_mwh"], r["result"]) for r in rows}, {("0123456789abfedcba987654", "120", "", "ok")})
         self.assertNotIn("R5CN90ABCDE", self.csv.read_text() + out)
         self.assertEqual(self.after["props"][PROP], "")  # volta ao valor original
         result = self.bench("app-start")
