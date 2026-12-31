@@ -1,0 +1,30 @@
+From 35699a146bc38a75ba7662308b1dbe83352a0f64 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:44:34 +0000
+Subject: [PATCH] r8q: Name the Wi-Fi Direct interface
+
+The device announces Wi-Fi Direct. Without a Wi-Fi HAL, the framework takes
+the name of its interface from wifi.direct.interface and falls back to p2p0.
+No driver here creates p2p0, so Wi-Fi Direct could not start.
+
+ath11k has a P2P device on the QCA6390. wpa_supplicant creates it when the
+name is p2p-dev- and the station interface.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/properties/vendor.prop | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
+index 9ccb2d4347888d07e7b7b9cb946ad8f16b340334..98ab1efc156960e6e856902f74696b9f90ab48d1 100644
+--- a/configs/properties/vendor.prop
++++ b/configs/properties/vendor.prop
+@@ -81,5 +81,8 @@ vendor.vibrator.effect.double_click.duration_ms=25
+ vendor.vibrator.effect.pop.duration_ms=8
+ vendor.vibrator.effect.thud.duration_ms=25
+ 
++# Wi-Fi
++wifi.direct.interface=p2p-dev-wlan0
++
+ # ZRAM
+ persist.sys.zram_enabled=1

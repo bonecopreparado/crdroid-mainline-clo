@@ -416,7 +416,20 @@
           "sha256": "b2dc36098640c70cf9e2a66b5ca64bd145f311a874361130d9bcfd15d71d0983"
         },
         {
-          "file": "0018-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0018-r8q-Name-the-Wi-Fi-Direct-interface.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O port anuncia Wi-Fi Direct, mas sem HAL de Wi-Fi o framework procura uma interface p2p0 que nada cria. Agora ele usa o nome que o wpa_supplicant sabe criar sobre a wlan0.",
+          "test": "verificado no código: o ath11k do v7.4 tem interface P2P para o QCA6390, o wpa_supplicant a cria pelo prefixo p2p-dev-, e a política deixa o framework ler a propriedade. No aparelho: abrir Wi-Fi Direct com outro telefone perto e transferir um arquivo.",
+          "revert": "O Wi-Fi Direct volta a falhar ao iniciar. O resto do Wi-Fi não muda.",
+          "sha256": "745f2c55ef2661c3f32a2e0a0ee33fc0a95ac50c9dd581ac73e9d177610189d3"
+        },
+        {
+          "file": "0019-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -430,10 +443,10 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "3c78fb35c97e9f54c6f8e7070e6455450dd07861734619d2b26e6052f2f3e785"
+          "sha256": "28acd4de154123c28f54d68a70de91ca0ec4801c17687a89afb77cc4065188b6"
         },
         {
-          "file": "0019-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "file": "0020-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
           "group": "power-hints",
           "decision": "opcional",
           "origin": {
@@ -443,7 +456,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "af4b7a96a5229ba4cece29e19f5c7097e8b5eb79d8d5132246ac6bc6dafb7dbb"
+          "sha256": "21f1794aed9911a26459c585e4c6d3e17154eeb0979532ae2996728b9a2a1192"
         }
       ]
     },
