@@ -32,7 +32,9 @@ def dtb(points):
     return fixtures.fdt({"soc@0": {"gpu@3d00000": {"opp-table": table}}})
 
 
-class Kernel(unittest.TestCase):
+class Tree(unittest.TestCase):
+    """Uma árvore de kernel, um DTB e uma unidade de mentira. Não tem teste próprio."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -70,6 +72,8 @@ class Kernel(unittest.TestCase):
     def check(self, *args):
         return self.tool("check", "--source", self.kernel, *args)
 
+
+class Kernel(Tree):
     def test_tres_niveis_batem(self):
         code, out = self.inventory("--unit", self.unit((305, 525, 587)))
         self.assertEqual(code, 0, out)
@@ -121,6 +125,14 @@ class Kernel(unittest.TestCase):
                 self.assertIn(f"{mhz} MHz em {level}: bloqueado", out)
         code, out = self.check("--unit", self.unit((305, 525, 587)), "--known")
         self.assertEqual((code, out.count("| bloqueado |")), (1, 7))
+
+    def test_um_ponto_nao_se_documenta_sozinho(self):
+        """Pôr o ponto na tabela, marcado como turbo ou não, não prova a tensão dele."""
+        for extra in ("\t\tturbo-mode;\n", ""):
+            self.write(gpu_opp.DTS, "&gpu_opp_table {\n" + node("opp-905000000", 905, "TURBO_L1", 10944000, 0xF, extra) + "};\n")
+            code, out = self.check("--mhz", 905, "--level", "TURBO_L1")
+            self.assertEqual(code, 1, out)
+            self.assertIn("ninguém documentou a tensão de 905 MHz", out)
 
     def test_ponto_documentado_em_outra_classe(self):
         code, out = self.check("--unit", self.unit((305, 525, 587)), "--mhz", 670, "--level", "NOM_L1")

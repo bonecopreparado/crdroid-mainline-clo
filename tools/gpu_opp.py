@@ -31,15 +31,18 @@ TABLE = "/soc@0/gpu@3d00000/opp-table"
 TZ_SLOTS, GMU_SLOTS = 10, 15  # adreno_tz_start() no r8q; gpu_freqs[16] em a6xx_gmu.h, menos a entrada desligada
 CATALOG, CHIP = "drivers/gpu/drm/msm/adreno/a6xx_catalog.c", "0x06050002"
 CLASSES = range(4)  # bits de opp-supported-hw
+# Os pares de frequência e tensão da Qualcomm para a A650, em kona-v2-gpu.dtsi. São os mesmos nos kernels da
+# Samsung, da OnePlus e da Xiaomi. Só isto conta como prova: um ponto não se documenta por estar no DTS.
+VENDOR = {305_000_000: "LOW_SVS", 400_000_000: "SVS", 441_600_000: "SVS_L0", 490_000_000: "SVS_L1", 525_000_000: "SVS_L2", 587_000_000: "NOM", 670_000_000: "NOM_L1"}
 VENDOR_FUSES = range(5)  # qcom,speed-bin nas tabelas da Samsung, da OnePlus e da Xiaomi
 # O que existe além da tabela da Qualcomm, com o tipo de prova. Nada disto foi medido em um r8q com 7.4.
 KNOWN = (
     (680, "SVS_L1", "configurado: fork da Vanadium antes do patch 0003, f2a772e55741"),
-    (840, "TURBO_L1", "configurado: kernel 4.19 da notkernel-oss para o r8q, com KGSL"),
-    (862, "TURBO_L1", "configurado: o mesmo kernel, em três commits"),
+    (840, "TURBO_L1", "configurado: kernel 4.19 da notkernel-oss para o r8q, com KGSL e nível 278, abaixo do 320 que a Qualcomm usa em 670 MHz"),
+    (862, "TURBO_L1", "configurado: o mesmo kernel, em três commits, com nível 280"),
     (896, "TURBO_L1", "encontrado apenas em relato: 4PDA, página que não abriu daqui"),
     (900, "TURBO_L1", "não encontrado em nenhum código"),
-    (905, "TURBO_L1", "configurado: ROCKNIX, com este driver, em consoles portáteis com SM8250"),
+    (905, "TURBO_L1", "configurado: ROCKNIX, com este driver, em consoles portáteis com SM8250. O nível é o mesmo de 725 a 925 MHz"),
     (925, "TURBO_L1", "configurado: ROCKNIX, idem"),
 )
 
@@ -171,20 +174,17 @@ def examine(source, unit, mhz, level, names):
     if level not in names:
         raise Invalid(f"nível desconhecido: {level}")
     hz, volt = mhz * 10**6, names[level]
-    known = [p for p in source.values() if p["hz"] == hz]
-    documented = [p for p in known if p["volt"] == volt]
     own = class_of(source, unit) if unit and unit.get("gpu") else []
     out = []
-    if documented:
-        rated = [i for i in CLASSES if any(p["mask"] >> i & 1 and not p["turbo"] for p in documented)]
+    if VENDOR.get(hz) == level:
+        rated = [i for i in CLASSES if any(p["hz"] == hz and p["mask"] >> i & 1 and not p["turbo"] for p in source.values())]
         mine = [i for i in own if i in rated]
         out.append(("par de frequência e tensão", "ok", f"a Qualcomm usa {mhz} MHz em {level} nas máscaras {', '.join(f'{1 << i:#x}' for i in rated)}"
                     + ("" if not own else ", e a deste chip é uma delas" if mine else ". Neste chip é overclock")))  # fmt: skip
-    elif known:
-        out.append(("par de frequência e tensão", "bloqueia", f"{mhz} MHz está documentado em {', '.join(sorted({p['level'] for p in known}))}, não em {level}"))
+    elif hz in VENDOR:
+        out.append(("par de frequência e tensão", "bloqueia", f"{mhz} MHz está documentado em {VENDOR[hz]}, não em {level}"))
     else:
-        top = max(p["hz"] for p in source.values()) // 10**6
-        out.append(("par de frequência e tensão", "bloqueia", f"ninguém documentou a tensão de {mhz} MHz. A tabela da Qualcomm para a A650 termina em {top} MHz, e escolher um nível seria chute"))
+        out.append(("par de frequência e tensão", "bloqueia", f"ninguém documentou a tensão de {mhz} MHz. A tabela da Qualcomm para a A650 termina em {max(VENDOR) // 10**6} MHz, e escolher um nível seria chute"))
     levels = (unit or {}).get("levels", {}).get("gfx")
     if levels is None:
         out.append(("nível de tensão neste aparelho", "falta", "leia gfx.lvl com tools/soc_map.py. É a lista que a6xx_gmu_rpmh_arc_index() consulta"))
