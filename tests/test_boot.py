@@ -86,6 +86,24 @@ class Boot(unittest.TestCase):
             change(tree)
             self.refuse(text, fx.boot(tree=tree))
 
+    def test_memoria_do_firmware(self):
+        none = {"no-map": b""}
+        for change, text in (
+            (lambda m: m.clear(), "hipervisor em 0x80000000, .*TIMA em 0xb0100000, imagem do bootloader na tela em 0x9c000000"),
+            (lambda m: m.update(baixa=fx.memory(0x80000000, 0x88300000, **none)), "memória do firmware reservada no DTB: TrustZone em 0x80b00000\n"),
+            (lambda m: m["coprocessadores"].pop("no-map"), "coprocessadores em 0x89200000, CDSP seguro em 0x90400000\n"),
+            (lambda m: m["samsung"].update(status=fx.text("disabled")), "ramoops em 0x9fa00000"),
+        ):
+            tree = fx.dtb_tree()
+            change(tree["reserved-memory"])
+            self.refuse(text, fx.boot(tree=tree))
+
+    def test_memoria_dividida_em_duas_faixas(self):
+        tree = fx.dtb_tree()
+        tree["reserved-memory"].update({"b": fx.memory(0x82000000, 0x88400000, **{"no-map": b""}), "baixa": fx.memory(0x80000000, 0x82000000, **{"no-map": b""})})
+        code, out = self.check(fx.boot(tree=tree))
+        self.assertEqual(code, 0, out)
+
     def test_ramdisk(self):
         self.refuse("LZ4 legado", fx.boot().replace(b"\x02\x21\x4c\x18", b"\x04\x22\x4d\x18"))
         for change, text in (

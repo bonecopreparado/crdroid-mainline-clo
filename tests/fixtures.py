@@ -44,8 +44,16 @@ def fdt(tree):
     return cells(0xD00DFEED, total, start, start + len(body), 40, 17, 16, 0, len(names), len(body)) + b"\0" * 16 + bytes(body) + bytes(names)
 
 
+def memory(start, end, **props):
+    return {"reg": cells(0, start, 0, end - start), **props}
+
+
 def dtb_tree():
     return {
+        "reserved-memory": {
+            "baixa": memory(0x80000000, 0x88400000, **{"no-map": b""}), "coprocessadores": memory(0x89200000, 0x90A00000, **{"no-map": b""}),
+            "tela": memory(0x9C000000, 0x9E400000), "samsung": memory(0x9F000000, 0xB1C00000, **{"no-map": b""}),
+        },
         "compatible": text("samsung,r8q", "qcom,sm8250"), "qcom,msm-id": cells(0x164, 0x20001), "qcom,board-id": cells(8, 0),
         "soc@0": {"compatible": text("simple-bus"), "phandle": cells(1)}, "__symbols__": {"soc": text("/soc@0")},
     }  # fmt: skip

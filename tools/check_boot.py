@@ -29,6 +29,16 @@ CMDLINE_LIMIT = 512
 DTB_ADDR = 0x01F00000
 KERNEL_OFFSET = 0x8000
 FIRST = {"androidboot.hardware": "r8q", "androidboot.boot_devices": "soc@0/1d84000.ufshc"}
+# O que o firmware da Samsung usa, segundo kona.dtsi, kona-sec-memory-common.dtsi e
+# kona-sec-r8q-r00.dtsi do kernel dela (9ac73d6d2540). Se o Linux mapear uma faixa
+# dessas, uma leitura especulativa pode reiniciar o aparelho sem deixar log.
+FIRMWARE_MEMORY = (
+    (0x80000000, 0x80600000, "hipervisor"), (0x80603000, 0x80894000, "XBL, AOP e cmd-db"), (0x80900000, 0x80B00000, "SMEM"),
+    (0x80B00000, 0x88400000, "TrustZone"), (0x89200000, 0x9031C000, "coprocessadores"), (0x90400000, 0x90A00000, "CDSP seguro"),
+    (0x9F000000, 0x9FA00000, "depuração da Samsung"), (0x9FA00000, 0x9FB00000, "ramoops"), (0xA0001000, 0xA0002000, "KASLR"),
+    (0xB0100000, 0xB0200000, "TIMA"),
+)  # fmt: skip
+SPLASH = (0x9C000000, 0x9E400000, "imagem do bootloader na tela")
 LAB_ONLY = re.compile(
     r"^(androidboot\.selinux=permissive|enforcing=0|androidboot\.console=.*|androidboot\.apex\.early_adbd=.*|"
     r"androidboot\.init_fatal_panic=.*|init_on_alloc=0|kasan=.*|nokaslr|module\.sig_enforce=0)$"
@@ -82,6 +92,29 @@ def boot_parts(raw):
     return h, parts, pos
 
 
+def missing_memory(root):
+    """Faixas do firmware que /reserved-memory deixa de fora."""
+    ranges, unmapped = [], []
+    for node in getattr(root.child("reserved-memory"), "children", ()):
+        if node.strings("status") not in ([], ["okay"], ["ok"]):
+            continue
+        reg = node.u32("reg")
+        for a, b, c, d in zip(*(reg[i::4] for i in range(4))):
+            start = a << 32 | b
+            ranges.append((start, start + (c << 32 | d)))
+            if "no-map" in node.props:
+                unmapped.append(ranges[-1])
+
+    def covered(start, end, known):
+        for first, last in sorted(known):
+            if first <= start < last:
+                start = last
+        return start >= end
+
+    lost = [r for r in FIRMWARE_MEMORY if not covered(r[0], r[1], unmapped)] + ([] if covered(*SPLASH[:2], ranges) else [SPLASH])
+    return ", ".join(f"{name} em {start:#x}" for start, _, name in lost)
+
+
 def check_dtb(rep, where, data):
     try:
         root = fdt.parse(data)
@@ -94,6 +127,8 @@ def check_dtb(rep, where, data):
     msm, board = root.u32("qcom,msm-id"), root.u32("qcom,board-id")
     rep.check(msm[:1] == [0x164], f"{where}: qcom,msm-id do SM8250 ({' '.join(map(hex, msm))})")
     rep.check(len(board) == 2, f"{where}: qcom,board-id presente ({' '.join(map(str, board))})")
+    lost = missing_memory(root)
+    rep.check(not lost, f"{where}: memória do firmware reservada no DTB", lost)
 
 
 def unlz4(data):
