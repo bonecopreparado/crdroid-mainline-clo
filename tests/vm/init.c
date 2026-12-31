@@ -6,6 +6,7 @@
  * No fim desliga a VM. Não serve para rodar no aparelho.
  */
 #define _GNU_SOURCE
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/android/binder.h>
@@ -15,8 +16,12 @@
 #include <linux/dma-heap.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
+#include <linux/if_tun.h>
+#include <linux/neighbour.h>
 #include <linux/reboot.h>
+#include <linux/rtnetlink.h>
 #include <linux/userfaultfd.h>
+#include <net/if.h>
 #include <poll.h>
 #include <sched.h>
 #include <signal.h>
@@ -30,6 +35,7 @@
 #include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/reboot.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/swap.h>
 #include <sys/syscall.h>
@@ -860,6 +866,100 @@ static void test_zram(void)
 	put("/sys/block/zram0/reset", "1");
 }
 
+/* Anota (RTM_NEWNEIGH) ou procura (RTM_GETNEIGH) o endereço físico do roteador. */
+static int neighbor(int type, int ifindex, int family, const char *ip)
+{
+	const unsigned char mac[] = { 2, 0, 0, 0, 0, 1 };
+	struct {
+		struct nlmsghdr h;
+		struct ndmsg n;
+		char attrs[64];
+	} req = {
+		.h = { NLMSG_LENGTH(sizeof(req.n)), type, NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_REPLACE, 1, 0 },
+		.n = { .ndm_family = family, .ndm_ifindex = ifindex },
+	};
+	struct rtattr *a = (struct rtattr *)req.attrs;
+	int len = family == AF_INET ? 4 : 16, fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE), rc = -errno;
+	char reply[512];
+
+	a->rta_type = NDA_DST;
+	a->rta_len = RTA_LENGTH(len);
+	inet_pton(family, ip, RTA_DATA(a));
+	req.h.nlmsg_len += RTA_SPACE(len);
+	if (type == RTM_NEWNEIGH) {
+		req.n.ndm_state = NUD_REACHABLE;
+		a = (struct rtattr *)(req.attrs + RTA_SPACE(len));
+		a->rta_type = NDA_LLADDR;
+		a->rta_len = RTA_LENGTH(sizeof(mac));
+		memcpy(RTA_DATA(a), mac, sizeof(mac));
+		req.h.nlmsg_len += RTA_SPACE(sizeof(mac));
+	} else {
+		req.h.nlmsg_flags = NLM_F_REQUEST;
+	}
+	if (fd >= 0 && send(fd, &req, req.h.nlmsg_len, 0) > 0 && recv(fd, reply, sizeof(reply), 0) > 0) {
+		struct nlmsghdr *h = (struct nlmsghdr *)reply;
+
+		rc = h->nlmsg_type == NLMSG_ERROR ? ((struct nlmsgerr *)NLMSG_DATA(h))->error : 0;
+	}
+	close(fd);
+	return rc;
+}
+
+/*
+ * O init do r8q manda guardar o roteador quando o Wi-Fi cai por um instante ao trocar
+ * de banda. O endereço tem de sair quando o Android deixa a rede, ou a rede seguinte
+ * com o mesmo IP herdaria o roteador da anterior.
+ */
+static void test_neighbors(void)
+{
+	static const struct {
+		int family;
+		const char *name, *ip, *evict;
+	} v[] = {
+		{ AF_INET, "base-vizinhos-ipv4", "192.168.77.1", "/proc/sys/net/ipv4/conf/all/arp_evict_nocarrier" },
+		{ AF_INET6, "base-vizinhos-ipv6", "fe80::1", "/proc/sys/net/ipv6/conf/all/ndisc_evict_nocarrier" },
+	};
+	struct ifreq ifr = { .ifr_name = "wtest0", .ifr_flags = IFF_TAP | IFF_NO_PI };
+	int tap = open("/dev/net/tun", O_RDWR | O_CLOEXEC), s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0), on = 1, off = 0;
+	int added[2], found[2][3], index, rc;
+	struct sockaddr_in *in = (struct sockaddr_in *)&ifr.ifr_addr;
+
+	rc = tap < 0 || ioctl(tap, TUNSETIFF, &ifr) ? -errno : 0;
+	in->sin_family = AF_INET;
+	inet_pton(AF_INET, "192.168.77.2", &in->sin_addr);
+	rc = rc ? rc : ioctl(s, SIOCSIFADDR, &ifr) ? -errno : 0;
+	ifr.ifr_flags = IFF_UP;
+	rc = rc ? rc : ioctl(s, SIOCSIFFLAGS, &ifr) ? -errno : 0;
+	index = if_nametoindex("wtest0");
+	for (int keep = 0; keep < 2; keep++) {
+		ioctl(tap, TUNSETCARRIER, &on);
+		usleep(100000);
+		for (int i = 0; i < 2; i++) {
+			put(v[i].evict, keep ? "0" : "1");
+			added[i] = neighbor(RTM_NEWNEIGH, index, v[i].family, v[i].ip);
+		}
+		ioctl(tap, TUNSETCARRIER, &off);
+		/* O kernel avisa a queda por uma fila, em até um segundo. */
+		for (int tries = 30; tries-- && strcmp(get("/sys/class/net/wtest0/operstate"), "down"); usleep(100000))
+			;
+		usleep(100000);
+		for (int i = 0; i < 2; i++)
+			found[i][keep] = neighbor(RTM_GETNEIGH, index, v[i].family, v[i].ip);
+	}
+	/* O stopAllIP() do IpClient faz isto ao sair de uma rede. Lido no Android 15: o do 17 não estava ao alcance. */
+	inet_pton(AF_INET, "0.0.0.0", &in->sin_addr);
+	in->sin_family = AF_INET;
+	ioctl(s, SIOCSIFADDR, &ifr);
+	put("/proc/sys/net/ipv6/conf/wtest0/disable_ipv6", "1");
+	for (int i = 0; i < 2; i++) {
+		found[i][2] = neighbor(RTM_GETNEIGH, index, v[i].family, v[i].ip);
+		CHECK(v[i].name, !rc && !added[i] && found[i][0] == -ENOENT && !found[i][1] && found[i][2] == -ENOENT,
+		      "rc=%d, cadastro=%d, padrão=%d, com o ajuste=%d, fora da rede=%d", rc, added[i], found[i][0], found[i][1], found[i][2]);
+	}
+	close(s);
+	close(tap);
+}
+
 static void test_base_options(const char *cmdline)
 {
 	static const struct {
@@ -880,9 +980,14 @@ static void test_base_options(const char *cmdline)
 		else
 			CHECK(o[i].name, !rc && !strcmp(get(o[i].path), o[i].want), "rc=%d valor=%s", rc, get(o[i].path));
 	}
+	/* O disco do aparelho é UFS. Um loop basta para saber se o kernel tem o escalonador. */
+	put("/sys/block/loop0/queue/scheduler", "kyber");
+	CHECK("base-disco-kyber", strstr(get("/sys/block/loop0/queue/scheduler"), "[kyber]"), "em uso=%d",
+	      !!strstr(get("/sys/block/loop0/queue/scheduler"), "[kyber]"));
 	CHECK("base-mglru", strtoul(get("/sys/kernel/mm/lru_gen/enabled"), NULL, 16) & 1, "%s",
 	      get("/sys/kernel/mm/lru_gen/enabled"));
 	test_zram();
+	test_neighbors();
 }
 
 /* ------------------------------------------------------------ USB gadget */

@@ -6,7 +6,7 @@ O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 373 commi
 
 - Compila com a configuração diária sem nenhum aviso: `Image`, DTB, DTBO e 275 módulos.
 - Dez correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip e a carga passa a respeitar a temperatura da bateria. Um boot que falha agora vai para o recovery, e um recovery com o kernel da Samsung consegue ler o console da última execução.
-- Na VM, o kernel corrigido passa nas 96 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 30 de 92.
+- Na VM, o kernel corrigido passa nas 99 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 30 de 95.
 - O KASLR está ligado na configuração e mesmo assim não funciona neste aparelho, porque o bootloader entrega a semente zerada.
 - **Nenhum kernel deste repositório iniciou em um aparelho.** Quando o resultado vem do autor do commit, o texto diz "o autor relata".
 

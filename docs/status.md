@@ -2,7 +2,7 @@
 
 **Situação em 2026-12-31**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 96 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 67 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 67 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
 **O que não existe:** uma build da ROM e um telefone em que ela tenha iniciado.
 
@@ -139,9 +139,9 @@ Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A at
 | --- | --- | --- |
 | Testes sem rede | 158 testes, 0 falhas | `tests/run.py` |
 | Produto, com e sem os cinco grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
-| Kernel do port na VM | 96 verificações, 0 falhas | `tests/vm/run_vm.py` |
-| O mesmo com KASAN, lockdep, kmemleak e falta de memória | 96 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |
-| Kernel do fork, sem os patches | 92 verificações, **30 falhas** | O mesmo |
+| Kernel do port na VM | 99 verificações, 0 falhas | `tests/vm/run_vm.py` |
+| O mesmo com KASAN, lockdep, kmemleak e falta de memória | 99 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |
+| Kernel do fork, sem os patches | 95 verificações, **30 falhas** | O mesmo |
 | KUnit | 1870 testes, 1862 passam, 8 pulados. Igual ao v7.4 | [kernel-7.4.md](kernel-7.4.md#como-repetir) |
 | DTS contra os schemas, `W=1`, `checkpatch` | Nenhum aviso novo vindo dos patches daqui | [kernel-7.4.md](kernel-7.4.md#avisos-novos-e-antigos) |
 | Duas builds limpas do kernel | Iguais, fora o identificador de build | `tools/compare_builds.py` |
