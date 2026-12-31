@@ -108,6 +108,19 @@
           "test": "testado no host (QEMU): criar e remover um segundo gadget mantém o android0, e o lockdep não reclama. Sem o patch, o android0 some. Os scripts de init atuais não criam nem removem um segundo gadget.",
           "revert": "Quem remover um gadget perde o android0, de onde o Android lê o estado do USB.",
           "sha256": "459fd27f1c3962bf18b5e95f6b3bb3327ed35957e82a2cd27af7587c786abc38"
+        },
+        {
+          "file": "0008-arm64-dts-qcom-sm8250-samsung-r8q-Keep-the-console-w.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O port guardava o log de queda em um mapa diferente do kernel da Samsung. Um recovery com o kernel dela não achava o console e gravava por cima da prova.",
+          "test": "testado no host (QEMU): tests/vm derruba o kernel, lê a memória com o mapa da Samsung e inicia de novo. O console está inteiro nos dois. Com o mapa antigo, só o próprio port o lê. Não testado no aparelho: falta saber se a RAM sobrevive ao caminho até o recovery.",
+          "revert": "Para ler o log de uma queda, só com o recovery ou o Android do próprio port.",
+          "sha256": "ebe3a0e11da69e802b726536d379e6036fec2715d2ddb275baa7b107083de2db"
         }
       ]
     },

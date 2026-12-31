@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """O veredito da VM sai do texto do console. Um defeito não pode passar por falta de quem o leia."""
+import struct
 import sys
 import unittest
 from pathlib import Path
@@ -20,6 +21,9 @@ PHONE = """\
 [    0.000000] KASLR disabled due to lack of seed
 [    2.000000] Kernel panic - not syncing: Oops - BUG: Fatal exception
 [    2.100000] Rebooting in 1 seconds..
+TEST console-no-recovery-da-samsung PASS ok
+TEST log-da-queda PASS ok
+TEST console-da-queda PASS ok
 """
 IRQ = "[    9.0] WARNING: fs/proc/generic.c:742 at remove_proc_entry+0xa4/0x268, CPU#1: init/1\n"
 
@@ -59,6 +63,24 @@ class Judge(unittest.TestCase):
         self.assertEqual(states("queda", PHONE, timed_out=True)["queda"], "FAIL")
         self.assertEqual(states("queda", PHONE.replace("Rebooting", ""))["queda"], "FAIL")
         self.assertEqual(states("queda", "TEST queda FAIL continuou\n" + PHONE)["queda"], "FAIL")
+
+    def test_log_que_some_no_reinicio_reprova(self):
+        for name in run_vm.SAVED:
+            with self.subTest(name):
+                self.assertEqual(states("queda", PHONE.replace(f"TEST {name} PASS ok\n", ""))[name], "FAIL")
+                self.assertEqual(states("queda", PHONE.replace(f"{name} PASS", f"{name} FAIL"))[name], "FAIL")
+
+    def test_console_no_mapa_da_samsung(self):
+        def memory(at, start, size, text, sig=run_vm.RAM_SIG):
+            raw = bytearray(1 << 20)
+            raw[at : at + 12] = struct.pack("<3I", sig, start, size)
+            raw[at + 12 : at + 12 + len(text)] = text
+            return bytes(raw)
+
+        self.assertEqual(run_vm.stock_console(memory(0x40000, 5, 5, b"panic")), b"panic")
+        self.assertEqual(run_vm.stock_console(memory(0x40000, 2, 5, b"icpan")), b"panic", "o anel já deu a volta")
+        for bad in (memory(0x60000, 5, 5, b"panic"), memory(0x40000, 5, 0x40000, b"panic"), memory(0x40000, 6, 5, b"panic"), memory(0x40000, 5, 5, b"panic", 1)):
+            self.assertIsNone(run_vm.stock_console(bad))
 
     def test_semente_zerada_contada_como_entropia_reprova(self):
         self.assertEqual(states("queda", PHONE.replace("ignoring all-zero rng-seed", ""))["semente-zerada"], "FAIL")

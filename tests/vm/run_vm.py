@@ -6,11 +6,12 @@ Precisa de um diretório de saída do Kbuild (O=) já compilado com o .config do
 aparelho mais vm.config. O resultado vale para o código e para a configuração,
 não para o hardware: DTB, drivers Qualcomm e bootloader Samsung ficam de fora.
 
-São três boots em paralelo:
+São três cenários em paralelo:
   funcional   interfaces do Android e recusa de módulos incompatíveis
   protecoes   falhas provocadas pelo LKDTM, com o pseudo-NMI desligado
   queda       a cmdline do aparelho e as sementes zeradas que o bootloader dele entrega;
-              um BUG tem que virar panic e reinício
+              um BUG tem que virar panic e reinício, e o log tem que estar lá no boot seguinte,
+              tanto para o port quanto para um recovery com o kernel da Samsung
 
 Com o fragmento debug.config, os mesmos testes rodam sob KASAN, lockdep e kmemleak e
 ganham a falta de memória provocada. Serve para achar defeito, não para medir.
@@ -32,6 +33,9 @@ import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "tools"))
+import fdt  # noqa: E402
+
 MACHINE = "virt,gic-version=3"
 MODULES = {
     "valido": "CARREGADO",
@@ -39,9 +43,16 @@ MODULES = {
     "crc": "RECUSADO",
     "sem-crc": "RECUSADO",
 }
+RAM_BASE, RAMOOPS = 0x40000000, "/reserved-memory/ramoops@9fa00000"
+# Onde o kernel 4.19 da Samsung procura o console: 256 KiB depois do primeiro registro, também de
+# 256 KiB (kona-sec-memory-common.dtsi). O cabeçalho é o mesmo no 7.4: assinatura, início e tamanho.
+STOCK_CONSOLE, STOCK_SIZE, RAM_SIG = 0x40000, 0x40000, 0x43474244
 # Com a memória negada no meio do registro de uma IRQ, /proc/irq/N nasce incompleto e o v7.4 avisa
 # ao apagar o arquivo que faltou. É do código de upstream e só acontece com a falha provocada.
 FAULT_NOISE = re.compile(r"WARNING: fs/proc/generic\.c:\d+ at remove_proc_entry\b")
+
+
+SAVED = ("console-no-recovery-da-samsung", "log-da-queda", "console-da-queda")
 
 
 def run(cmd, **kw):
@@ -103,6 +114,30 @@ def qemu(args, machine=MACHINE):
     ]  # fmt: skip
 
 
+def add_ramoops(args, dtb):
+    """Copia o ramoops do DTB do aparelho para o da VM e devolve o endereço dele."""
+    source = args.kernel_out / "arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dtb"
+    node = fdt.parse(source.read_bytes()).find(RAMOOPS) if source.exists() else None
+    if node is None:
+        return None
+    run(["fdtput", "-p", "-c", dtb, RAMOOPS])
+    for name, values in (("#address-cells", ["2"]), ("#size-cells", ["2"]), ("ranges", [])):
+        run(["fdtput", "-t", "x", dtb, "/reserved-memory", name, *values])
+    for name, raw in node.props.items():
+        if name != "phandle":
+            run(["fdtput", "-t", "bx", dtb, RAMOOPS, name, *(f"{b:x}" for b in raw)])
+    return node.u32("reg")[1]
+
+
+def stock_console(raw):
+    """O console que o kernel da Samsung acharia nesta memória, ou None."""
+    sig, start, size = struct.unpack_from("<3I", raw, STOCK_CONSOLE)
+    data = raw[STOCK_CONSOLE + 12 : STOCK_CONSOLE + STOCK_SIZE]
+    if sig != RAM_SIG or size > len(data) or start > size:
+        return None
+    return data[start:size] + data[:start]
+
+
 def zero_seeds(args, tmp, image, initramfs, cmdline):
     """Opções do QEMU para um boot com as sementes zeradas, como o bootloader da Samsung as deixa.
 
@@ -117,12 +152,38 @@ def zero_seeds(args, tmp, image, initramfs, cmdline):
               "linux,initrd-end": ("x", ["0", f"{initrd_at + initramfs.stat().st_size:x}"])}  # fmt: skip
     for name, (kind, values) in chosen.items():
         run(["fdtput", "-t", kind, dtb, "/chosen", name, *values])
+    ramoops = add_ramoops(args, dtb)
     # ldr x0, dtb; mov x1, xzr; mov x2, xzr; mov x3, xzr; ldr x4, kernel; br x4
     code = (0x580000C0, 0xAA1F03E1, 0xAA1F03E2, 0xAA1F03E3, 0x58000084, 0xD61F0080)
     stub.write_bytes(struct.pack("<6I2Q", *code, dtb_at, kernel_at))
     files = ((stub, stub_at), (image, kernel_at), (dtb, dtb_at), (initramfs, initrd_at))
     out = [x for path, at in files for x in ("-device", f"loader,file={path},addr={at:#x},force-raw=on")]
-    return [*out, "-device", f"loader,addr={stub_at:#x},cpu-num=0"]
+    return [*out, "-device", f"loader,addr={stub_at:#x},cpu-num=0"], ramoops
+
+
+def start(cmd, timeout):
+    try:
+        r = subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        return r.stdout.decode(errors="replace"), False
+    except subprocess.TimeoutExpired as e:
+        return (e.stdout or b"").decode(errors="replace"), True
+
+
+def crash(args, tmp, image, initramfs, cmdline):
+    """Derruba o kernel, lê a memória como a Samsung leria e inicia de novo com a mesma memória."""
+    ram = tmp / "ram"
+    loaders, ramoops = zero_seeds(args, tmp, image, initramfs, cmdline)
+    cmd = [*qemu(args, f"{MACHINE},memory-backend=ram"), "-object", f"memory-backend-file,id=ram,size=2048M,mem-path={ram},share=on", *loaders]
+    log, timed_out = start(cmd, args.timeout)
+    if ramoops is None:
+        return log + "".join(f"\nTEST {name} SKIP sem o DTB do r8q em --kernel-out" for name in SAVED), timed_out
+    with ram.open("rb") as f:
+        f.seek(ramoops - RAM_BASE)
+        console = stock_console(f.read(1 << 20))
+    ok = console is not None and b"Kernel panic - not syncing" in console
+    detail = "console até o panic" if ok else "nenhum console onde a Samsung procura" if console is None else "console sem o panic"
+    log += f"\nTEST {SAVED[0]} {'PASS' if ok else 'FAIL'} {detail}\n"
+    return log + ("" if timed_out else start(cmd, args.timeout)[0]), timed_out
 
 
 def boot(args, tmp, initramfs, mode):
@@ -137,15 +198,8 @@ def boot(args, tmp, initramfs, mode):
     cmdline = f"{cmdline} console=ttyAMA0 loglevel=7 rdinit=/init{extra}".strip()
     image = args.kernel_out.resolve() / "arch/arm64/boot/Image"
     if mode == "queda":
-        cmd = [*qemu(args), *zero_seeds(args, tmp, image, initramfs, cmdline)]
-    else:
-        cmd = [*qemu(args), "-kernel", image, "-initrd", initramfs, "-append", cmdline]
-    try:
-        r = subprocess.run([str(c) for c in cmd], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, timeout=args.timeout)  # fmt: skip
-        return r.stdout.decode(errors="replace"), False
-    except subprocess.TimeoutExpired as e:
-        return (e.stdout or b"").decode(errors="replace"), True
+        return crash(args, tmp, image, initramfs, cmdline)
+    return start([*qemu(args), "-kernel", image, "-initrd", initramfs, "-append", cmdline], args.timeout)
 
 
 def reported(log, expect_modules):
@@ -166,6 +220,7 @@ def judge(mode, log, timed_out, expect_modules, debug=False):
     kaslr = re.search(r"KASLR (enabled|disabled[^\r\n]*)", log)
     kaslr = kaslr.group(1) if kaslr else "sem resposta"
     if mode == "queda":
+        saved = {r["name"]: r for r in results}
         results = [r for r in results if r["name"] == "queda"]
         if not results:
             ok = not timed_out and "Kernel panic - not syncing" in log and re.search(r"Rebooting in \d+ seconds", log)
@@ -176,6 +231,7 @@ def judge(mode, log, timed_out, expect_modules, debug=False):
         # Não é defeito do kernel: sem semente não há KASLR, e o log tem que dizer isso.
         ok = kaslr == "disabled due to lack of seed"
         results.append({"name": "kaslr-sem-semente", "state": "PASS" if ok else "FAIL", "detail": f"KASLR {kaslr}"})
+        results += [saved.get(name) or {"name": name, "state": "FAIL", "detail": "o log não sobreviveu ao reinício"} for name in SAVED]
         return results
     results = [dict(r, name=f"fim-{mode}") if r["name"] == "fim" else r for r in results]
     if not any(r["name"] == f"fim-{mode}" for r in results):
@@ -211,7 +267,7 @@ def main():
     ap.add_argument("--policy", choices=["minimal", "none"], default="minimal")
     ap.add_argument("--no-modules", dest="modules", action="store_false")
     ap.add_argument("--timeout", type=int, help="segundos por boot; o padrão é 120, ou 900 no kernel de depuração")
-    ap.add_argument("--log", type=pathlib.Path, help="guarda o console dos três boots")
+    ap.add_argument("--log", type=pathlib.Path, help="guarda o console dos três cenários")
     ap.add_argument("--json", type=pathlib.Path, help="guarda os resultados")
     args = ap.parse_args()
     args.debug = "CONFIG_KASAN=y\n" in (args.kernel_out / ".config").read_text()

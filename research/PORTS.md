@@ -130,6 +130,7 @@ Não vêm dos dez forks. As reversões devolvem o comportamento do Linux v7.4.
 | kernel/mainline/sm8250 | `0005` | próprio | O driver só limita a carga se o DTS descrever a bateria. Os valores são os da Samsung para este aparelho: para a 0 e a 50 °C, devagar abaixo de 15 e acima de 42 °C. |
 | kernel/mainline/sm8250 | `0006` | próprio | Se faltasse memória ao criar o gadget USB, o patch do Android liberava o nome do driver duas vezes. É memória do kernel corrompida. |
 | kernel/mainline/sm8250 | `0007` | próprio | Remover um gadget USB apagava o android0 do sistema mesmo quando o removido era outro, e chamava uma função que dorme com um spinlock preso. |
+| kernel/mainline/sm8250 | `0008` | próprio | O port guardava o log de queda em um mapa diferente do kernel da Samsung. Um recovery com o kernel dela não achava o console e gravava por cima da prova. |
 | external/mesa | `0001` (grupo `shader-cache`) | próprio | O Mesa lê o cache do Android com um buffer de 64 KiB e não confere o tamanho devolvido. No modo multifile já corrigido no frameworks/native, um shader maior volta com o conteúdo do anterior. |
 | device/samsung/r8q | `0001` | próprio | O init chamava enable_insecure_debugging() em todo boot: desligava a autorização do ADB, abria root e trocava o estado de boot informado pelo bootloader. |
 | device/samsung/r8q | `0002` | próprio | Console root, adbd antes do /data e selogger ficavam ligados em toda build. Agora dependem de R8Q_LAB_BUILD=true. |

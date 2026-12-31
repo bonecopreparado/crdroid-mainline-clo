@@ -1031,6 +1031,50 @@ static void test_protections(void)
 	put(lkdtm, "CFI_BACKWARD");
 }
 
+/* 1 se algum arquivo do pstore com esse prefixo tem o texto, 0 se nenhum tem, -1 se não há arquivo. */
+static int saved_log(const char *prefix, const char *text)
+{
+	DIR *d = opendir("/sys/fs/pstore");
+	char *buf = malloc(1 << 20), path[300];
+	struct dirent *e;
+	int found = -1;
+
+	while (d && buf && (e = readdir(d))) {
+		size_t size = 0;
+		ssize_t n;
+		int fd;
+
+		if (strncmp(e->d_name, prefix, strlen(prefix)))
+			continue;
+		snprintf(path, sizeof(path), "/sys/fs/pstore/%s", e->d_name);
+		fd = open(path, O_RDONLY | O_CLOEXEC);
+		while (fd >= 0 && (n = read(fd, buf + size, (1 << 20) - size)) > 0)
+			size += n;
+		close(fd);
+		if (found < 1)
+			found = memmem(buf, size, text, strlen(text)) != NULL;
+	}
+	if (d)
+		closedir(d);
+	free(buf);
+	return found;
+}
+
+/* Depois da queda a VM volta com a mesma memória, como o aparelho em um reinício a quente. */
+static int test_crash_log(void)
+{
+	int record, console;
+
+	mount("pstore", "/sys/fs/pstore", "pstore", 0, NULL);
+	record = saved_log("dmesg-ramoops", "kernel BUG at");
+	console = saved_log("console-ramoops", "Kernel panic - not syncing");
+	if (record < 0 && console < 0)
+		return 0;
+	CHECK("log-da-queda", record == 1, "registro do panic %s", record == 1 ? "lido" : record ? "ausente" : "sem o BUG");
+	CHECK("console-da-queda", console == 1, "console %s", console == 1 ? "até o panic" : console ? "ausente" : "sem o panic");
+	return 1;
+}
+
 /* Um BUG no kernel tem que virar panic e reinício, não uma tela congelada. */
 static void test_crash(void)
 {
@@ -1114,7 +1158,8 @@ int main(void)
 		goto out;
 	}
 	if (strstr(cmdline, "r8qvm.modo=queda")) {
-		test_crash();
+		if (!test_crash_log())
+			test_crash();
 		goto out;
 	}
 

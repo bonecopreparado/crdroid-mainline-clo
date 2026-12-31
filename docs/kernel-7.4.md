@@ -5,8 +5,8 @@ O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 373 commi
 **Situação em 2026-12-31**
 
 - Compila com a configuração diária sem nenhum aviso: `Image`, DTB, DTBO e 275 módulos.
-- Sete correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip e a carga passa a respeitar a temperatura da bateria.
-- Na VM, o kernel corrigido passa nas 82 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 26 de 78.
+- Oito correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip, a carga passa a respeitar a temperatura da bateria e o log de uma queda pode ser lido por um recovery com o kernel da Samsung.
+- Na VM, o kernel corrigido passa nas 85 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 28 de 81.
 - O KASLR está ligado na configuração e mesmo assim não funciona neste aparelho, porque o bootloader entrega a semente zerada.
 - **Nenhum kernel deste repositório iniciou em um aparelho.** Quando o resultado vem do autor do commit, o texto diz "o autor relata".
 
@@ -28,6 +28,7 @@ Quando sair a 7.4.1, ela entra em um ramo separado, com os mesmos testes desta p
 | [0003](../patches/kernel/mainline/sm8250/0003-arm64-dts-qcom-sm8250-Restore-the-fused-GPU-operatin.patch) | [`f2a772e557`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/f2a772e557413921c198681a501197773de87efb) dava 680 MHz e tensão menor a toda GPU, sem olhar a classe gravada no chip. O v7.4 e a Samsung param em 525, 587 ou 670 MHz, conforme a classe. | O DTB compilado tem as frequências e as máscaras do v7.4, iguais às da Samsung. |
 | [0004](../patches/kernel/mainline/sm8250/0004-power-supply-max77705-Follow-the-battery-temperature.patch) e [0005](../patches/kernel/mainline/sm8250/0005-arm64-dts-qcom-sm8250-samsung-r8q-Describe-the-batte.patch) | Nada parava a carga pela temperatura da bateria. O sensor está no conversor do PMIC, e o chip de carga não o enxerga. Eram até 3 A a 55 °C ou abaixo de zero. | 24 casos na VM, com o driver real contra um carregador simulado. O fork falha em 18. |
 | [0006](../patches/kernel/mainline/sm8250/0006-usb-gadget-configfs-Do-not-free-the-driver-name-twic.patch) e [0007](../patches/kernel/mainline/sm8250/0007-usb-gadget-android-Remove-the-device-of-the-gadget-t.patch) | Sem memória, criar um gadget USB liberava o mesmo nome duas vezes. Remover um segundo gadget apagava o dispositivo do primeiro, e dormia com um spinlock preso. O boot normal cria um gadget só e não passa por aqui. | Na VM com KASAN, lockdep e falta de memória provocada, o fork gera os avisos e o kernel corrigido não. |
+| [0008](../patches/kernel/mainline/sm8250/0008-arm64-dts-qcom-sm8250-samsung-r8q-Keep-the-console-w.patch) | [`13ee048ddc`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/13ee048ddcaf7956d20c3c93d054954b025f9276) mudou o lugar do console dentro da memória que guarda o log de uma queda. Um recovery com o kernel da Samsung não acha nada ali e grava por cima. | Na VM, o kernel cai, a memória é lida com o mapa da Samsung e o kernel inicia de novo. Com o patch o console aparece inteiro nos dois. Sem ele, só o próprio port o lê. |
 
 A reversão de cada um está em [series.json](../patches/series.json).
 
@@ -244,7 +245,7 @@ Regras para ler esta parte:
 - **Depende de:** a região do ramoops em `dts-memoria` e o watchdog `qcom-wdt` no primeiro estágio.
 - **Risco:** o autor só testou por meio do U-Boot. Com o bootloader da Samsung não se sabe se o log sobrevive.
 - **Decisão:** mantida. Sem ela não há log de uma queda.
-- **Teste:** a VM confere panic e reinício, mas não a memória do ramoops.
+- **Teste:** a VM confere panic, reinício e o log lido no boot seguinte. Se a RAM do aparelho sobrevive à passagem pelo bootloader, só o aparelho diz.
 
 ### SoC
 
@@ -319,8 +320,8 @@ Regras para ler esta parte:
 - **O que faz:** reserva a memória do TrustZone, do hipervisor da Samsung, da tela de início e do ramoops, e torna o DTB aceitável para o bootloader original.
 - **Depende de:** nada.
 - **Risco:** uma região esquecida derruba o SoC no meio do boot, sem log.
-- **Decisão:** mantida.
-- **Teste:** [check_boot.py](../tools/check_boot.py) confere `soc`, `__symbols__`, `msm-id` e o overlay. As regiões não têm como ser testadas sem o aparelho.
+- **Decisão:** mantida, com o patch 0008.
+- **Teste:** [check_boot.py](../tools/check_boot.py) confere `soc`, `__symbols__`, `msm-id`, o overlay e as regiões. Todas as que o DTS da Samsung reserva estão no DTB, com 121 MiB para o TrustZone. O `sm8250-samsung-r8q.dts` do v7.4 original não passa: faltam sete delas, entre elas parte do TrustZone.
 
 #### gpu-opp (2 commits)
 
