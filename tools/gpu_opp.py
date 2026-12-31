@@ -198,7 +198,7 @@ def examine(source, unit, mhz, level, names):
     room = count <= TZ_SLOTS
     out.append(("vagas no TrustZone e na GMU", "ok" if room else "bloqueia", f"{count} pontos. adreno_tz_start() aceita {TZ_SLOTS} no r8q e a GMU {GMU_SLOTS}"
                 + ("" if room else ". Acima disso o driver cai no simple_ondemand")))  # fmt: skip
-    out.append(("relógio da GPU", "falta", "quem programa o PLL é o firmware da GMU. O kernel envia a frequência e não lê a que saiu, então cur_freq não prova nada"))
+    out.append(("relógio da GPU", "falta", "quem programa o PLL é o firmware da GMU, e cur_freq só repete o pedido. Compare com a coluna gpu_real do tools/bench_sustained.py, que vem do contador de ciclos"))
     out.append(("calor", "falta", "meça antes se este aparelho sustenta o ponto atual com tools/bench_sustained.py. O kernel reduz o relógio com a GPU a 85 °C"))
     return out
 

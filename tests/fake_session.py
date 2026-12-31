@@ -10,11 +10,11 @@ import random
 import sys
 from pathlib import Path
 
-COLUMNS = ("cpu7_req cpu7_hw gpu_cur gpu_max batt_dc batt_ua batt_uv batt_pct tz_gpu-top-thermal tz_cpu7-top-thermal cool_devfreq-3d00000.gpu").split()
+COLUMNS = ("cpu7_req cpu7_hw gpu_cur gpu_max batt_dc batt_ua batt_uv batt_pct tz_gpu-top-thermal tz_cpu7-top-thermal cool_devfreq-3d00000.gpu gpu_real gpu_on").split()
 
 
-def raw(seed, minutes=30, cap=60, throttle=600, hot_mhz=490, abort="", ended=True, gap=0):
-    """O texto que o coletor teria gravado."""
+def raw(seed, minutes=30, cap=60, throttle=600, hot_mhz=490, abort="", ended=True, gap=0, real=999):
+    """O texto que o coletor teria gravado. real é quanto do relógio pedido a GPU entrega, por mil."""
     draw, base, end = random.Random(seed), 10**12, minutes * 60
     out, t, now = [f"C {' '.join(COLUMNS)}", f"T {base} 0"], 0.0, 0
     for second in range(end + 1):
@@ -22,7 +22,7 @@ def raw(seed, minutes=30, cap=60, throttle=600, hot_mhz=490, abort="", ended=Tru
         gpu = (hot_mhz if hot else 587) * 10**6
         soc = min(88, 45 + second / 12) * 1000 + draw.randint(-400, 400)
         out.append(f"S {base + second * 10**9} 2841600 {2841600 if second < 900 else 2265600} {gpu} {gpu} {300 + second // 20} -{900000 + gpu // 1000} "
-                   f"4000000 {90 - second // 60} {soc:.0f} {soc - 3000:.0f} {int(hot)}")  # fmt: skip
+                   f"4000000 {90 - second // 60} {soc:.0f} {soc - 3000:.0f} {int(hot)} {gpu * real // 1000} 97")  # fmt: skip
         fps = cap if not hot else cap * hot_mhz / 587
         while now < second + 1:
             t = now

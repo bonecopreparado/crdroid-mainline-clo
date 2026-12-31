@@ -114,7 +114,7 @@ def table(m):
     g = m.get("gpu", {})
     turbo = [p["hz"] / 1e6 for p in g.get("points", []) if p["turbo"]]
     rows.append(("GPU", "firmware da GMU, da tabela que o kernel envia", span(g.get("hz", []), 1e6, "MHz") + (f", {turbo[0]:g} só no laboratório" if turbo else ""),
-                 f"{(g.get('current_hz') or 0) / 1e6 or '-'} MHz", "sem contador independente: cur_freq repete o pedido", f"{(g.get('limit_hz') or 0) / 1e6 or '-'} MHz"))  # fmt: skip
+                 f"{(g.get('current_hz') or 0) / 1e6 or '-'} MHz", "coluna gpu_real do tools/bench_sustained.py: cur_freq só repete o pedido", f"{(g.get('limit_hz') or 0) / 1e6 or '-'} MHz"))  # fmt: skip
     out = ["| " + " | ".join(rows[0]) + " |", "|" + "---|" * len(rows[0]), *("| " + " | ".join(map(str, r)) + " |" for r in rows[1:])]
     if m.get("levels"):
         out += ["", *(f"- Níveis de tensão de {k}.lvl: {', '.join(map(str, v))}" for k, v in m["levels"].items())]

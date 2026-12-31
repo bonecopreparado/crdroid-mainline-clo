@@ -6,6 +6,7 @@ ThermalManagerService e o icc_summary_show() do kernel.
 """
 import os
 import stat
+import struct
 from pathlib import Path
 
 FREQ = {0: (300000, 1804800), 4: (710400, 2419200), 7: (844800, 2841600)}
@@ -39,7 +40,20 @@ def put(root, path, text):
     file.write_text(f"{text}\n")
 
 
-def build(root, battery=310, zones=None, layers=(LAYER,)):
+def gpu_stream(parts):
+    """Fluxo de contadores como o msm_perfcntr.c grava: hora em 19,2 MHz, ordem, zero e ciclos.
+
+    parts: [(MHz, amostras de 50 ms)]. Entre uma parte e outra a GPU desliga e o seq volta a zero."""
+    out, stamp, cycles = b"", 10**9, 10**12
+    for mhz, count in parts:
+        for seq in range(count):
+            out += struct.pack("<QIIQ", stamp, seq, 0, cycles)
+            stamp, cycles = stamp + 960_000, cycles + mhz * 50_000
+        stamp, cycles = stamp + 10**8, 7
+    return out
+
+
+def build(root, battery=310, zones=None, layers=(LAYER,), gpu=((304, 5),)):
     """Monta a árvore e devolve o ambiente para o coletor. O estado do dumpsys fica em estado.json."""
     for first, (low, high) in FREQ.items():
         base = f"/sys/devices/system/cpu/cpufreq/policy{first}"
@@ -71,6 +85,7 @@ def build(root, battery=310, zones=None, layers=(LAYER,)):
     put(root, "/proc/701/stat", "701 (surfaceflinger) S 1 701 0 0 -1 0 0 0 0 0 250 150 0 0 -8 -8 20 0 300")
     put(root, "/proc/sys/kernel/sched_pelt_multiplier", 1)
     put(root, "/sys/module/msm/parameters/bw_boost", "N")
+    (root / "gpu-stream").write_bytes(gpu_stream(gpu))
     tools = root / "bin"
     tools.mkdir()
     for name, text in (("dumpsys", DUMPSYS), ("am", '#!/bin/sh\necho "$@" >> "$FAKE_LOG"\n')):

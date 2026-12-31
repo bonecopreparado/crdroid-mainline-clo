@@ -8,7 +8,7 @@
  *
  * Fica no aparelho, então o cabo pode sair. Escreve linhas na saída padrão, com o relógio
  * CLOCK_MONOTONIC em nanossegundos, o mesmo do SurfaceFlinger:
- *   C <nomes...>                colunas das amostras
+ *   C <nomes...>                colunas das amostras. gpu_real e gpu_on vêm do contador da GPU
  *   S <ns> <valores...>         amostra; "-" é leitura negada ou ausente
  *   F <pedido> <exibido>        quadro que chegou à tela
  *   G <de> <até>                quadros perdidos pela coleta neste intervalo
@@ -30,6 +30,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -181,13 +182,87 @@ static int parse(const char *text, const struct item *it, long long *value)
 	return 1;
 }
 
+/* ----------------------------------------------------- relógio real da GPU */
+
+/*
+ * O cur_freq repete o pedido do kernel, porque quem programa o PLL é o firmware da GMU. O contador
+ * PERF_CP_ALWAYS_COUNT anda um a cada ciclo da GPU, e o kernel 7.4 o entrega em fluxo junto com um
+ * relógio fixo de 19,2 MHz (DRM_MSM_PERFCNTR_CONFIG, em include/uapi/drm/msm_drm.h). A divisão dos
+ * dois é a frequência que saiu de fato. Com a GPU desligada o fluxo para, e volta com seq 0.
+ */
+#define GPU_XO 19200000ULL
+#define GPU_PERIOD_NS 50000000ULL
+struct perfcntr_group { char name[16]; uint32_t nr, pad; uint64_t countables; };
+struct perfcntr_config { uint32_t flags, nr_groups; uint64_t groups, period; uint32_t bufsz_shift, group_stride; };
+struct perfcntr_sample { uint64_t stamp; uint32_t seq, zero; uint64_t cycles; };
+#define PERFCNTR_STREAM 1
+#define PERFCNTR_CONFIG _IOW('d', 0x40 + 0x0e, struct perfcntr_config)
+static int gpu_fd = -1;
+
+static void gpu_open(void)
+{
+	static const uint32_t always_count = 0;
+	struct perfcntr_group group = { .name = "CP", .nr = 1, .countables = (uintptr_t)&always_count };
+	struct perfcntr_config config = { .flags = PERFCNTR_STREAM, .nr_groups = 1, .groups = (uintptr_t)&group,
+					  .period = GPU_PERIOD_NS, .bufsz_shift = 16, .group_stride = sizeof(group) };
+	char full[PATH_MAX];
+	int card;
+
+	if (*root) {	/* no teste, um arquivo com o mesmo formato */
+		snprintf(full, sizeof(full), "%s/gpu-stream", root);
+		gpu_fd = open(full, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+		return;
+	}
+	card = open("/dev/dri/renderD128", O_RDWR | O_CLOEXEC);
+	if (card >= 0)
+		gpu_fd = ioctl(card, PERFCNTR_CONFIG, &config);
+	if (gpu_fd >= 0)
+		fcntl(gpu_fd, F_SETFL, O_NONBLOCK);
+}
+
+/* Média desde a última amostra, só com a GPU ligada, e a parte do tempo em que ela esteve ligada. */
+static void gpu_sample(long long t)
+{
+	static struct perfcntr_sample hold, last;
+	static size_t held;
+	static long long before;
+	uint64_t cycles = 0, ticks = 0;
+	ssize_t n;
+
+	while (gpu_fd >= 0 && (n = read(gpu_fd, (char *)&hold + held, sizeof(hold) - held)) > 0) {
+		held += n;
+		if (held < sizeof(hold))
+			continue;
+		held = 0;
+		if (hold.seq && hold.seq == last.seq + 1 && hold.stamp > last.stamp && hold.cycles >= last.cycles) {
+			cycles += hold.cycles - last.cycles;
+			ticks += hold.stamp - last.stamp;
+		}
+		last = hold;
+	}
+	if (ticks)
+		printf(" %llu", (unsigned long long)(cycles * GPU_XO / ticks));
+	else
+		printf(" -");
+	if (gpu_fd >= 0 && before) {
+		uint64_t share = ticks * 100 / ((t - before) * GPU_XO / NS + 1);
+
+		printf(" %llu", (unsigned long long)(share > 100 ? 100 : share));
+	} else {
+		printf(" -");
+	}
+	before = t;
+}
+
 static void sample(int tick)
 {
 	static char buf[1 << 17];
 	static int from = -1;
 	int i, n = -1;
 
-	printf("S %lld", now());
+	long long t = now();
+
+	printf("S %lld", t);
 	for (i = 0; i < count; i++) {
 		struct item *it = &items[i];
 
@@ -214,6 +289,7 @@ static void sample(int tick)
 			printf(" -");
 	}
 	from = -1;
+	gpu_sample(t);
 	putchar('\n');
 }
 
@@ -542,6 +618,7 @@ int main(int argc, char **argv)
 	add_class("/sys/class/thermal", "thermal_zone", "temp", "tz_");
 	add_class("/sys/class/thermal", "cooling_device", "cur_state", "cool_");
 	open_items();
+	gpu_open();
 	for (i = 1; i < argc - 1; i += 2) {
 		if (!strcmp(argv[i], "--set") && set_option(argv[i + 1])) {
 			printf("A %lld opção %s recusada\nZ %lld\n", now(), argv[i + 1], now());
@@ -551,7 +628,7 @@ int main(int argc, char **argv)
 	printf("C");
 	for (i = 0; i < count; i++)
 		printf(" %s", items[i].name);
-	putchar('\n');
+	printf(" gpu_real gpu_on\n");
 
 	ticks = sf_ticks();
 	begin = next = next_frames = next_status = now();

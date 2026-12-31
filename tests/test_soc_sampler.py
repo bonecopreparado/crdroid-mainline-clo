@@ -48,6 +48,24 @@ class Sampler(unittest.TestCase):
             lines.setdefault(line[:1], []).append(line.split(" ", 1)[1] if " " in line else "")
         return process.returncode, lines, out
 
+    def test_relogio_real_da_gpu(self):
+        """O cur_freq de mentira diz 305 MHz. O contador diz outra coisa, e é ele que vale."""
+        def first(gpu):
+            self.tmp.cleanup()
+            self.tmp = tempfile.TemporaryDirectory()
+            self.root = Path(self.tmp.name)
+            code, lines, out = self.finish(self.start("--seconds", 1, "--interval", 200, gpu=gpu))
+            self.assertEqual(code, 0, out)
+            names = lines["C"][0].split()
+            return [dict(zip(names, line.split()[1:])) for line in lines["S"]]
+
+        rows = first(((587, 11),))
+        self.assertEqual((rows[0]["gpu_real"], rows[0]["gpu_cur"], rows[0]["gpu_on"]), ("587000000", "305000000", "-"))
+        self.assertEqual({(r["gpu_real"], r["gpu_on"]) for r in rows[1:]}, {("-", "0")})  # o fluxo parou: GPU desligada
+        # Duas frequências com um desligamento no meio: a média pesa pelo tempo e o buraco não entra na conta.
+        self.assertEqual(first(((670, 11), (305, 11)))[0]["gpu_real"], "487500000")
+        self.assertEqual(first(((587, 1),))[0]["gpu_real"], "-")  # uma amostra só não dá intervalo
+
     def text(self, path):
         return (self.root / path.lstrip("/")).read_text().strip()
 

@@ -22,6 +22,8 @@ Definições. Um quadro é um que chegou à tela, pelo instante real de exibiç�
   pior janela  o menor FPS em 10 s seguidos
   até limitar  segundos até um dissipador do kernel ou o Android agir. Sem isso até o fim, o valor
                é um limite inferior (censored)
+  GPU medida   ciclos do contador da própria GPU ÷ tempo, só com ela ligada. O relógio pedido não
+               prova nada: quem programa o PLL é o firmware
 A sessão é a unidade da comparação: milhares de quadros da mesma sessão não são testes independentes.
 
 Energia e potência saem do medidor de bateria do telefone, que ninguém conferiu contra um externo.
@@ -200,6 +202,7 @@ def binned(data):
     """Uma linha a cada STEP segundos, só com números."""
     out, frames, end = [], data["frames"], data["seconds"]
     tracks = {"gpu_mhz": [(t, v / 1e6) for t, v in column(data, "gpu_cur")], "gpu_max_mhz": [(t, v / 1e6) for t, v in column(data, "gpu_max")],
+              "gpu_real_mhz": [(t, v / 1e6) for t, v in column(data, "gpu_real")], "gpu_on_pct": column(data, "gpu_on"),
               "cpu7_mhz": [(t, v / 1e3) for t, v in column(data, "cpu7_hw") or column(data, "cpu7_req")],
               "cpu4_mhz": [(t, v / 1e3) for t, v in column(data, "cpu4_hw") or column(data, "cpu4_req")],
               "ddr_mb_s": [(t, v / 1e3) for t, v in column(data, "ddr_peak_kbps")],
@@ -303,7 +306,7 @@ def csv_rows(session):
 
 
 SURFACE, INK, MUTED, GRID, COLORS = "#ffffff", "#191919", "#666666", "#e6e6e6", ("#257de0", "#f47230")
-PANELS = (("fps", "FPS exibidos", "", None), ("frame_p99_ms", "P99 do tempo de quadro", "ms", None), ("gpu_mhz", "Relógio da GPU", "MHz", None),
+PANELS = (("fps", "FPS exibidos", "", None), ("frame_p99_ms", "P99 do tempo de quadro", "ms", None), ("gpu_mhz", "Relógio pedido da GPU", "MHz", None), ("gpu_real_mhz", "Relógio medido da GPU", "MHz", None),
           ("cpu7_mhz", "Relógio do núcleo Prime", "MHz", None), ("gpu_c", "GPU, zona mais quente", "°C", ("limite do kernel", 85)),
           ("batt_c", "Bateria", "°C", ("parada de segurança", 45)))  # fmt: skip
 
@@ -318,7 +321,9 @@ def nice(top):
 def chart(pair, title):
     """SVG com um painel por grandeza e o mesmo eixo de tempo. pair: [(nome, linhas de binned())]."""
     width, height, left, right, top, pad = 860, 118, 64, 150, 84, 42
-    panels = [p for p in PANELS if any(r[p[0]] is not None for _, rows in pair for r in rows)]
+    known = {p[0] for p in PANELS if any(r.get(p[0]) is not None for _, rows in pair for r in rows)}
+    # O pedido só aparece quando não há medida: os dois juntos repetiriam a mesma curva.
+    panels = [p for p in PANELS if p[0] in known and not (p[0] == "gpu_mhz" and "gpu_real_mhz" in known)]
     end = max(rows[-1]["second"] + STEP for _, rows in pair)
     x = lambda s: left + (width - left - right) * s / end  # noqa: E731
     total = top + len(panels) * (height + pad) + 20
@@ -412,12 +417,14 @@ def report(args):
             title = f"{scenario}, par {run}, aparelho {alias}" + (" — DADOS SINTÉTICOS" if fake else "")
             (args.out / name).write_text(chart([(s["profile"], binned(s["data"])) for s in shown], title), encoding="utf-8")
             out += [f"![Par {run}: FPS, tempo de quadro, relógios e temperatura ao longo da sessão]({name})", ""]
-    out += ["## Onde a GPU passou o tempo", "", "| Par | Perfil | MHz e parte das amostras | Prime entregue ÷ pedido |", "|---|---|---|---:|"]
+    out += ["## Onde a GPU passou o tempo", "", "| Par | Perfil | MHz pedidos e parte das amostras | GPU medida ÷ pedida | Prime entregue ÷ pedido |", "|---|---|---|---:|---:|"]
     for s in sessions:
         share = ", ".join(f"{mhz:.0f}: {part:.0f}%" for mhz, part in residency(s["data"], "gpu_cur", 1e6) if part >= 1) or "-"
         asked, got = dict(column(s["data"], "cpu7_req")), dict(column(s["data"], "cpu7_hw"))
         both = [got[t] / asked[t] for t in asked if t in got and asked[t]]
-        out.append(f"| {s['run']} | {s['profile']} | {share} | {f'{100 * sum(both) / len(both):.0f}%' if both else '-'} |")
+        asked, real, on = (dict(column(s["data"], name)) for name in ("gpu_cur", "gpu_real", "gpu_on"))
+        gpu = [real[t] / asked[t] for t in asked if t in real and asked[t] and on.get(t, 0) >= 50]
+        out.append(f"| {s['run']} | {s['profile']} | {share} | " + " | ".join(f"{100 * median(r):.0f}%" if r else "-" for r in (gpu, both)) + " |")
     out += ["", "## Custo da coleta", "", "| Par | Perfil | CPU do coletor | CPU do SurfaceFlinger na sessão |", "|---|---|---:|---:|"]
     for s in sessions:
         cost = s["data"]["cost"]
