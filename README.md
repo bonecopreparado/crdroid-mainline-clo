@@ -1,5 +1,132 @@
 # crDroid no Galaxy S20 FE Snapdragon (r8q) com Linux 7.4
 
-Repositório de integração: manifesto, patches, ferramentas, testes e documentação. Não contém o checkout Android.
+Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel Linux 7.4. **Nenhuma build deste repositório foi iniciada em um aparelho**, e não há ROM pronta para baixar. O que já foi provado, e como, está em [docs/status.md](docs/status.md).
 
-Port experimental e não oficial. Nenhuma build deste repositório foi iniciada em um aparelho.
+- Mira o SM-G780G, o SM-G781B, o SM-G781N e o SM-G7810. Cada um ainda precisa da sua validação.
+- **Não serve para o SM-G780F**, que é Exynos (`r8s`).
+- Os seus dados ficam [sem criptografia](docs/recovery.md#seus-dados-ficam-sem-criptografia). Não use no telefone que guarda o que você não pode expor.
+- Desbloquear o bootloader apaga tudo. Leia [docs/recovery.md](docs/recovery.md) antes de gravar qualquer coisa.
+
+## O que tem aqui
+
+| Pasta | Conteúdo |
+| --- | --- |
+| [manifests](manifests) | Os 33 projetos que o port acrescenta ao crDroid e o manifesto inteiro congelado por SHA |
+| [patches](patches) | 67 correções em 12 projetos. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
+| [tools](tools) | Compilar, conferir imagens, coletar logs, copiar partições e medir |
+| [tests](tests) | Testes sem rede, do produto, do kernel em VM e dos serviços corrigidos |
+| [research](research) | Fontes fixadas, os dez forks comparados, os 373 commits do kernel, firmware e HALs |
+
+O Android, o firmware da Samsung e as imagens **não** entram no repositório.
+
+| Página | Responde |
+| --- | --- |
+| [status.md](docs/status.md) | O que funciona, o que falta e em quais versões |
+| [boot.md](docs/boot.md) | O que o bootloader espera e o que o ZIP grava |
+| [recovery.md](docs/recovery.md) | O que copiar antes, quando parar e como voltar |
+| [diagnosis.md](docs/diagnosis.md) | Por onde começar quando não inicia |
+| [kernel-7.4.md](docs/kernel-7.4.md) | De onde vem cada série do kernel e o que foi corrigido |
+| [hal-matrix.md](docs/hal-matrix.md) | Quem faz cada função e em que estado está |
+| [performance.md](docs/performance.md) | O que já vem ligado, os pacotes opcionais e como medir |
+| [ci.md](docs/ci.md) | O que roda no GitHub e o risco de ter uma máquina de build |
+| [PORTS.md](research/PORTS.md) | Cada commit portado, recusado ou já integrado |
+| [FIRMWARE.md](research/FIRMWARE.md) | Os arquivos fechados, de onde vêm e com que licença |
+
+## Conferir sem compilar
+
+Em um Ubuntu 24.04, sem rede e em menos de um minuto:
+
+```bash
+sudo apt-get install device-tree-compiler lz4
+```
+
+```bash
+python3 tests/run.py
+```
+
+O produto inteiro também pode ser resolvido sem baixar a ROM. Este baixa só makefiles, em commits fixos, e pede `git`, `make`, `g++` e Go:
+
+```bash
+python3 tests/product/run.py ~/r8q-produto
+```
+
+## Compilar
+
+Precisa de Linux x86-64, 64 GB de RAM, 400 GB livres e acesso ao `android.googlesource.com`:
+
+```bash
+sudo apt-get install repo git git-lfs python3 curl zip unzip m4 make gcc flex bison
+```
+
+```bash
+tools/build_rom.sh ~/r8q
+```
+
+O script para no primeiro erro. Depois de corrigir, siga da etapa que falhou:
+
+```bash
+tools/build_rom.sh ~/r8q images rom check report
+```
+
+| Etapa | O que faz |
+| --- | --- |
+| `host` | Confere programas, RAM e disco |
+| `init` | Cria o checkout com o manifesto congelado |
+| `sync` | Baixa os projetos e confere os SHAs |
+| `patch` | Aplica a série. Um conflito para tudo |
+| `product` | Confere o produto, compila a política SELinux e monta o grafo da build |
+| `images` | Kernel, DTBO, boot e recovery |
+| `rom` | O ZIP |
+| `check` | Confere `.config`, módulos, imagens, `super`, HALs e a OTA |
+| `report` | Separa o que pode ser público do que é privado |
+
+| Variável | Efeito |
+| --- | --- |
+| `R8Q_SOURCE=branch` | Usa a ponta da `17.0` em vez do manifesto congelado |
+| `R8Q_VARIANT=user` | Compila `user`. O padrão é `userdebug` |
+| `R8Q_VARIANT=lab` | Abre um console root. Só para [diagnóstico](docs/diagnosis.md#a-variante-de-laboratório) |
+| `R8Q_GROUPS="udfps ims"` | Liga grupos opcionais |
+
+| Grupo | O que muda |
+| --- | --- |
+| `udfps` | Escurece a tela só durante o toque no leitor de digitais |
+| `camera-labels` | Nome e ordem das lentes no app de câmera |
+| `ims` | VoLTE: disponibilidade e áudio da ligação |
+| `shader-cache` | Cache de shaders maior. [Experimento](docs/performance.md#perfis) |
+| `power-hints` | Dicas curtas de CPU. [Experimento](docs/performance.md#perfis) |
+
+O script não publica, não assina com chave sua e não toca em aparelho nenhum. Sem chaves próprias, a ROM sai com a [chave pública de teste](docs/recovery.md#a-assinatura-da-build).
+
+## Patches
+
+Ver o que está aplicado, e desfazer um projeto:
+
+```bash
+tools/patches.py status --workspace ~/r8q
+```
+
+```bash
+tools/patches.py revert --workspace ~/r8q --project external/mesa
+```
+
+Cada patch novo precisa de um arquivo em `patches/<projeto>/` e de uma entrada em `patches/series.json` com origem, decisão, motivo, teste e reversão. Um patch com base trocada, hash diferente ou conflito é recusado, sem aplicação parcial:
+
+```bash
+tools/patches.py check
+```
+
+## Quando algo falhar
+
+Comece por [diagnosis.md](docs/diagnosis.md). O coletor mascara IMEI, número de série e outros dados **antes** de gravar:
+
+```bash
+tools/collect_logs.py --out logs --alias r8q-a
+```
+
+Leia os arquivos antes de enviar, e mande só [o mínimo](docs/diagnosis.md#o-mínimo-para-pedir-ajuda).
+
+## Licença
+
+O que foi escrito aqui é [Apache-2.0](LICENSE). Cada patch segue a licença do projeto que ele altera, por exemplo a GPL-2.0 no kernel.
+
+Este port parte do trabalho da [Vanadium](https://gitlab.com/vanadium-oss/sm8250), do [samsung-sm8250-aosp-mainline](https://github.com/samsung-sm8250-aosp-mainline), do [me-cafebabe-aosp-mainline](https://github.com/me-cafebabe-aosp-mainline), do [LineageOS](https://github.com/LineageOS) e do [crDroid](https://github.com/crdroidandroid). Os problemas daqui não são deles: relate neste repositório.

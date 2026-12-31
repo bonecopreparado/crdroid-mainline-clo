@@ -87,8 +87,8 @@ class BuildRom(unittest.TestCase):
         (self.kit / "manifests/r8q-mainline.xml").write_text("<manifest><!-- r8q --></manifest>")
         (self.kit / "patches/a.patch").write_text("x")
         (self.kit / "patches/series.json").write_text(json.dumps({"projects": [{"path": "kernel/mainline/sm8250"}, {"path": "external/mesa"}]}))
-        compilers = dict.fromkeys(["git-lfs", "m4", "make", "cc", "flex", "bison"], "#!/bin/sh\n")
-        for name, text in {"repo": REPO, "envsetup.sh": ENVSETUP, "soong_ui.bash": SOONG_UI, **compilers}.items():
+        present = dict.fromkeys(["git-lfs", "curl", "zip", "unzip", "m4", "make", "cc", "flex", "bison"], "#!/bin/sh\n")
+        for name, text in {"repo": REPO, "envsetup.sh": ENVSETUP, "soong_ui.bash": SOONG_UI, **present}.items():
             (fakes / name).write_text(text)
             (fakes / name).chmod(0o755)
         self.env = {
