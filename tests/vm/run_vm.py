@@ -31,6 +31,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools"))
@@ -44,15 +45,15 @@ MODULES = {
     "sem-crc": "RECUSADO",
 }
 RAM_BASE, RAMOOPS = 0x40000000, "/reserved-memory/ramoops@9fa00000"
-# Onde o kernel 4.19 da Samsung procura o console: 256 KiB depois do primeiro registro, também de
-# 256 KiB (kona-sec-memory-common.dtsi). O cabeçalho é o mesmo no 7.4: assinatura, início e tamanho.
-STOCK_CONSOLE, STOCK_SIZE, RAM_SIG = 0x40000, 0x40000, 0x43474244
+# O mapa do kernel 4.19 da Samsung (kona-sec-memory-common.dtsi): um registro de panic e o console,
+# com 256 KiB cada. O cabeçalho é o mesmo no 7.4: assinatura, início e tamanho.
+STOCK_DUMP, STOCK_CONSOLE, STOCK_SIZE, RAM_SIG = 0, 0x40000, 0x40000, 0x43474244
 # Com a memória negada no meio do registro de uma IRQ, /proc/irq/N nasce incompleto e o v7.4 avisa
 # ao apagar o arquivo que faltou. É do código de upstream e só acontece com a falha provocada.
 FAULT_NOISE = re.compile(r"WARNING: fs/proc/generic\.c:\d+ at remove_proc_entry\b")
 
 
-SAVED = ("console-no-recovery-da-samsung", "log-da-queda", "console-da-queda")
+SAVED = ("console-no-recovery-da-samsung", "log-no-recovery-da-samsung", "log-da-queda", "console-da-queda")
 
 
 def run(cmd, **kw):
@@ -129,13 +130,21 @@ def add_ramoops(args, dtb):
     return node.u32("reg")[1]
 
 
-def stock_console(raw):
-    """O console que o kernel da Samsung acharia nesta memória, ou None."""
-    sig, start, size = struct.unpack_from("<3I", raw, STOCK_CONSOLE)
-    data = raw[STOCK_CONSOLE + 12 : STOCK_CONSOLE + STOCK_SIZE]
+def stock_zone(raw, at):
+    """O texto que o kernel da Samsung acharia neste ponto da memória, vazio se nenhum."""
+    sig, start, size = struct.unpack_from("<3I", raw, at)
+    data = raw[at + 12 : at + STOCK_SIZE]
     if sig != RAM_SIG or size > len(data) or start > size:
-        return None
-    return data[start:size] + data[:start]
+        return b""
+    text = data[start:size] + data[:start]
+    head = re.match(rb"====\d+\.\d+-C\n", text)
+    if not head:
+        return text
+    try:
+        # O deflate.c dela usa uma janela de 2 KiB. Serve porque a saída inteira fica na memória.
+        return zlib.decompressobj(-11).decompress(text[head.end() :])
+    except zlib.error:
+        return b""
 
 
 def zero_seeds(args, tmp, image, initramfs, cmdline):
@@ -179,10 +188,11 @@ def crash(args, tmp, image, initramfs, cmdline):
         return log + "".join(f"\nTEST {name} SKIP sem o DTB do r8q em --kernel-out" for name in SAVED), timed_out
     with ram.open("rb") as f:
         f.seek(ramoops - RAM_BASE)
-        console = stock_console(f.read(1 << 20))
-    ok = console is not None and b"Kernel panic - not syncing" in console
-    detail = "console até o panic" if ok else "nenhum console onde a Samsung procura" if console is None else "console sem o panic"
-    log += f"\nTEST {SAVED[0]} {'PASS' if ok else 'FAIL'} {detail}\n"
+        raw = f.read(1 << 20)
+    for name, at, text in ((SAVED[0], STOCK_CONSOLE, b"Kernel panic - not syncing"), (SAVED[1], STOCK_DUMP, b"kernel BUG at")):
+        found = stock_zone(raw, at)
+        detail = "tem o panic" if text in found else "não tem o panic" if found else "nada onde a Samsung procura"
+        log += f"\nTEST {name} {'PASS' if text in found else 'FAIL'} {detail}\n"
     return log + ("" if timed_out else start(cmd, args.timeout)[0]), timed_out
 
 

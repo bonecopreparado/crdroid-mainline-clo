@@ -117,10 +117,10 @@
             "kind": "próprio",
             "commits": []
           },
-          "why": "O port guardava o log de queda em um mapa diferente do kernel da Samsung. Um recovery com o kernel dela não achava o console e gravava por cima da prova.",
-          "test": "testado no host (QEMU): tests/vm derruba o kernel, lê a memória com o mapa da Samsung e inicia de novo. O console está inteiro nos dois. Com o mapa antigo, só o próprio port o lê. Não testado no aparelho: falta saber se a RAM sobrevive ao caminho até o recovery.",
-          "revert": "Para ler o log de uma queda, só com o recovery ou o Android do próprio port.",
-          "sha256": "ebe3a0e11da69e802b726536d379e6036fec2715d2ddb275baa7b107083de2db"
+          "why": "O port guardava o console da última execução em um lugar diferente do kernel da Samsung. Um recovery com o kernel dela não o achava e gravava por cima. Quando o aparelho trava sem panic, o console é a única prova.",
+          "test": "testado no host (QEMU): tests/vm derruba o kernel, lê a memória com o mapa da Samsung e inicia de novo. O registro do panic e o console estão inteiros nos dois. Com o mapa antigo, a Samsung só acha o registro. Não testado no aparelho: falta saber se a RAM sobrevive ao caminho até o recovery.",
+          "revert": "O console da última execução só pode ser lido pelo recovery ou pelo Android do próprio port.",
+          "sha256": "4923d889f311a96a6c6ddce72596b5dcb2a6ae496cac0bf3a9287c9888cd5b90"
         }
       ]
     },

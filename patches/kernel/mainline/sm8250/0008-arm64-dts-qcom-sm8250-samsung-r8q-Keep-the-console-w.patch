@@ -1,4 +1,4 @@
-From 92b00c0f7cde59238adbeb3bc4cd33a3be5a8fbb Mon Sep 17 00:00:00 2001
+From d3ee9fe8de8d852f55ac5e8243e0fc6a7fe4b6e5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 14:40:12 +0000
 Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Keep the console where
@@ -7,14 +7,14 @@ Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Keep the console where
 The stock kernel puts a 256 KiB crash record at the start of the ramoops
 region and a 256 KiB console right after it, at 0x40000. This tree moved the
 console to 0x60000. A recovery that runs the stock kernel finds no console
-there, takes the area for its own log and overwrites the log of the crash
-that made somebody open the recovery.
+there, takes the area for its own log and overwrites what the last boot
+left. It still finds the crash record, but only a panic writes one. After a
+hang or a watchdog reset the console is all there is.
 
 Put the console back at 0x40000 with 256 KiB. Both kernels use the same
-header, so either of them can read what the other one left. The first crash
-record already is where the stock kernel reads it. The rest of the region
-goes to a second crash record and to pmsg, which keeps the last lines of
-logcat.
+header, so either of them can read what the other one left. The rest of the
+region goes to a second crash record and to pmsg, which keeps the last lines
+of logcat.
 
 This halves the console history, and there are two crash records instead of
 three.
