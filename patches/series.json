@@ -121,6 +121,32 @@
           "test": "testado no host (QEMU): tests/vm derruba o kernel, lê a memória com o mapa da Samsung e inicia de novo. O registro do panic e o console estão inteiros nos dois. Com o mapa antigo, a Samsung só acha o registro. Não testado no aparelho: falta saber se a RAM sobrevive ao caminho até o recovery.",
           "revert": "O console da última execução só pode ser lido pelo recovery ou pelo Android do próprio port.",
           "sha256": "4923d889f311a96a6c6ddce72596b5dcb2a6ae496cac0bf3a9287c9888cd5b90"
+        },
+        {
+          "file": "0009-power-reset-qcom-pon-Drop-a-reboot-mode-once-it-has-.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O pedido de reinício fica em um registrador do PMIC até alguém apagar. O kernel da Samsung grava um valor em todo reinício, este não. Se o bootloader não apagar sozinho, o aparelho volta ao recovery para sempre.",
+          "test": "testado no host (QEMU): tests/vm deixa um pedido de recovery em um PMIC virtual, e o driver o apaga no boot. Os outros valores ficam como estão. No aparelho: dmesg diz clearing mode-recovery se o bootloader não apaga.",
+          "revert": "Reverta junto com o patch 0010. Sem este, um pedido de recovery pode não ter fim.",
+          "sha256": "54916810e91c62f64de5aa45645f2d5ea264d2e043c53f3b8779ed095383466d"
+        },
+        {
+          "file": "0010-arm64-dts-qcom-sm8250-samsung-r8q-Pass-the-reboot-mo.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O DTS não dizia como pedir o recovery ao bootloader, e o pedido se perdia. Quando o init do Android desiste, o aparelho reiniciava na mesma falha sem parar, e cada volta apagava o log da anterior.",
+          "test": "testado no host (QEMU): com o DTB do aparelho e um PMIC virtual, reiniciar para o recovery grava 1 nos bits que o kernel da Samsung usa. Sem o patch, nada é gravado. Não testado no aparelho.",
+          "revert": "Um erro fatal do init volta a virar reinício infinito. adb reboot recovery continua deixando o recado na misc.",
+          "sha256": "1cf37ee2ae60b6c640b356e452a24466cf1218b4042c5ddb5aaa721f787c0c24"
         }
       ]
     },

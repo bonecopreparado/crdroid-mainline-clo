@@ -15,6 +15,7 @@
 #include <linux/dma-heap.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
+#include <linux/reboot.h>
 #include <linux/userfaultfd.h>
 #include <poll.h>
 #include <sched.h>
@@ -515,7 +516,7 @@ static void chg_expect(const char *name, const char *temp, int irq, struct chg_s
 	      temp, now.mode, now.ma, now.mv, want.mode, want.ma, want.mv);
 }
 
-static int chg_insmod(const char *path, const char *params)
+static int insmod(const char *path, const char *params)
 {
 	int fd = open(path, O_RDONLY | O_CLOEXEC);
 	int rc = syscall(__NR_finit_module, fd, params, 0) ? -errno : 0;
@@ -526,10 +527,10 @@ static int chg_insmod(const char *path, const char *params)
 
 static int chg_start(const char *params)
 {
-	int rc = chg_insmod("/chg/fake_charger.ko", params);
+	int rc = insmod("/chg/fake_charger.ko", params);
 
 	if (!rc)
-		rc = chg_insmod("/chg/max77705_charger.ko", "");
+		rc = insmod("/chg/max77705_charger.ko", "");
 	chg_fd = open("/dev/i2c-9", O_RDWR | O_CLOEXEC);
 	if (!rc && ioctl(chg_fd, I2C_SLAVE_FORCE, 0x69))
 		rc = -errno;
@@ -1089,6 +1090,18 @@ static void test_crash(void)
 	result("queda", "FAIL", "o kernel continuou depois de um BUG");
 }
 
+/* O init do Android sai assim quando desiste, sem deixar recado na misc. */
+static void restart_to_recovery(void)
+{
+	/* Um kernel que seguiu depois do BUG pode travar no meio do reinício normal. */
+	if (!fork()) {
+		sleep(10);
+		_exit(put("/proc/sysrq-trigger", "b"));
+	}
+	sync();
+	syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2, LINUX_REBOOT_CMD_RESTART2, "recovery");
+}
+
 /* ------------------------------------------------------ troca de raiz */
 
 /*
@@ -1158,9 +1171,10 @@ int main(void)
 		goto out;
 	}
 	if (strstr(cmdline, "r8qvm.modo=queda")) {
+		insmod("/pmic/fake_pmic.ko", "");
 		if (!test_crash_log())
 			test_crash();
-		goto out;
+		restart_to_recovery();
 	}
 
 	have_policy = !load_policy();

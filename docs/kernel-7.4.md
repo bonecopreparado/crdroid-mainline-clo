@@ -5,8 +5,8 @@ O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 373 commi
 **Situação em 2026-12-31**
 
 - Compila com a configuração diária sem nenhum aviso: `Image`, DTB, DTBO e 275 módulos.
-- Oito correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip, a carga passa a respeitar a temperatura da bateria e um recovery com o kernel da Samsung consegue ler o console da última execução.
-- Na VM, o kernel corrigido passa nas 86 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 28 de 82.
+- Dez correções deste repositório entram por cima do fork. Módulo de outra build volta a ser recusado, a GPU volta à tabela gravada em cada chip e a carga passa a respeitar a temperatura da bateria. Um boot que falha agora vai para o recovery, e um recovery com o kernel da Samsung consegue ler o console da última execução.
+- Na VM, o kernel corrigido passa nas 88 verificações, inclusive compilado com KASAN e lockdep. O fork original falha em 30 de 84.
 - O KASLR está ligado na configuração e mesmo assim não funciona neste aparelho, porque o bootloader entrega a semente zerada.
 - **Nenhum kernel deste repositório iniciou em um aparelho.** Quando o resultado vem do autor do commit, o texto diz "o autor relata".
 
@@ -29,6 +29,7 @@ Quando sair a 7.4.1, ela entra em um ramo separado, com os mesmos testes desta p
 | [0004](../patches/kernel/mainline/sm8250/0004-power-supply-max77705-Follow-the-battery-temperature.patch) e [0005](../patches/kernel/mainline/sm8250/0005-arm64-dts-qcom-sm8250-samsung-r8q-Describe-the-batte.patch) | Nada parava a carga pela temperatura da bateria. O sensor está no conversor do PMIC, e o chip de carga não o enxerga. Eram até 3 A a 55 °C ou abaixo de zero. | 24 casos na VM, com o driver real contra um carregador simulado. O fork falha em 18. |
 | [0006](../patches/kernel/mainline/sm8250/0006-usb-gadget-configfs-Do-not-free-the-driver-name-twic.patch) e [0007](../patches/kernel/mainline/sm8250/0007-usb-gadget-android-Remove-the-device-of-the-gadget-t.patch) | Sem memória, criar um gadget USB liberava o mesmo nome duas vezes. Remover um segundo gadget apagava o dispositivo do primeiro, e dormia com um spinlock preso. O boot normal cria um gadget só e não passa por aqui. | Na VM com KASAN, lockdep e falta de memória provocada, o fork gera os avisos e o kernel corrigido não. |
 | [0008](../patches/kernel/mainline/sm8250/0008-arm64-dts-qcom-sm8250-samsung-r8q-Keep-the-console-w.patch) | [`13ee048ddc`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/13ee048ddcaf7956d20c3c93d054954b025f9276) mudou o lugar do console na memória que sobrevive a um reinício. Um recovery com o kernel da Samsung não o acha e grava por cima. O registro de um panic ele ainda lê, mas uma trava sem panic só deixa o console. | Na VM, o kernel cai, a memória é lida com o mapa da Samsung e o kernel inicia de novo. Com o patch, o registro e o console aparecem inteiros nos dois. Sem ele, a Samsung só acha o registro. |
+| [0009](../patches/kernel/mainline/sm8250/0009-power-reset-qcom-pon-Drop-a-reboot-mode-once-it-has-.patch) e [0010](../patches/kernel/mainline/sm8250/0010-arm64-dts-qcom-sm8250-samsung-r8q-Pass-the-reboot-mo.patch) | O DTS não dizia como pedir o recovery ao bootloader, e o pedido se perdia. Quando o `init` do Android desiste, o aparelho reiniciava na mesma falha sem parar, e cada volta apagava o log da anterior. | Na VM, com o DTB do aparelho e um PMIC simulado, reiniciar para o recovery grava o valor que o kernel da Samsung usa, no mesmo registrador. O boot seguinte apaga o pedido, e o aparelho não fica preso no recovery. Sem o patch, nada é gravado. |
 
 A reversão de cada um está em [series.json](../patches/series.json).
 
@@ -244,8 +245,8 @@ Regras para ler esta parte:
 - **O que faz:** reinício a quente depois de um panic, para a memória do ramoops sobreviver.
 - **Depende de:** a região do ramoops em `dts-memoria` e o watchdog `qcom-wdt` no primeiro estágio.
 - **Risco:** o autor só testou por meio do U-Boot. Com o bootloader da Samsung não se sabe se o log sobrevive.
-- **Decisão:** mantida. Sem ela não há log de uma queda.
-- **Teste:** a VM confere panic, reinício e o log lido no boot seguinte. Se a RAM do aparelho sobrevive à passagem pelo bootloader, só o aparelho diz.
+- **Decisão:** mantida, com os patches 0009 e 0010. Sem ela não há log de uma queda.
+- **Teste:** a VM confere panic, reinício, o log lido no boot seguinte e o pedido de recovery no registrador do PMIC. Se a RAM do aparelho sobrevive à passagem pelo bootloader, e se ele obedece ao pedido, só o aparelho diz.
 
 ### SoC
 

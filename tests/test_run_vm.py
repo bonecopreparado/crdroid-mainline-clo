@@ -26,6 +26,8 @@ TEST console-no-recovery-da-samsung PASS ok
 TEST log-no-recovery-da-samsung PASS ok
 TEST log-da-queda PASS ok
 TEST console-da-queda PASS ok
+TEST pedido-de-recovery-usado-uma-vez PASS ok
+TEST pedido-de-recovery-chega-ao-bootloader PASS ok
 """
 IRQ = "[    9.0] WARNING: fs/proc/generic.c:742 at remove_proc_entry+0xa4/0x268, CPU#1: init/1\n"
 
@@ -66,8 +68,8 @@ class Judge(unittest.TestCase):
         self.assertEqual(states("queda", PHONE.replace("Rebooting", ""))["queda"], "FAIL")
         self.assertEqual(states("queda", "TEST queda FAIL continuou\n" + PHONE)["queda"], "FAIL")
 
-    def test_log_que_some_no_reinicio_reprova(self):
-        for name in run_vm.SAVED:
+    def test_log_ou_pedido_que_some_no_reinicio_reprova(self):
+        for name in run_vm.SAVED + run_vm.RESTART:
             with self.subTest(name):
                 self.assertEqual(states("queda", PHONE.replace(f"TEST {name} PASS ok\n", ""))[name], "FAIL")
                 self.assertEqual(states("queda", PHONE.replace(f"{name} PASS", f"{name} FAIL"))[name], "FAIL")

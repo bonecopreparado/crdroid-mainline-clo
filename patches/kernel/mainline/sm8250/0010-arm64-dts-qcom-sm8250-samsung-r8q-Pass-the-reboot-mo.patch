@@ -1,0 +1,40 @@
+From 489b0d32021e52a5f6f21cee2e549669e8560ca1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:05:32 +0000
+Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Pass the reboot mode to
+ the bootloader
+
+Android asks for recovery with the restart command, but the board has no
+reboot modes, so the request was dropped. "adb reboot recovery" also leaves
+a message in the misc partition. The init process does not when it gives up:
+the phone restarts into the same failure, over and over, and each start
+overwrites the console that ramoops kept from the one before.
+
+The stock kernel passes the mode in the same PMIC register, with the same
+shift, and uses 1 for recovery and 2 for the bootloader. So do the other
+SM8250 boards. Add both.
+
+Not tested on the phone yet.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index 5046845ea3a1e40a24cca7a58c299c9573f1d034..99769069761b444419f34ffd7ff535385fd83b21 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -652,6 +652,12 @@ wifi@0 {
+ 	};
+ };
+ 
++/* The values the stock kernel leaves for the stock bootloader */
++&pon {
++	mode-bootloader = <0x2>;
++	mode-recovery = <0x1>;
++};
++
+ / {
+ 	qca6390_pmu: qca6390-pmu {
+ 		compatible = "qcom,qca6390-pmu";

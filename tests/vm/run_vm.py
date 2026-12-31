@@ -11,7 +11,8 @@ São três cenários em paralelo:
   protecoes   falhas provocadas pelo LKDTM, com o pseudo-NMI desligado
   queda       a cmdline do aparelho e as sementes zeradas que o bootloader dele entrega;
               um BUG tem que virar panic e reinício, e o log tem que estar lá no boot seguinte,
-              tanto para o port quanto para um recovery com o kernel da Samsung
+              tanto para o port quanto para um recovery com o kernel da Samsung.
+              Depois, um pedido de recovery tem que chegar ao registrador que o bootloader lê
 
 Com o fragmento debug.config, os mesmos testes rodam sob KASAN, lockdep e kmemleak e
 ganham a falta de memória provocada. Serve para achar defeito, não para medir.
@@ -48,12 +49,17 @@ RAM_BASE, RAMOOPS = 0x40000000, "/reserved-memory/ramoops@9fa00000"
 # O mapa do kernel 4.19 da Samsung (kona-sec-memory-common.dtsi): um registro de panic e o console,
 # com 256 KiB cada. O cabeçalho é o mesmo no 7.4: assinatura, início e tamanho.
 STOCK_DUMP, STOCK_CONSOLE, STOCK_SIZE, RAM_SIG = 0, 0x40000, 0x40000, 0x43474244
+# O registrador do PMIC em que o kernel da Samsung deixa o pedido para o bootloader e os valores
+# dela (qpnp_pon_set_restart_reason e sec_debug.h), já deslocados para os bits 7:1.
+PMIC, PMIC_RAM, PON_REASON = "/soc@0/spmi@c440000/pmic@0", 0x9FB00000, 0x88F
+STOCK_RECOVERY, STOCK_NORMAL = 0x01 << 1, 0x14 << 1
 # Com a memória negada no meio do registro de uma IRQ, /proc/irq/N nasce incompleto e o v7.4 avisa
 # ao apagar o arquivo que faltou. É do código de upstream e só acontece com a falha provocada.
 FAULT_NOISE = re.compile(r"WARNING: fs/proc/generic\.c:\d+ at remove_proc_entry\b")
 
 
 SAVED = ("console-no-recovery-da-samsung", "log-no-recovery-da-samsung", "log-da-queda", "console-da-queda")
+RESTART = ("pedido-de-recovery-usado-uma-vez", "pedido-de-recovery-chega-ao-bootloader")
 
 
 def run(cmd, **kw):
@@ -103,6 +109,8 @@ def build_initramfs(tmp, args):
             fake = build_module(tmp, args, "charger") / "fake_charger.ko"
             entries.append(("chg", 0o40755, b""))
             entries += [(f"chg/{ko.name}", 0o100644, ko.read_bytes()) for ko in (driver, fake)]
+        pmic = build_module(tmp, args, "pmic") / "fake_pmic.ko"
+        entries += [("pmic", 0o40755, b""), ("pmic/fake_pmic.ko", 0o100644, pmic.read_bytes())]
     path = tmp / "initramfs.cpio"
     path.write_bytes(cpio(entries))
     return path
@@ -115,19 +123,29 @@ def qemu(args, machine=MACHINE):
     ]  # fmt: skip
 
 
-def add_ramoops(args, dtb):
-    """Copia o ramoops do DTB do aparelho para o da VM e devolve o endereço dele."""
-    source = args.kernel_out / "arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dtb"
-    node = fdt.parse(source.read_bytes()).find(RAMOOPS) if source.exists() else None
-    if node is None:
-        return None
-    run(["fdtput", "-p", "-c", dtb, RAMOOPS])
-    for name, values in (("#address-cells", ["2"]), ("#size-cells", ["2"]), ("ranges", [])):
-        run(["fdtput", "-t", "x", dtb, "/reserved-memory", name, *values])
-    for name, raw in node.props.items():
+def put_node(dtb, path, props):
+    """Cria o nó com estas propriedades, em bytes. O phandle do outro DTB não vale neste."""
+    run(["fdtput", "-p", "-c", dtb, path])
+    for name, raw in props.items():
         if name != "phandle":
-            run(["fdtput", "-t", "bx", dtb, RAMOOPS, name, *(f"{b:x}" for b in raw)])
-    return node.u32("reg")[1]
+            run(["fdtput", "-t", "bx", dtb, path, name, *(f"{b:x}" for b in raw)])
+
+
+def add_phone(args, dtb):
+    """Copia o ramoops e o PMIC do DTB do aparelho para o da VM e devolve o endereço do ramoops."""
+    source = args.kernel_out / "arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dtb"
+    phone = fdt.parse(source.read_bytes()) if source.exists() else None
+    ramoops, pmic = (phone and phone.find(path) for path in (RAMOOPS, PMIC))
+    if ramoops is None or pmic is None:
+        return None
+    cells, area = {"#address-cells": bytes([0, 0, 0, 2])}, struct.pack(">4I", 0, PMIC_RAM, 0, 0x10000)
+    put_node(dtb, "/reserved-memory", {**cells, "#size-cells": bytes([0, 0, 0, 2]), "ranges": b""})
+    put_node(dtb, RAMOOPS, ramoops.props)
+    put_node(dtb, f"/reserved-memory/pmic@{PMIC_RAM:x}", {"reg": area, "no-map": b""})
+    put_node(dtb, "/spmi", {**cells, "#size-cells": bytes(4), "compatible": b"r8qvm,fake-spmi\0", "reg": area})
+    put_node(dtb, "/spmi/pmic@0", pmic.props)
+    put_node(dtb, "/spmi/pmic@0/pon@800", pmic.child("pon@800").props)
+    return ramoops.u32("reg")[1]
 
 
 def stock_zone(raw, at):
@@ -161,7 +179,7 @@ def zero_seeds(args, tmp, image, initramfs, cmdline):
               "linux,initrd-end": ("x", ["0", f"{initrd_at + initramfs.stat().st_size:x}"])}  # fmt: skip
     for name, (kind, values) in chosen.items():
         run(["fdtput", "-t", kind, dtb, "/chosen", name, *values])
-    ramoops = add_ramoops(args, dtb)
+    ramoops = add_phone(args, dtb)
     # ldr x0, dtb; mov x1, xzr; mov x2, xzr; mov x3, xzr; ldr x4, kernel; br x4
     code = (0x580000C0, 0xAA1F03E1, 0xAA1F03E2, 0xAA1F03E3, 0x58000084, 0xD61F0080)
     stub.write_bytes(struct.pack("<6I2Q", *code, dtb_at, kernel_at))
@@ -183,9 +201,19 @@ def crash(args, tmp, image, initramfs, cmdline):
     ram = tmp / "ram"
     loaders, ramoops = zero_seeds(args, tmp, image, initramfs, cmdline)
     cmd = [*qemu(args, f"{MACHINE},memory-backend=ram"), "-object", f"memory-backend-file,id=ram,size=2048M,mem-path={ram},share=on", *loaders]
+    ram.touch()
+    os.truncate(ram, 2048 << 20)
+
+    def reason(value=None):
+        """Lê o pedido que está no PMIC, ou deixa um como se fosse do boot anterior."""
+        with ram.open("r+b", buffering=0) as f:
+            f.seek(PMIC_RAM - RAM_BASE + PON_REASON)
+            return f.read(1)[0] if value is None else f.write(bytes([value]))
+
+    reason(STOCK_RECOVERY)
     log, timed_out = start(cmd, args.timeout)
     if ramoops is None:
-        return log + "".join(f"\nTEST {name} SKIP sem o DTB do r8q em --kernel-out" for name in SAVED), timed_out
+        return log + "".join(f"\nTEST {name} SKIP sem o DTB do r8q em --kernel-out" for name in SAVED + RESTART), timed_out
     with ram.open("rb") as f:
         f.seek(ramoops - RAM_BASE)
         raw = f.read(1 << 20)
@@ -193,7 +221,15 @@ def crash(args, tmp, image, initramfs, cmdline):
         found = stock_zone(raw, at)
         detail = "tem o panic" if text in found else "não tem o panic" if found else "nada onde a Samsung procura"
         log += f"\nTEST {name} {'PASS' if text in found else 'FAIL'} {detail}\n"
-    return log + ("" if timed_out else start(cmd, args.timeout)[0]), timed_out
+    if timed_out:
+        return log, timed_out
+    left = reason()
+    reason(STOCK_NORMAL)
+    log += start(cmd, args.timeout)[0]
+    for name, value, want in ((RESTART[0], left, 0), (RESTART[1], reason(), STOCK_RECOVERY)):
+        state = "SKIP" if not args.modules else "PASS" if value == want else "FAIL"
+        log += f"\nTEST {name} {state} registrador {value:#04x}, esperado {want:#04x}\n"
+    return log, timed_out
 
 
 def boot(args, tmp, initramfs, mode):
@@ -241,7 +277,7 @@ def judge(mode, log, timed_out, expect_modules, debug=False):
         # Não é defeito do kernel: sem semente não há KASLR, e o log tem que dizer isso.
         ok = kaslr == "disabled due to lack of seed"
         results.append({"name": "kaslr-sem-semente", "state": "PASS" if ok else "FAIL", "detail": f"KASLR {kaslr}"})
-        results += [saved.get(name) or {"name": name, "state": "FAIL", "detail": "o log não sobreviveu ao reinício"} for name in SAVED]
+        results += [saved.get(name) or {"name": name, "state": "FAIL", "detail": "sem resposta depois do reinício"} for name in SAVED + RESTART]
         return results
     results = [dict(r, name=f"fim-{mode}") if r["name"] == "fim" else r for r in results]
     if not any(r["name"] == f"fim-{mode}" for r in results):

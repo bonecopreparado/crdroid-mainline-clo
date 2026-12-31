@@ -1,0 +1,66 @@
+From 65bfbe7123c2e727d5323b1b979107931a073573 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:05:32 +0000
+Subject: [PATCH] power: reset: qcom-pon: Drop a reboot mode once it has been
+ used
+
+A plain restart does not write a reason, so the register keeps the mode of
+the last restart unless the bootloader clears it. The stock kernel of the
+Galaxy S20 FE writes a reason on every restart, so nothing tells whether its
+bootloader does. If it does not, a phone that was once sent to recovery goes
+back there on every restart.
+
+Clear the mode when this boot was started with it. Leave every other value
+alone, since those belong to the bootloader. The message in the log also
+tells whether the bootloader clears the register by itself.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/power/reset/qcom-pon.c | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/drivers/power/reset/qcom-pon.c b/drivers/power/reset/qcom-pon.c
+index 112d1bcefedf52c63275caa5362e9c667804cb39..7cba6426e4d2d51a7c44e92a381a881ec1c33e13 100644
+--- a/drivers/power/reset/qcom-pon.c
++++ b/drivers/power/reset/qcom-pon.c
+@@ -44,6 +44,32 @@ static int qcom_pon_reboot_mode_write(struct reboot_mode_driver *reboot,
+ 	return ret;
+ }
+ 
++/*
++ * A plain restart does not touch the register, and not every bootloader clears
++ * it. Drop the mode that this boot has used, or the device goes back there on
++ * every restart. Other values belong to the bootloader.
++ */
++static void qcom_pon_clear_used_mode(struct qcom_pon *pon)
++{
++	static const char * const modes[] = { "mode-bootloader", "mode-recovery" };
++	unsigned int val;
++	u32 magic;
++	int i;
++
++	if (regmap_read(pon->regmap, PON_SOFT_RB_SPARE, &val))
++		return;
++
++	for (i = 0; i < ARRAY_SIZE(modes); i++) {
++		if (device_property_read_u32(pon->dev, modes[i], &magic) ||
++		    magic != val >> pon->reason_shift)
++			continue;
++
++		dev_info(pon->dev, "clearing %s, left by the last restart\n", modes[i]);
++		qcom_pon_reboot_mode_write(&pon->reboot_mode, 0);
++		return;
++	}
++}
++
+ static int qcom_pon_probe(struct platform_device *pdev)
+ {
+ 	struct regmap_config qcom_pon_regmap_config = {
+@@ -92,6 +118,7 @@ static int qcom_pon_probe(struct platform_device *pdev)
+ 			dev_err(&pdev->dev, "can't register reboot mode\n");
+ 			return error;
+ 		}
++		qcom_pon_clear_used_mode(pon);
+ 	}
+ 
+ 	platform_set_drvdata(pdev, pon);
