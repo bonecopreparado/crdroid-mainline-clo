@@ -1,4 +1,4 @@
-From e2e980a62c7ec0396b21c05a84209ae60c88da5a Mon Sep 17 00:00:00 2001
+From 89710882d98e3e15f2d771973a085b32807ecb7f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 05:13:29 +0000
 Subject: [PATCH] r8q: Add short CPU hints for launch, touch and game loading

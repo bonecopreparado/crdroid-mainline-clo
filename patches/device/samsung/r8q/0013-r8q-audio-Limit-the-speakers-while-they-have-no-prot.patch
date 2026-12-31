@@ -1,0 +1,73 @@
+From 06cf6e1436f684040048b15ff799234ff4db6042 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 06:46:42 +0000
+Subject: [PATCH] r8q: audio: Limit the speakers while they have no protection
+
+Samsung plays the speakers of this phone through the protection firmware of
+the CS35L41 amplifiers (cs35l40-bot and cs35l40-rcv dsp1-spk-prot), which
+follows the temperature and the excursion of each speaker. Here the firmware
+is not available and the amplifiers play their input directly, but with the
+gain that goes with the firmware: 18.5 dB. 064e130 had lowered the gain for
+lack of calibration, and cac8bc3 raised it again.
+
+With the boost converter on, which this kernel always enables, the most that
+the stock profile uses without the firmware is 8.5 dB: AMP PCM Gain 15 and
+Digital PCM Volume 761 for calls on the earpiece, which is also the top
+speaker. Cirrus' own driver for laptops uses 4.5 dB when there is no
+firmware. Use 8.5 dB for the speakers and for the earpiece.
+
+The speakers get 10 dB quieter and the earpiece 4 dB. This was not tested on
+the phone. To compare levels without a build, change "Left Analog PCM Volume"
+and "Right Analog PCM Volume" with tinymix.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/audio/ucm2/Samsung/r8q/HiFi.conf | 15 ++++++++++-----
+ 1 file changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/configs/audio/ucm2/Samsung/r8q/HiFi.conf b/configs/audio/ucm2/Samsung/r8q/HiFi.conf
+index cc2ed089050cbaef21a0cb58fde2c33890cca98f..d5f8967c0da88ba93a964541b8b30870f5ca56d2 100644
+--- a/configs/audio/ucm2/Samsung/r8q/HiFi.conf
++++ b/configs/audio/ucm2/Samsung/r8q/HiFi.conf
+@@ -1,14 +1,19 @@
+ # SPDX-License-Identifier: MIT
+ # HiFi verb for Qualcomm SM8250 sound card on Samsung Galaxy S20 FE (r8q)
+ # Routes MultiMedia1 -> PRIMARY_TDM_RX_0 -> dual CS35L41 amplifiers.
++#
++# The amplifiers play the ASP input directly, without the firmware that protects
++# the speakers. Keep the total gain at 8.5 dB: with the boost converter on, it is
++# the most the stock profile uses without that firmware (call-handset: AMP PCM
++# Gain 15, Digital PCM Volume 761).
+ 
+ SectionVerb {
+ 	EnableSequence [
+ 		cset "name='PRIMARY_TDM_RX_0 Audio Mixer MultiMedia1' 1"
+ 		cset "name='Left PCM Source' ASP"
+ 		cset "name='Right PCM Source' ASP"
+-		cset "name='Left Analog PCM Volume' 18"
+-		cset "name='Right Analog PCM Volume' 18"
++		cset "name='Left Analog PCM Volume' 8"
++		cset "name='Right Analog PCM Volume' 8"
+ 		cset "name='Left Digital PCM Volume' 817"
+ 		cset "name='Right Digital PCM Volume' 817"
+ 	]
+@@ -30,8 +35,8 @@ SectionDevice."Speaker" {
+ 	]
+ 
+ 	EnableSequence [
+-		cset "name='Left Analog PCM Volume' 18"
+-		cset "name='Right Analog PCM Volume' 18"
++		cset "name='Left Analog PCM Volume' 8"
++		cset "name='Right Analog PCM Volume' 8"
+ 		cset "name='Left Digital PCM Volume' 817"
+ 		cset "name='Right Digital PCM Volume' 817"
+ 	]
+@@ -58,7 +63,7 @@ SectionDevice."Earpiece" {
+ 	]
+ 
+ 	EnableSequence [
+-		cset "name='Left Analog PCM Volume' 12"
++		cset "name='Left Analog PCM Volume' 8"
+ 		cset "name='Left Digital PCM Volume' 817"
+ 		cset "name='Right Digital PCM Volume' 0"
+ 	]

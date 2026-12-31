@@ -40,6 +40,10 @@ PARTIAL = {"build/soong": ["/scripts/", "/cmd/release_config/"], "vendor/lineage
            "device/lineage/sepolicy": [], "frameworks/native": ["/build/"],
            "system/sepolicy": ["/flagging/"]}  # fmt: skip
 
+# O máximo que o perfil original da Samsung usa nestes amplificadores sem o firmware de proteção:
+# call-handset, AMP PCM Gain 15 e Digital PCM Volume 761 (15,5 - 7 dB).
+SPEAKER_DB = 8.5
+
 # O release-config só usa uma função do Blueprint, que não publica módulo Go.
 GO = {
     "blueprint/go.mod": "module github.com/google/blueprint\n\ngo 1.24\n",
@@ -202,6 +206,18 @@ def missing_copies(ws, copies):
     return lost
 
 
+def loudest(profile):
+    """Maior ganho, em dB, com que o perfil UCM toca sem o firmware de proteção do alto-falante."""
+    now, most = {}, -200.0
+    for block in re.findall(r"EnableSequence \[(.*?)\]", profile, re.S):
+        now |= {(side, name): value for side, name, value in re.findall(r"'(Left|Right) (PCM Source|Analog PCM Volume|Digital PCM Volume)' (\w+)", block)}
+        for side in ("Left", "Right"):
+            digital = int(now[side, "Digital PCM Volume"])
+            if digital and now[side, "PCM Source"] != "DSP":
+                most = max(most, 0.5 + int(now[side, "Analog PCM Volume"]) + (digital - 817) / 8)
+    return most
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder", type=Path, metavar="DIR", help="pasta de trabalho")
@@ -224,6 +240,11 @@ def main():
         nonlocal failed
         failed += not good
         print(f"{'OK   ' if good else 'FALHA'} {text}{'' if good or not detail else ': ' + detail}")
+
+    profile = (ws / TREES[0] / "configs/audio/ucm2/Samsung/r8q/HiFi.conf").read_text(encoding="utf-8")
+    level = loudest(profile)
+    check(level <= SPEAKER_DB, f"o alto-falante sem firmware de proteção toca com até {level:g} dB", f"o limite é {SPEAKER_DB} dB")
+    check(loudest(re.sub(r"(Analog PCM Volume') 8", r"\1 18", profile)) > SPEAKER_DB, "controle: o ganho de quem tem o firmware é recusado")
 
     # O que os conferidores anotam à mão sobre o produto tem que ser o que ele resolve.
     annotated = check_sepolicy.product_values(ws, None)

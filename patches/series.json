@@ -286,7 +286,20 @@
           "sha256": "102ff66fa46027df06d114e2a77cb6dff4cfcde48479b2bfb387f90285b612c8"
         },
         {
-          "file": "0013-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0013-r8q-audio-Limit-the-speakers-while-they-have-no-prot.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Os amplificadores tocam sem o firmware que protege o alto-falante, mas com o ganho de quem tem o firmware: 18,5 dB. Sem ele, a Samsung usa no máximo 8,5 dB. Volume máximo por muito tempo pode queimar o alto-falante.",
+          "test": "verificado no código: o perfil original da Samsung e a escala dos dois drivers. tests/product/run.py soma o ganho do perfil e recusa mais de 8,5 dB. No aparelho: conferir se o toque e a chamada ficam audíveis.",
+          "revert": "O alto-falante fica 10 dB mais alto e a chamada, 4 dB. Para comparar sem compilar: tinymix nos dois Analog PCM Volume, com 8 e 18.",
+          "sha256": "28447d0c37149a03258db8d4693ea2cf688b7e8ad160b7130940be2e66291522"
+        },
+        {
+          "file": "0014-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {
@@ -300,10 +313,10 @@
             "external/mesa",
             "frameworks/native"
           ],
-          "sha256": "12178e74c503813adfcc98a99f2334620f3e8e9561e9543b55de04406850dea1"
+          "sha256": "2d8928145f3e2821e076b4201b05c3f1a59a9fd14edd9b803f1689c13a66f68e"
         },
         {
-          "file": "0014-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "file": "0015-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
           "group": "power-hints",
           "decision": "opcional",
           "origin": {
@@ -313,7 +326,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "7045dda063536b618a9fd7b4e83f21126c7616d01c96ec2786560826fb02a2d4"
+          "sha256": "e41ed8c6cab4b29732a30bb447053a4b2e587c9f78e3b778b16101343a15f680"
         }
       ]
     },
