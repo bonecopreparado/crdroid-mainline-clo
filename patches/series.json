@@ -82,6 +82,32 @@
           "test": "compilado: o DTB gerado tem os quatro valores e passa no esquema simple-battery. No aparelho: dmesg mostra battery at N/10 C, e o valor deve bater com o de dumpsys battery.",
           "revert": "Sem os limites no DTS o driver volta a carregar com 3 A em qualquer temperatura.",
           "sha256": "e6d5d52f2b300cf46649ae4b47e2186033025d00c5c94175a26611e929880c52"
+        },
+        {
+          "file": "0006-usb-gadget-configfs-Do-not-free-the-driver-name-twic.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Se faltasse memória ao criar o gadget USB, o patch do Android liberava o nome do driver duas vezes. É memória do kernel corrompida.",
+          "test": "testado no host (QEMU): com KASAN e uma falha de memória por vez, criar o gadget não gera mais aviso. Sem o patch, o KASAN acusa double-free em gadgets_make().",
+          "revert": "A liberação dupla volta. Só acontece quando falta memória.",
+          "sha256": "44eac5ebda74f4042db2b1c505ee48e2d45e970cbc650ee7ebc7deaa7044cb42"
+        },
+        {
+          "file": "0007-usb-gadget-android-Remove-the-device-of-the-gadget-t.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Remover um gadget USB apagava o android0 do sistema mesmo quando o removido era outro, e chamava uma função que dorme com um spinlock preso.",
+          "test": "testado no host (QEMU): criar e remover um segundo gadget mantém o android0, e o lockdep não reclama. Sem o patch, o android0 some. Os scripts de init atuais não criam nem removem um segundo gadget.",
+          "revert": "Quem remover um gadget perde o android0, de onde o Android lê o estado do USB.",
+          "sha256": "459fd27f1c3962bf18b5e95f6b3bb3327ed35957e82a2cd27af7587c786abc38"
         }
       ]
     },

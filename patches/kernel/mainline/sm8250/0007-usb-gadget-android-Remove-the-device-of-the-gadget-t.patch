@@ -1,0 +1,55 @@
+From 62af2fba64d2683557b92922b6f91a82d83d0d19 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 06:32:24 +0000
+Subject: [PATCH] usb: gadget: android: Remove the device of the gadget that
+ goes away
+
+All android%d devices are created with the same devt, but
+android_device_destroy() looks the device up by devt. When a second gadget
+is removed, this destroys android0 of the first one, which keeps a pointer
+to the freed device for its next event, and leaves android1 behind. After
+that, creating a second gadget fails because its name is still in use.
+
+The lookup and the removal also sleep, but run with opts_lock held and
+interrupts disabled.
+
+Unregister the device of this gadget, before taking the lock. Do not clear
+the pointer used for function devices if it belongs to another gadget.
+
+Android only creates one gadget. Its init scripts never remove it, so a
+normal boot does not get here.
+
+Fixes: 4d57ddd2ae1b ("ANDROID: usb: gadget: configfs: Report USB state changes via uevents")
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/usb/gadget/android_configfs_uevent.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/usb/gadget/android_configfs_uevent.c b/drivers/usb/gadget/android_configfs_uevent.c
+index 109222269401fc692970f2c87824090b6980585f..4e260468531f7a678bdba404db29d1e36bd749a0 100644
+--- a/drivers/usb/gadget/android_configfs_uevent.c
++++ b/drivers/usb/gadget/android_configfs_uevent.c
+@@ -217,13 +217,20 @@ void android_device_destroy(struct android_uevent_opts *opts)
+ 
+ 	flush_work(&opts->work);
+ 
++	/*
++	 * This can sleep. Do not look up the device by its devt, because all
++	 * android%d devices have the same one. Keep the id until the name is
++	 * free again.
++	 */
++	device_unregister(dev);
++
+ 	spin_lock_irqsave(&opts_lock, flags);
+ 	if (opts->device_id >= 0)
+ 		ida_free(&android_ida, opts->device_id);
+ 
+-	android_opts = NULL;
++	if (android_opts == opts)
++		android_opts = NULL;
+ 	ida_destroy(&opts->function_ida);
+-	device_destroy(dev->class, dev->devt);
+ 	spin_unlock_irqrestore(&opts_lock, flags);
+ }
+ EXPORT_SYMBOL_GPL(android_device_destroy);

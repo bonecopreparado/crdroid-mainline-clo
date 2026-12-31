@@ -1,0 +1,43 @@
+From d1affd75e9bba87aece9fbc0b6bec544d2149578 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 06:32:24 +0000
+Subject: [PATCH] usb: gadget: configfs: Do not free the driver name twice
+
+If the copy of the gadget name cannot be allocated, gadgets_make() frees the
+driver name and then falls through to a label that frees it again. The label
+was added for a failure of android_device_create(). Free what was allocated
+in the reverse order, with one label for each allocation.
+
+KASAN reports the double free when the allocation is made to fail while a
+gadget directory is created.
+
+Fixes: 4d57ddd2ae1b ("ANDROID: usb: gadget: configfs: Report USB state changes via uevents")
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/usb/gadget/configfs.c | 7 +++----
+ 1 file changed, 3 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/usb/gadget/configfs.c b/drivers/usb/gadget/configfs.c
+index 0fc0e6ce19857c4d7e78242187ef66130f62eddf..f6ddc330a727b2538f47894102a379d309227d8d 100644
+--- a/drivers/usb/gadget/configfs.c
++++ b/drivers/usb/gadget/configfs.c
+@@ -2053,15 +2053,14 @@ static struct config_group *gadgets_make(
+ 		goto out_free_driver_name;
+ 
+ 	if (android_device_create(&gi->cdev.android_opts))
+-		goto out_free_driver_name_and_function;
++		goto out_free_function;
+ 
+ 	return &gi->group;
+ 
++out_free_function:
++	kfree(gi->composite.gadget_driver.function);
+ out_free_driver_name:
+ 	kfree(gi->composite.gadget_driver.driver.name);
+-out_free_driver_name_and_function:
+-	kfree(gi->composite.gadget_driver.driver.name);
+-	kfree(gi->composite.gadget_driver.function);
+ err:
+ 	kfree(gi);
+ 	return ERR_PTR(-ENOMEM);
