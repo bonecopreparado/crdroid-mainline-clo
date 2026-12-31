@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Verificação leve de cada PR. Não recebe segredo, não grava no repositório e roda
-# os testes sem rede.
+# Verificação leve de cada PR. Não recebe segredo e não grava no repositório. Os testes
+# rodam sem rede; só a resolução do produto baixa makefiles, em commits fixos.
 name: check
 
 on:
@@ -49,3 +49,16 @@ jobs:
         run: |
           sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
             env HOME="$HOME" PATH="$PATH" python3 tests/run.py
+
+  product:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Aplica a série inteira e resolve o produto com o build/make do crDroid
+        run: |
+          python3 tests/product/run.py "$RUNNER_TEMP/produto" \
+            --group udfps --group camera-labels --group ims --group shader-cache --group power-hints
