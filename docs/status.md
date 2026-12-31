@@ -120,7 +120,7 @@ Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A at
 
 **Para o primeiro boot, use a atualização.** Neste recorte, se o chip de Wi-Fi perde a conexão com o processador durante a suspensão, o kernel pode cair. O autor relata essa queda e testou a correção em um S20 FE. Este recorte fica como ponto conhecido para comparar e para bisect.
 
-`build/make` e `vendor/lineage` tiveram o histórico reescrito, então os commits deste recorte podem sumir do GitHub algum dia. O [check_remotes.py](../tools/check_remotes.py) avisa se isso acontecer.
+`build/make`, `build/soong` e `vendor/lineage` tiveram o histórico reescrito, então os commits deste recorte podem sumir do GitHub algum dia. O [check_remotes.py](../tools/check_remotes.py) avisa se isso acontecer.
 
 ## Ambiente desta rodada
 
