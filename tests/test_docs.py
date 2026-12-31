@@ -31,13 +31,21 @@ class Docs(unittest.TestCase):
                     self.assertTrue((doc.parent / link).exists())
 
     def test_links_para_secoes_existem(self):
+        def anchors(doc):
+            text = re.sub(r"^```.*?^```", "", doc.read_text(encoding="utf-8"), flags=re.M | re.S)
+            return {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in re.findall(r"^#+ (.+)$", text, re.M)}
+
         for doc in [*ROOT.glob("*.md"), *ROOT.glob("docs/**/*.md"), *ROOT.glob("research/*.md")]:
-            text = doc.read_text(encoding="utf-8")
-            titles = re.findall(r"^#+ (.+)$", re.sub(r"^```.*?^```", "", text, flags=re.M | re.S), re.M)
-            anchors = {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
-            for link in re.findall(r"\]\(#([^)]+)\)", text):
-                with self.subTest(doc=doc.name, link=link):
-                    self.assertIn(link, anchors)
+            for link, section in re.findall(r"\]\((?!https?://)([^)#\s]*)#([^)]+)\)", doc.read_text(encoding="utf-8")):
+                with self.subTest(doc=doc.name, link=f"{link}#{section}"):
+                    self.assertIn(section, anchors(doc.parent / link if link else doc))
+
+    def test_status_cita_as_bases_da_serie(self):
+        text = (ROOT / "docs/status.md").read_text(encoding="utf-8")
+        series = json.loads((ROOT / "patches/series.json").read_text(encoding="utf-8"))
+        rows = dict(re.findall(r"^\| `([\w/-]+)` \| `[\w./-]+` \| (`[0-9a-f]{12}` \| \d+) \|$", text, re.M))
+        self.assertEqual(rows, {p["path"]: f"`{p['base'][:12]}` | {len(p['patches'])}" for p in series["projects"]})
+        self.assertIn(f"Os {sum(len(p['patches']) for p in series['projects'])} patches", text)
 
     def test_lista_de_commits_do_kernel(self):
         """O CSV cobre o fork inteiro, e cada série aparece no documento com a contagem certa."""

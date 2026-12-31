@@ -41,6 +41,9 @@ class Data(unittest.TestCase):
         found = check_hals.problems(self.data)
         self.assertEqual(found, ["NFC: falta label", "USB: hardware/inventado não está no recorte ou não tem licença"])
 
+    def test_document_has_the_tables(self):
+        self.assertIn(check_hals.tables(self.data).strip(), (ROOT / "docs/hal-matrix.md").read_text(encoding="utf-8"))
+
     def test_group_replaces_the_power_hal(self):
         power = next(r for r in check_hals.load(["power-hints"])["hals"] if r["hal"] == "Energia")
         self.assertEqual(power["packages"], ["android.hardware.power-service.lineage-libperfmgr"])

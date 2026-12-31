@@ -1,0 +1,176 @@
+# Estado do port
+
+**Situação em 2026-12-31**
+
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 96 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 67 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+
+**O que não existe:** uma build da ROM e um telefone em que ela tenha iniciado.
+
+**O primeiro bloqueio** é compilar a ROM. Faltam aqui disco, RAM e acesso ao `android.googlesource.com`. O próximo comando, em uma máquina com 64 GB de RAM e 400 GB livres:
+
+```bash
+tools/build_rom.sh ~/r8q
+```
+
+## Como ler os rótulos
+
+| Rótulo | Quer dizer |
+| --- | --- |
+| `verificado no código` | Alguém leu o caminho inteiro, com commit e linha |
+| `compilado` | O compilador aceitou, com a configuração deste port |
+| `testado no host` | Rodou no computador ou em máquina virtual |
+| `testado no aparelho` | Rodou no r8q. **Nada aqui tem este rótulo** |
+| `falhou`, `bloqueado`, `não testado` | O que o nome diz |
+
+O que o autor das árvores relata aparece sempre como relato, nunca como prova.
+
+## As seis etapas
+
+| Etapa | Estado | Evidência | O que falta |
+| --- | --- | --- | --- |
+| 1. Fontes | Pronta, com uma ressalva | Manifesto de 1283 projetos resolvido pelo Repo real, sem caminho repetido. Os 45 commits de que o port depende existem nos servidores | Um projeto sem SHA no manifesto congelado: `prebuilts/kernel-build-tools`, em servidor bloqueado daqui |
+| 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 56 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado` |
+| 3. Imagens | Parcial | Boot, recovery e DTBO de conferência, e uma OTA sintética, passam nas ferramentas. O instalador foi lido linha a linha | Build e OTA de verdade: `bloqueado` |
+| 4. Boot | `não testado` | Coleta, cópia de segurança, diagnóstico e plano de volta prontos | Um aparelho |
+| 5. HALs e ROM | `verificado no código` | [Matriz](hal-matrix.md) com 32 linhas. Digital, energia, modem, Wi-Fi, USB e shaders com teste no host | Um aparelho |
+| 6. Desempenho | `não testado` | Dois pacotes opcionais, script de medição e regras de aceite. [Um experimento rejeitado](performance.md#compilação) | Um aparelho e um medidor de energia |
+
+## Primeiro boot
+
+Só vale com **todos** estes itens, no mesmo aparelho e na mesma build:
+
+| Critério | Como conferir | Estado |
+| --- | --- | --- |
+| `sys.boot_completed` igual a 1 | Comando abaixo | `não testado` |
+| SELinux em `Enforcing` | Comando abaixo | `não testado` |
+| A tela inicial e a barra de notificações respondem ao toque | Abrir um app, voltar e baixar a barra | `não testado` |
+| Senha criada, telefone travado e destravado com ela | À mão | `não testado` |
+| Um arquivo gravado continua igual depois de reiniciar | Comando abaixo, antes e depois | `não testado` |
+| Reinicia e volta sozinho | Botão de ligar | `não testado` |
+
+```bash
+adb shell 'getprop sys.boot_completed; getenforce; getprop ro.build.version.incremental'
+```
+
+```bash
+adb shell 'f=/sdcard/Download/r8q-teste.bin; [ -e $f ] || dd if=/dev/urandom of=$f bs=1M count=64 2>/dev/null; sha256sum $f'
+```
+
+Este marco diz que a ROM liga. Não diz que ela serve para o dia a dia.
+
+## Antes de usar todo dia
+
+Metas do projeto, nenhuma cumprida: 10 boots frios, 10 reinícios, 50 ciclos de suspensão, 8 horas parado e 24 horas de uso misto, sem panic, reinício inesperado, corrupção nem perda de rede que não volte.
+
+E cada função no aparelho: câmera por lente, áudio, vídeo, Wi-Fi, dados, ligação, SMS, VoLTE, GNSS, NFC, digital, sensores, cartão SD, USB, alarme, Bluetooth, carga com a tela ligada e apagada, e recovery. DisplayPort e carga sem fio ficam à parte: o autor os marca como não testados.
+
+**Não ligue para números de emergência como teste.**
+
+## Unidades testadas
+
+| Apelido | Modelo | Revisão da placa | Painel | Touch | NFC | Chips | Firmware | Resultado |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nenhuma | | | | | | | | |
+
+Use um apelido, como `r8q-a`. Nunca escreva número de série nem IMEI. No Android ou no recovery do port, como root:
+
+```bash
+adb shell 'getprop ro.boot.em.model; getprop ro.boot.bootloader; getprop persist.radio.multisim.config; dmesg | grep -E "board_rev|androidboot.revision|lcd_id|fts5cu56a|7650|NCI controller|S3FWRN5 controller"'
+```
+
+SM-G780G e SM-G781 são testes separados: mudam o NFC e a rede. O que passar em um não vale para o outro. SM-G780F (`r8s`, Exynos) é incompatível.
+
+## Fontes
+
+O manifesto da Vanadium tem 43 projetos. Destes, 33 não existem no crDroid e entram com SHA fixo. Os outros dez trocariam projetos da ROM por forks. Aqui fica a versão do crDroid, e o que fazia falta virou patch. Nenhum projeto da ROM é removido.
+
+O crDroid só lê `crdroid.dependencies` e ignora o `lineage.dependencies` desta árvore. Por isso o manifesto traz tudo, e `breakfast` não baixa nada por conta própria.
+
+As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-sources.json) e no [manifesto congelado](../manifests/lock). As que recebem patches:
+
+| Projeto | Branch | Commit | Patches |
+| --- | --- | --- | --- |
+| `kernel/mainline/sm8250` | `vanadium/mainline` | `cb117b4283a5` | 10 |
+| `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
+| `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
+| `device/samsung/r8q` | `lineage-24.0` | `8130e2269041` | 21 |
+| `device/mainline/common` | `lineage-24.0` | `67bd25b12884` | 2 |
+| `external/v4l2_codec2` | `lineage-24.0` | `6685af1c6546` | 24 |
+| `hardware/interfaces` | `17.0` | `a10a565d478b` | 2 |
+| `frameworks/base` | `17.0` | `4ddbeed19537` | 1 |
+| `packages/modules/Wifi` | `17.0` | `2302cc2649bd` | 1 |
+| `packages/apps/Aperture` | `lineage-24.0` | `5d239ebf9b60` | 2 |
+| `packages/modules/ImsMedia` | `lineage-24.0` | `aa3e6c5f0702` | 1 |
+| `packages/modules/ImsStack` | `lineage-24.0` | `473390b941c6` | 1 |
+
+| Referência | Valor |
+| --- | --- |
+| ROM | crDroid 13.2 não oficial, Android 17, `cp2a`, correção de segurança de 2026-12-01 |
+| Manifesto da ROM | `crdroidandroid/android`, `17.0`, `ab72818a7c91` |
+| `vendor/lineage` | `crdroidandroid/android_vendor_crdroid`, `17.0`, `0e8f5c74b6a1` |
+| Tag do AOSP | `android-17.0.0_r1` |
+| Kernel | v7.4 (`87b69755cfd3`) mais 373 commits do fork mais 10 daqui |
+| Firmware | `android_vendor_samsung_r8q-firmware`, `6e305f4ec094`. Não vai para este repositório |
+
+O que cada patch faz, de onde veio e como desfazer está em [PORTS.md](../research/PORTS.md).
+
+## Ambiente desta rodada
+
+| Item | Valor |
+| --- | --- |
+| Máquina | Contêiner Ubuntu 24.04, 4 núcleos, 15 GB de RAM, 11 GB livres |
+| Compiladores | clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1 |
+| Testes | QEMU 8.2.2, dtc 1.7.0, dtschema 2026.12, checkpolicy 33, Python 3.13 |
+| Aparelho | Nenhum |
+| Repositório | Só local. Nada foi enviado nem publicado |
+| Servidores bloqueados | `android.googlesource.com`, `git.codelinaro.org`, `source.android.com`, `docs.kernel.org`, `ci.android.com`, `gitlab.freedesktop.org` |
+
+## O que rodou
+
+| Conferência | Resultado | Para repetir |
+| --- | --- | --- |
+| Testes sem rede | 158 testes, 0 falhas | `tests/run.py` |
+| Produto, com e sem os cinco grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
+| Kernel do port na VM | 96 verificações, 0 falhas | `tests/vm/run_vm.py` |
+| O mesmo com KASAN, lockdep, kmemleak e falta de memória | 96 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |
+| Kernel do fork, sem os patches | 92 verificações, **30 falhas** | O mesmo |
+| KUnit | 1870 testes, 1862 passam, 8 pulados. Igual ao v7.4 | [kernel-7.4.md](kernel-7.4.md#como-repetir) |
+| DTS contra os schemas, `W=1`, `checkpatch` | Nenhum aviso novo vindo dos patches daqui | [kernel-7.4.md](kernel-7.4.md#avisos-novos-e-antigos) |
+| Duas builds limpas do kernel | Iguais, fora o identificador de build | `tools/compare_builds.py` |
+| Política SELinux, cinco variantes | Compila. Os dois controles negativos falham, como devem | `tools/check_sepolicy.py` |
+| Imagens de conferência | 0 falhas, 0 avisos | `tools/check_boot.py`, `tools/check_modules.py` |
+| OTA sintética | 0 falhas, e o aviso de que não é assinada | `tests/ota/make_ota.py`, `tools/check_ota.py` |
+| Digital | 22 verificações com ASan e 22 com TSan, 0 falhas. O original falha em 7 | `tests/fingerprint/run.sh` |
+| Modem, Wi-Fi, energia e shaders | 0 falhas, e o original falha em cada um | `run.sh` em `tests/sahara`, `tests/wifi`, `tests/power_hal` e `tests/shader_cache` |
+| Dicas de energia | 20 verificações, 0 falhas | `tests/power_hints/run.sh` |
+
+## O que não rodou
+
+| Suíte | Motivo |
+| --- | --- |
+| Soong (`m nothing`) e build da ROM | `bloqueado`: rede, disco e RAM |
+| `checkvintf` na imagem final | `bloqueado`. Fora da build, as declarações cabem na matriz 202604 |
+| Teste de rótulos Treble e rótulos dos APEX | `bloqueado`: rodam dentro da build |
+| VTS | `não testado`. Os módulos estão na [matriz](hal-matrix.md#suítes-vts) |
+| CTS | `não testado`. Os módulos de segurança, permissões, mídia e câmera são os que mais dizem aqui. O port **não é** certificado |
+| Workflows no GitHub | `não testado`: o repositório ainda é só local |
+| Tudo que depende do aparelho | `não testado` |
+
+## Checagens que a árvore desliga
+
+| Variável | Incompatibilidade real | Efeito |
+| --- | --- | --- |
+| `PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS` | A matriz 202604 pede o kernel 6.18 e não conhece o 7.4. Da lista mais rígida, 12 de 260 opções não são atendidas: `FW_CACHE` e onze nomes que não existem mais | A build não recusa o kernel. No aparelho nada muda |
+| `PRODUCT_CHECK_PREBUILT_MAX_PAGE_SIZE` | Quatro bibliotecas fechadas da Samsung só estão alinhadas a 4 KiB: `gatekeeper.mdfpp`, `libQSEEComAPI`, `libbauthserver` e `libbauthtzcommon` | Nenhum com páginas de 4 KiB, as deste kernel. Um kernel de 16 KiB não as carregaria |
+| AVB, que nem é configurado | Nenhuma conhecida. A árvore não assina imagem nenhuma | Ninguém confere `boot`, `dtbo` nem `super`. [O risco](recovery.md#a-assinatura-da-build) |
+
+## O que você vai estranhar
+
+São escolhas deste port, não defeitos:
+
+- **O alto-falante toca mais baixo**, 10 dB a menos. Falta o firmware que o protege. [Como comparar](hal-matrix.md#áudio).
+- **A carga fica mais lenta no frio e no calor**, e para acima de 50 °C ou abaixo de 0 °C. [Os limites](kernel-7.4.md#o-que-muda-na-carga-da-bateria).
+- **Um boot que falha pede o recovery** em vez de reiniciar para sempre. Ainda não sei se o bootloader da Samsung obedece.
+- **O ADB pede autorização** desde o primeiro boot. Root por ADB só existe na `userdebug`, e depois de ligado nas opções do desenvolvedor.
+- **Os dados ficam sem criptografia**, como na árvore original. [O que isso expõe](recovery.md#o-que-você-pode-perder).
+- **O kernel inicia sempre no mesmo endereço**, porque o bootloader não entrega a semente do KASLR.
