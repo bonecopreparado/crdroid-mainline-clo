@@ -42,7 +42,7 @@ Fork [`69aee73679`](https://github.com/samsung-sm8250-aosp-mainline/android_fram
 
 ## frameworks/base
 
-Fork [`848771567c`](https://github.com/samsung-sm8250-aosp-mainline/android_frameworks_base/commit/848771567cd129199b9ee3b6526e414c97b1a5cc), crDroid [`4ddbeed195`](https://github.com/crdroidandroid/android_frameworks_base/commit/4ddbeed195379ab0b40c91c326edc1c2280db7df), ancestral comum `a13cf5bff1`. Só no fork: 2. Só no crDroid: 1148.
+Fork [`848771567c`](https://github.com/samsung-sm8250-aosp-mainline/android_frameworks_base/commit/848771567cd129199b9ee3b6526e414c97b1a5cc), crDroid [`f900f4b551`](https://github.com/crdroidandroid/android_frameworks_base/commit/f900f4b55106e88a044d8a2175906db0f28ddd17), ancestral comum `a13cf5bff1`. Só no fork: 2. Só no crDroid: 1149.
 
 | Commit | Autor | Assunto | Decisão |
 |---|---|---|---|

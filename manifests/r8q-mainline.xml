@@ -20,7 +20,7 @@
   <project path="device/mainline/common" name="android_device_mainline_common" remote="samsung-sm8250" groups="mainline"
            upstream="lineage-24.0" revision="67bd25b128842fa8b17640ba759ece77cd6d9f39" />
   <project path="hardware/mainline/common" name="android_hardware_mainline_common" remote="samsung-sm8250" groups="mainline"
-           upstream="lineage-24.0" revision="8173a4e77207161d99130d4cbf14f4c58b285661" />
+           upstream="lineage-24.0" revision="2aa088a4f4bc5859758ef2a48a8fcd39f8146d0f" />
   <project path="hardware/mainline/samsung-common" name="android_hardware_mainline_samsung-common" remote="samsung-sm8250" groups="mainline"
            upstream="lineage-24.0" revision="d8311c5502f6159444863f25b1386703eb9460f2" />
   <project path="hardware/mainline/qcom" name="android_hardware_mainline_qcom" remote="samsung-sm8250" groups="mainline"

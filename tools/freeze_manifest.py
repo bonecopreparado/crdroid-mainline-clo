@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Troca as branches de um manifesto por SHAs, sem precisar do checkout.
 
-"repo manifest -r" exige os 1283 projetos sincronizados. Este script pergunta a
+"repo manifest -r" exige os 1284 projetos sincronizados. Este script pergunta a
 ponta de cada branch ao servidor (git ls-remote) e grava o mesmo tipo de arquivo.
 Projetos presos a uma tag ficam como estão.
 

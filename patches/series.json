@@ -942,7 +942,7 @@
     },
     {
       "path": "frameworks/base",
-      "base": "4ddbeed195379ab0b40c91c326edc1c2280db7df",
+      "base": "f900f4b55106e88a044d8a2175906db0f28ddd17",
       "patches": [
         {
           "file": "0001-SystemUI-Allow-dimming-around-the-UDFPS-dot-while-it.patch",

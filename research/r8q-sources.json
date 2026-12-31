@@ -23,15 +23,15 @@
     "manifest": {
       "url": "https://github.com/crdroidandroid/android",
       "branch": "17.0",
-      "revision": "ab72818a7c912dd20451d3331070999014eec691",
-      "projects": 1250
+      "revision": "3d547d96cac179746510ac716647d36768190341",
+      "projects": 1251
     },
     "vendor": {
       "path": "vendor/lineage",
       "name": "crdroidandroid/android_vendor_crdroid",
       "remote": "crdroid",
       "branch": "17.0",
-      "revision": "0e8f5c74b6a1b3f3943cdee0f170669e29626134"
+      "revision": "22883d9e967ba0d669e1e392df926ba3e9391b7b"
     }
   },
   "expect": {
@@ -67,7 +67,7 @@
       "name": "android_hardware_mainline_common",
       "remote": "samsung-sm8250",
       "upstream": "lineage-24.0",
-      "revision": "8173a4e77207161d99130d4cbf14f4c58b285661",
+      "revision": "2aa088a4f4bc5859758ef2a48a8fcd39f8146d0f",
       "groups": "mainline"
     },
     {
@@ -333,7 +333,7 @@
         "name": "crdroidandroid/android_frameworks_base",
         "remote": "crdroid",
         "branch": "17.0",
-        "revision": "4ddbeed195379ab0b40c91c326edc1c2280db7df"
+        "revision": "f900f4b55106e88a044d8a2175906db0f28ddd17"
       },
       "lineage": {
         "name": "LineageOS/android_frameworks_base",
@@ -565,12 +565,12 @@
       },
       "install/bin/backuptool.sh": {
         "path": "vendor/lineage/prebuilt/common/bin/backuptool.sh",
-        "revision": "0e8f5c74b6a1b3f3943cdee0f170669e29626134",
+        "revision": "22883d9e967ba0d669e1e392df926ba3e9391b7b",
         "sha256": "9baf56d2783f9014bc44adff401d7508b98ca7e6d16455519a97f3a046202036"
       },
       "install/bin/backuptool.functions": {
         "path": "vendor/lineage/prebuilt/common/bin/backuptool.functions",
-        "revision": "0e8f5c74b6a1b3f3943cdee0f170669e29626134",
+        "revision": "22883d9e967ba0d669e1e392df926ba3e9391b7b",
         "sha256": "6da4f6a3173786019dce0ecdf658c1806539787ba35271200da647de0b49a879"
       }
     }

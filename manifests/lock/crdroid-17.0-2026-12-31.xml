@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <manifest>
-  <!-- Pontas lidas com git ls-remote em 2026-12-31T03:51Z -->
+  <!-- Pontas lidas com git ls-remote em 2026-12-31T16:42Z -->
   <remote name="Mainline" fetch="https://github.com/me-cafebabe-aosp-mainline" />
   <remote name="aosp" fetch="https://android.googlesource.com" review="android-review.googlesource.com" revision="refs/tags/android-17.0.0_r1" />
   <remote name="crdroid" fetch="https://github.com/" revision="refs/heads/17.0" />
@@ -219,6 +219,7 @@
   <project name="LineageOS/android_system_memory_libion" path="system/memory/libion" groups="pdk" revision="abd899da1a42064c66067bc84f427bf27edd81f9" upstream="refs/heads/lineage-24.0" />
   <project name="LineageOS/android_system_netd" path="system/netd" groups="pdk" revision="fb7e47052620fd1139522e2b3d1343c8680f7c0f" upstream="refs/heads/lineage-24.0" />
   <project name="LineageOS/android_system_timezone" path="system/timezone" groups="pdk" revision="88246c5f7a43c8bdec63df80d05c729e7c53b091" upstream="refs/heads/lineage-24.0" />
+  <project name="LineageOS/android_system_tools_dtbtool" path="system/tools/dtbtool" revision="800e5f3afa0cd60df164c1f8e727c37ccab74497" upstream="refs/heads/lineage-24.0" />
   <project name="LineageOS/android_system_usb" path="system/usb" groups="pdk" revision="2c8cc049b8d42dee64c361e0d1f27ca051f2d1be" upstream="refs/heads/lineage-24.0" />
   <project name="LineageOS/android_system_zygote" path="system/zygote" groups="pdk" revision="592d0d0fc66bf90d18dbb9dbcaedfc49c358b932" upstream="refs/heads/lineage-24.0" />
   <project name="LineageOS/android_tools_extract-utils" path="tools/extract-utils" revision="0bfd527e1bde2a34613eb46b9888e1cc34e3e246" upstream="refs/heads/lineage-24.0" />
@@ -306,7 +307,7 @@
   <project name="android_external_minigbm-upstream" path="external/minigbm-upstream" remote="samsung-sm8250" revision="1d9b420627dcfbec364d5d836a0c67709777d903" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
   <project name="android_external_protobuf-c" path="external/mainline-hw-deps/protobuf-c" remote="Mainline" revision="63cc7555bca33e85b97e7f71ba3eb83b2ca39995" upstream="master" groups="local::r8q-mainline,mainline" />
   <project name="android_hardware_linaro_libpm" path="hardware/linaro/libpm" remote="samsung-sm8250" revision="af3a33c2dd59bf1323f1f0107bb2e0ea06556a9d" upstream="lineage-24.0" groups="local::r8q-mainline" />
-  <project name="android_hardware_mainline_common" path="hardware/mainline/common" remote="samsung-sm8250" revision="8173a4e77207161d99130d4cbf14f4c58b285661" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
+  <project name="android_hardware_mainline_common" path="hardware/mainline/common" remote="samsung-sm8250" revision="2aa088a4f4bc5859758ef2a48a8fcd39f8146d0f" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
   <project name="android_hardware_mainline_mm-radio_samsung" path="hardware/mainline/mm-radio" remote="samsung-sm8250" revision="a687e89d60dde924d90a772db9b258e5566089b1" upstream="lineage-24.0" groups="local::r8q-mainline" />
   <project name="android_hardware_mainline_qcom" path="hardware/mainline/qcom" remote="samsung-sm8250" revision="330c45d11d330183dad8ade0d3bd0e26f4f8083f" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
   <project name="android_hardware_mainline_samsung-common" path="hardware/mainline/samsung-common" remote="samsung-sm8250" revision="d8311c5502f6159444863f25b1386703eb9460f2" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
@@ -317,11 +318,11 @@
   <project name="android_prebuilts_mesa-build-dep" path="prebuilts/mesa-build-dep" remote="Mainline" revision="d68b27515a9298010c945f44353d5aec6c53eedd" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
   <project name="android_tools_selogger" path="tools/selogger" remote="Mainline" revision="a82a5f07166bada60bbe17f817a2422bce4d81be" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
   <project name="android_vendor_mainline" path="vendor/mainline" remote="Mainline" revision="a2bb7ae7afe5bdecd8df90af08c51fd1899d39bc" upstream="lineage-24.0" groups="local::r8q-mainline,mainline" />
-  <project name="crdroidandroid/android" path="android" remote="crdroid" revision="ab72818a7c912dd20451d3331070999014eec691" upstream="refs/heads/17.0" />
+  <project name="crdroidandroid/android" path="android" remote="crdroid" revision="3d547d96cac179746510ac716647d36768190341" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_art" path="art" remote="crdroid" groups="pdk" revision="2dff036e7261bb5c43e001a148f129f6f219f41f" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_bionic" path="bionic" remote="crdroid" groups="pdk" revision="03650001837e3d5b5de2bdb4f1ae095282b062e6" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_bootable_recovery" path="bootable/recovery" remote="crdroid" groups="pdk" revision="d00f5f7eb26f3166aec700bf92a81296fd4cd94f" upstream="refs/heads/17.0" />
-  <project name="crdroidandroid/android_build" path="build/make" remote="crdroid" groups="pdk,sysui-studio" revision="7e64a10addedeafe99bb2d7563fdcd042c485243" upstream="refs/heads/17.0">
+  <project name="crdroidandroid/android_build" path="build/make" remote="crdroid" groups="pdk,sysui-studio" revision="7980756c7e96d98a5d08a06f14abc388c563bc8d" upstream="refs/heads/17.0">
     <linkfile src="CleanSpec.mk" dest="build/CleanSpec.mk" />
     <linkfile src="buildspec.mk.default" dest="build/buildspec.mk.default" />
     <linkfile src="core" dest="build/core" />
@@ -329,7 +330,7 @@
     <linkfile src="target" dest="build/target" />
     <linkfile src="tools" dest="build/tools" />
   </project>
-  <project name="crdroidandroid/android_build_soong" path="build/soong" remote="crdroid" groups="pdk,sysui-studio,tradefed" revision="cf0680ac71beca69d626f1e197ee419b1abbc461" upstream="refs/heads/17.0" />
+  <project name="crdroidandroid/android_build_soong" path="build/soong" remote="crdroid" groups="pdk,sysui-studio,tradefed" revision="e683740d0d4b2ff4791af1ec7f52d8f4f97a990b" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_device_crdroid_sepolicy" path="device/lineage/sepolicy" remote="crdroid" revision="77f8e1fe81bc14faaac6fcc08d04e6889dddbc1b" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_external_FadingEdgeLayout" path="external/FadingEdgeLayout" remote="crdroid" revision="0165827a1c0c7076faa236fb01dcd5f877595ecf" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_external_bouncycastle" path="external/bouncycastle" remote="crdroid" groups="pdk" revision="ecb77c9b060ac6a66f4023adbae6f6deeeecbe97" upstream="refs/heads/17.0" />
@@ -337,7 +338,7 @@
   <project name="crdroidandroid/android_external_rust_crates_openssl" path="external/rust/crates/openssl" remote="crdroid" groups="pdk" revision="da16c5d31d4b25e2d434b74058fa0862935a268f" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_external_skia" path="external/skia" remote="crdroid" groups="pdk,qcom_msm8x26" revision="8829543384d922626ac7b80af0109bc5406ba979" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_frameworks_av" path="frameworks/av" remote="crdroid" groups="pdk,sysui-studio" revision="99af06f1d165bcafe24b4f24de9c72abe0a06c25" upstream="refs/heads/17.0" />
-  <project name="crdroidandroid/android_frameworks_base" path="frameworks/base" remote="crdroid" groups="pdk-cw-fs,pdk-fs,sysui-studio" revision="4ddbeed195379ab0b40c91c326edc1c2280db7df" upstream="refs/heads/17.0" />
+  <project name="crdroidandroid/android_frameworks_base" path="frameworks/base" remote="crdroid" groups="pdk-cw-fs,pdk-fs,sysui-studio" revision="f900f4b55106e88a044d8a2175906db0f28ddd17" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_frameworks_libs_systemui" path="frameworks/libs/systemui" remote="crdroid" groups="pdk-cw-fs,pdk-fs,sysui-studio" revision="f74e6a0af8dde2fd93a5d1da95035f3b671fccf1" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_frameworks_native" path="frameworks/native" remote="crdroid" groups="pdk,sysui-studio" revision="f69b270f8e7953ce831f75769a42c917dc72e12a" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_frameworks_opt_net_wifi" path="frameworks/opt/net/wifi" remote="crdroid" groups="pdk,sysui-studio" revision="c042b6886f5c878daeec58aaafa566e96d12fe0a" upstream="refs/heads/17.0" />
@@ -354,7 +355,7 @@
   <project name="crdroidandroid/android_packages_apps_GameSpace" path="packages/apps/GameSpace" remote="crdroid" revision="c027b60e38dccf926f3a89cb8f0d26748c4504b0" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_packages_apps_Glimpse" path="packages/apps/Glimpse" remote="crdroid" revision="1dc530da57a70ee881a51ea54eeb9b0835cabb23" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_packages_apps_LMOFreeform" path="packages/apps/LMOFreeform" remote="crdroid" revision="4e2ba9961450c16549faf6a63ae10e0c6a62191e" upstream="refs/heads/17.0" />
-  <project name="crdroidandroid/android_packages_apps_Launcher3" path="packages/apps/Launcher3" remote="crdroid" groups="pdk-cw-tvc,pdk-fs,sysui-studio" revision="64e440eb80c90aeb56069f2b33f919309005db90" upstream="refs/heads/17.0" />
+  <project name="crdroidandroid/android_packages_apps_Launcher3" path="packages/apps/Launcher3" remote="crdroid" groups="pdk-cw-tvc,pdk-fs,sysui-studio" revision="3af436d4a25d0ebd7fb59102b9bebae6b2e6750b" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_packages_apps_LineageParts" path="packages/apps/LineageParts" remote="crdroid" revision="2724637cf39b3451b68aedd7bd2d1513fbc6d81f" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_packages_apps_Matlog" path="packages/apps/Matlog" remote="crdroid" revision="49920dbf2470c604aa4f084e110d9ca3329e8470" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_packages_apps_Messaging" path="packages/apps/Messaging" remote="crdroid" groups="pdk-fs" revision="e498a558ca9c0dbd996d56e30152a276fb1c205a" upstream="refs/heads/17.0" />
@@ -389,7 +390,7 @@
   <project name="crdroidandroid/android_system_vold" path="system/vold" remote="crdroid" groups="pdk" revision="d55a9b0e8a806d7661decb87c3bb293af25d64a7" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_vendor_addons" path="vendor/addons" remote="crdroid" revision="66876255a06dfc66c8f210f1e869514c6c9056b1" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_vendor_crDroidOTA" path="vendor/crDroidOTA" remote="crdroid" revision="f5910aa70e629b3f1ea94df8757f6a62af053e1e" upstream="refs/heads/17.0" />
-  <project name="crdroidandroid/android_vendor_crdroid" path="vendor/lineage" remote="crdroid" revision="0e8f5c74b6a1b3f3943cdee0f170669e29626134" upstream="refs/heads/17.0" />
+  <project name="crdroidandroid/android_vendor_crdroid" path="vendor/lineage" remote="crdroid" revision="22883d9e967ba0d669e1e392df926ba3e9391b7b" upstream="refs/heads/17.0" />
   <project name="crdroidandroid/android_vendor_themes" path="vendor/themes" remote="crdroid" revision="2e7052d7b0934983596afa314e1fe94dcb3da97e" upstream="refs/heads/17.0" />
   <project name="device/common" remote="aosp" groups="pdk,pdk-cw-fs" revision="refs/tags/android-17.0.0_r1" />
   <project name="device/generic/arm64" remote="aosp" groups="pdk" revision="refs/tags/android-17.0.0_r1" />

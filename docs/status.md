@@ -28,7 +28,7 @@ O que o autor das árvores relata aparece sempre como relato, nunca como prova.
 
 | Etapa | Estado | Evidência | O que falta |
 | --- | --- | --- | --- |
-| 1. Fontes | Pronta, com uma ressalva | Manifesto de 1283 projetos resolvido pelo Repo real, sem caminho repetido. Os 360 projetos que seguem uma branch ainda podem ser baixados no commit fixado | Um projeto sem SHA no manifesto congelado: `prebuilts/kernel-build-tools`, em servidor bloqueado daqui |
+| 1. Fontes | Pronta, com uma ressalva | Manifesto de 1284 projetos resolvido pelo Repo real, sem caminho repetido. Os 360 projetos que seguem uma branch ainda podem ser baixados no commit fixado | Um projeto sem SHA no manifesto congelado: `prebuilts/kernel-build-tools`, em servidor bloqueado daqui |
 | 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 56 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado` |
 | 3. Imagens | Parcial | Boot, recovery e DTBO de conferência, e uma OTA sintética, passam nas ferramentas. O instalador foi lido linha a linha | Build e OTA de verdade: `bloqueado` |
 | 4. Boot | `não testado` | Coleta, cópia de segurança, diagnóstico e plano de volta prontos | Um aparelho |
@@ -97,7 +97,7 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 | `device/mainline/common` | `lineage-24.0` | `67bd25b12884` | 2 |
 | `external/v4l2_codec2` | `lineage-24.0` | `6685af1c6546` | 24 |
 | `hardware/interfaces` | `17.0` | `a10a565d478b` | 2 |
-| `frameworks/base` | `17.0` | `4ddbeed19537` | 1 |
+| `frameworks/base` | `17.0` | `f900f4b55106` | 1 |
 | `packages/modules/Wifi` | `17.0` | `2302cc2649bd` | 1 |
 | `packages/apps/Aperture` | `lineage-24.0` | `5d239ebf9b60` | 2 |
 | `packages/modules/ImsMedia` | `lineage-24.0` | `aa3e6c5f0702` | 1 |
@@ -106,8 +106,8 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 | Referência | Valor |
 | --- | --- |
 | ROM | crDroid 13.2 não oficial, Android 17, `cp2a`, correção de segurança de 2026-12-01 |
-| Manifesto da ROM | `crdroidandroid/android`, `17.0`, `ab72818a7c91` |
-| `vendor/lineage` | `crdroidandroid/android_vendor_crdroid`, `17.0`, `0e8f5c74b6a1` |
+| Manifesto da ROM | `crdroidandroid/android`, `17.0`, `3d547d96cac1` |
+| `vendor/lineage` | `crdroidandroid/android_vendor_crdroid`, `17.0`, `22883d9e967b` |
 | Tag do AOSP | `android-17.0.0_r1` |
 | Kernel | v7.4 (`87b69755cfd3`) mais 378 commits do fork mais 11 daqui |
 | Firmware | `android_vendor_samsung_r8q-firmware`, `6e305f4ec094`. Não vai para este repositório |
