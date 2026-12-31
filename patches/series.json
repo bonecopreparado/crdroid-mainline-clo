@@ -5,7 +5,8 @@
     "udfps": "Escurecimento da tela só durante o toque no leitor de digitais.",
     "camera-labels": "Nome e ordem das lentes na Aperture.",
     "ims": "VoLTE: disponibilidade e áudio da ligação.",
-    "shader-cache": "Cache de shaders EGL maior, com as duas correções de que ele depende."
+    "shader-cache": "Cache de shaders EGL maior, com as duas correções de que ele depende.",
+    "power-hints": "Experimento: dicas curtas de CPU ao abrir app, tocar na tela e carregar jogo."
   },
   "projects": [
     {
@@ -248,6 +249,19 @@
             "frameworks/native"
           ],
           "sha256": "a8da7ee0b38581b01ea2e8466e3c0066a09d648d08fd17fc3bd7fcf476c8d121"
+        },
+        {
+          "file": "0012-r8q-Add-short-CPU-hints-for-launch-touch-and-game-lo.patch",
+          "group": "power-hints",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
+          "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
+          "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
+          "sha256": "75aca8dc5902c8eb9e2187ec411a82f2004a8bc0f728e8c52198ee9956e60bf3"
         }
       ]
     },
@@ -659,6 +673,19 @@
           "test": "verificado no código. No aparelho: matar com.android.bluetooth, religar o Bluetooth e repetir com o rádio ocupado.",
           "revert": "Volta o caminho com fd inválido depois de uma abertura malsucedida.",
           "sha256": "66b26e354da1a33c1e986733396ef32681407a1aaa267c5454bca1796d9c7a34"
+        },
+        {
+          "file": "0002-power-Do-not-claim-support-for-hints-that-do-nothing.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O Power HAL padrão não faz nada, mas declarava suporte a tudo: cada app abria uma sessão que o HAL nunca soltava, cada quadro virava uma chamada inútil e o modo de desempenho fixo dizia ter funcionado. Removê-lo não serve: sem IPower, o HintManagerService do Android 17 derruba o system_server.",
+          "test": "testado no host: tests/power_hal/run.sh dá 5 falhas em 6 no original e 0 com o patch. O teste hasFixedPerformance do VTS passa a falhar, porque o modo nunca existiu.",
+          "revert": "Volta a declarar o que não faz.",
+          "sha256": "5db6ff468537c3b7ee8f2d1918ab62d571c48259ebbce98b93a594c9f79641d0"
         }
       ]
     },

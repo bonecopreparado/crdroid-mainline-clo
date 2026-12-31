@@ -66,6 +66,11 @@ WRITERS = {
 
 NEEDS = {("hal_usb_default", "sysfs_usbcore", "file", "write"): "trava de USB"}
 
+# O grupo power-hints troca o Power HAL, e a política dele só entra com esta escolha.
+HINTS_CHOICE = "TARGET_POWER_HAL := perfmgr-lineage"
+HINTS_POLICY = "device/lineage/sepolicy/libperfmgr/vendor"
+HINTS_NEEDS = {("hal_power_default", "cgroup", "file", "write"): "dicas de CPU"}
+
 
 def build_files(workspace):
     text = (workspace / SYSTEM / "Android.bp").read_text()
@@ -198,6 +203,10 @@ def main():
     args = ap.parse_args()
     args.workspace = args.workspace.resolve()
     args.patterns = build_files(args.workspace)
+    needs = dict(NEEDS)
+    if HINTS_CHOICE in (args.workspace / R8Q / "device.mk").read_text().splitlines():
+        VENDOR.append(HINTS_POLICY)
+        needs |= HINTS_NEEDS
     args.flags = re.findall(r'"(RELEASE_[A-Z0-9_]+)"', (args.workspace / SYSTEM / "flagging/Android.bp").read_text())
     if unknown := set(args.off) - set(args.flags):
         raise SystemExit(f"flag que a política não usa: {', '.join(sorted(unknown))}")
@@ -239,7 +248,7 @@ def main():
                 failures += not ok
                 print(f"{'OK    ' if ok else 'FALHOU'} gravam em {kind}: {', '.join(sorted(found)) or 'ninguém'}"
                       + ("" if ok else f" (esperado: {', '.join(sorted(allowed)) or 'ninguém'})"))  # fmt: skip
-            for (source, target, kind, permission), reason in NEEDS.items():
+            for (source, target, kind, permission), reason in needs.items():
                 ok = source in who(target, kind, {permission})
                 failures += not ok
                 print(f"{'OK    ' if ok else 'FALHOU'} {source} {permission} {target} ({reason})")

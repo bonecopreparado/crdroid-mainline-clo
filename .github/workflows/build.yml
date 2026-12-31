@@ -33,6 +33,9 @@ on:
       shader_cache:
         description: Grupo shader-cache
         type: boolean
+      power_hints:
+        description: Grupo power-hints
+        type: boolean
 
 permissions:
   contents: read
@@ -63,12 +66,14 @@ jobs:
           CAMERA_LABELS: ${{ inputs.camera_labels }}
           IMS: ${{ inputs.ims }}
           SHADER_CACHE: ${{ inputs.shader_cache }}
+          POWER_HINTS: ${{ inputs.power_hints }}
         run: |
           groups=()
           [ "$UDFPS" != true ] || groups+=(udfps)
           [ "$CAMERA_LABELS" != true ] || groups+=(camera-labels)
           [ "$IMS" != true ] || groups+=(ims)
           [ "$SHADER_CACHE" != true ] || groups+=(shader-cache)
+          [ "$POWER_HINTS" != true ] || groups+=(power-hints)
           export R8Q_GROUPS="${groups[*]}"
           export R8Q_REPORT="${R8Q_WORKSPACE:?defina R8Q_WORKSPACE no runner}/relatorios/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tools/build_rom.sh "$R8Q_WORKSPACE"

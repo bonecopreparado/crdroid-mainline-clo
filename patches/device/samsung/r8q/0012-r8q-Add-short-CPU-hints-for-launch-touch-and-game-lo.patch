@@ -1,0 +1,121 @@
+From 91ce106f400cfdaa98c56717aa7562b8728ae444 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 05:13:29 +0000
+Subject: [PATCH] r8q: Add short CPU hints for launch, touch and game loading
+
+The default Power HAL does nothing, so opening an app or touching the
+screen relies on schedutil noticing the load. Select the libperfmgr HAL
+with three hints that raise the utilization floor of the top-app group:
+
+- LAUNCH: 60% for at most 3 s. The framework ends it when the app is drawn
+  and does not send it in battery saver.
+- INTERACTION: 30% for 300 ms to 1 s after a touch.
+- GAME_LOADING: 60% for at most 5 s.
+
+With the capacities of sm8250.dtsi, 30% (307) no longer fits a little core
+(284) and asks for 940.8 MHz of a big one. 60% (614) asks for 1766.4 MHz,
+out of 2419.2. None of them pins a core or a frequency, and the thermal
+ceiling wins: cpufreq_driver_resolve_freq() always honors policy->max.
+
+There is one writer for one node. The GPU stays out, because the camera
+HAL owns min_freq. Sustained and fixed performance stay unavailable: they
+need clocks chosen from thermal measurements of this device. The HAL only
+declares what is in the file.
+
+This is an experiment. The values were not measured on a device.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ Android.bp                   |  6 ++++++
+ configs/power/powerhint.json | 34 ++++++++++++++++++++++++++++++++++
+ device.mk                    | 12 ++++++++++++
+ 3 files changed, 52 insertions(+)
+ create mode 100644 configs/power/powerhint.json
+
+diff --git a/Android.bp b/Android.bp
+index c7a9cd8253bba1a6df6b04a64ae0ba7b1300e9e6..5e53ac80416e7532d278a75f2dc05e5fae8c2207 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -16,6 +16,12 @@ mkdir {
+     vendor: true,
+ }
+ 
++prebuilt_etc {
++    name: "powerhint.json",
++    src: "configs/power/powerhint.json",
++    soc_specific: true,
++}
++
+ prebuilt_etc {
+     name: "vendor_etc_hexagonrpcd-root_sensors_sns_reg_conf",
+     src: "configs/sensors/sns_reg.conf",
+diff --git a/configs/power/powerhint.json b/configs/power/powerhint.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..85ce953b705f7f3b57ce0797d5b831b59eabe0e5
+--- /dev/null
++++ b/configs/power/powerhint.json
+@@ -0,0 +1,34 @@
++{
++    "Nodes": [
++        {
++            "Name": "TopAppUclampMin",
++            "Paths": [ "/dev/cpuctl/top-app/cpu.uclamp.min" ],
++            "Values": [ "60", "30", "0" ],
++            "DefaultIndex": 2,
++            "ResetOnInit": true
++        }
++    ],
++    "Actions": [
++        {
++            "PowerHint": "LAUNCH",
++            "Node": "TopAppUclampMin",
++            "Value": "60",
++            "Duration": 3000,
++            "EnableProperty": "vendor.powerhal.r8q.launch"
++        },
++        {
++            "PowerHint": "INTERACTION",
++            "Node": "TopAppUclampMin",
++            "Value": "30",
++            "Duration": 1000,
++            "EnableProperty": "vendor.powerhal.r8q.interaction"
++        },
++        {
++            "PowerHint": "GAME_LOADING",
++            "Node": "TopAppUclampMin",
++            "Value": "60",
++            "Duration": 5000,
++            "EnableProperty": "vendor.powerhal.r8q.game_loading"
++        }
++    ]
++}
+diff --git a/device.mk b/device.mk
+index b10f95ebf080d0bf63183e7cdf72962b9364723e..5cb6fb19e1ec500a0a52179fe35b4045cc09d76c 100644
+--- a/device.mk
++++ b/device.mk
+@@ -9,6 +9,9 @@ DEVICE_PATH := device/samsung/r8q
+ TARGET_AUDIO_HAL := mainline
+ TARGET_AUDIO_MAINLINE_UCM_PROFILES := base
+ 
++# Power
++TARGET_POWER_HAL := perfmgr-lineage
++
+ # Radio
+ TARGET_RADIO_HAL := mm-radio
+ 
+@@ -203,6 +206,15 @@ PRODUCT_COPY_FILES += \
+ # Power
+ TARGET_SUPPORTS_SUSPEND := true
+ 
++# The hints of configs/power/powerhint.json are short: the framework ends them,
++# and each one expires by itself if it does not. Set vendor.powerhal.r8q.launch,
++# .interaction or .game_loading to false to compare with and without one of them.
++# The GPU has no hint: the camera HAL owns its min_freq.
++PRODUCT_VENDOR_PROPERTIES += \
++    vendor.powerhal.interaction.max=1000 \
++    vendor.powerhal.interaction.min=300 \
++    vendor.powerhal.interaction.offset=0
++
+ ifneq ($(LINEAGE_BUILD),)
+ PRODUCT_PACKAGES += \
+     vendor.lineage.health-service.default \
