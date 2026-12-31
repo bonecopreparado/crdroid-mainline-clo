@@ -335,8 +335,10 @@ class Patches(unittest.TestCase):
         code, out = self.ws_args("apply", "--profile", "reference", "--switch")
         self.assertEqual((code, self.lines()), (0, []), out)
         self.assertIn("para trocar de perfil", out)
-        self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--in", "c/tres")[1], "um dois\n")
-        self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--in", "a/um")[1], "\n")
+        self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--kernel")[1], "\n")
+        self.data["groups"]["dois"]["kernel"] = True
+        self.save()
+        self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--kernel")[1], "dois\n")
         self.assertEqual(self.ws_args("revert")[0], 0)
         self.assertEqual(self.ws_args("apply", "--profile", "outro")[0], 0)
         self.assertEqual(self.lines(), ["tres"])

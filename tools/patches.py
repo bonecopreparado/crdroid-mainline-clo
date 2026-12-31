@@ -35,6 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BRANCH = "r8q-crdroid"
+KERNEL = "kernel/mainline/sm8250"
 SHA = re.compile(r"[0-9a-f]{40}")
 DECISIONS = {"necessário", "opcional"}
 ORIGINS = {"próprio", "cherry-pick", "revert"}
@@ -214,6 +215,9 @@ def check(data, base_dir):
                 if target != b"/dev/null" and (not re.match(rb"[ab]/", target) or b".." in target.split(b"/")):
                     bad.append(f"{where}: caminho suspeito no diff: {target.decode(errors='replace')}")
                     break
+    for name in seen.get(KERNEL, set()) - {"base"}:
+        if not groups.get(name, {}).get("kernel"):
+            bad.append(f"grupo {name}: tem patch no kernel, marque kernel: true")
     for name in set(groups) - {"base"} - {g for used in seen.values() for g in used}:
         bad.append(f"grupo {name}: não tem nenhum patch")
     for file in sorted(base_dir.rglob("*.patch")):
@@ -340,7 +344,7 @@ def main():
         if name == "apply":
             s.add_argument("--switch", action="store_true", help="com --profile, desfaz antes os projetos que têm grupos de outro perfil")
         if name == "groups":
-            s.add_argument("--in", dest="inside", metavar="PROJETO", help="só os que têm patch neste projeto")
+            s.add_argument("--kernel", action="store_true", help="só os que mudam o kernel ou a configuração dele")
         if name == "id":
             s.add_argument("--extra", type=Path, action="append", default=[], help="outro arquivo que faz parte da identidade")
     args = ap.parse_args()
@@ -371,8 +375,7 @@ def main():
             print(identity(data, groups, args.extra))
             return 0
         if args.cmd == "groups":
-            here = {p["group"] for q in data["projects"] if args.inside in (None, q["path"]) for p in q["patches"]}
-            print(" ".join(name for name in data["groups"] if name in (groups & here) - {"base"}))
+            print(" ".join(name for name, g in data["groups"].items() if name in groups - {"base"} and (g.get("kernel") or not args.kernel)))
             return 0
         if args.cmd != "apply":
             groups = set(data["groups"])
