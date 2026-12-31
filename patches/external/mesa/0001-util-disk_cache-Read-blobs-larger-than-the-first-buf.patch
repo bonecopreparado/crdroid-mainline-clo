@@ -1,0 +1,168 @@
+From b853ba7ee582a6ce1f83f7740810819af18ef481 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:59:44 +0000
+Subject: [PATCH] util/disk_cache: Read blobs larger than the first buffer
+
+blob_get_compressed() reads with a 64 KiB buffer, the value limit of
+Android's monolithic cache. The multifile cache stores values of up to
+8 MiB. For those, the callback returns the size of the value and leaves
+the buffer alone, as EGL_ANDROID_blob_cache asks, but the size was not
+checked. The code then decompressed whatever the buffer held.
+
+Scudo does not clear freed memory, so that is often the entry read just
+before, and a different shader is returned as if it were the right one.
+
+Read again with a buffer of the reported size, and treat a value without
+data as a miss.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/util/disk_cache.c         | 23 +++++++++--
+ src/util/tests/cache_test.cpp | 78 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 97 insertions(+), 4 deletions(-)
+
+diff --git a/src/util/disk_cache.c b/src/util/disk_cache.c
+index 1f4338820dd4013da11f8414e3819881532e95f7..34266c2cca0544e1a3ded9b978c2231e999f29fd 100644
+--- a/src/util/disk_cache.c
++++ b/src/util/disk_cache.c
+@@ -517,10 +517,10 @@ blob_get_compressed(struct disk_cache *cache, const cache_key key,
+ {
+    MESA_TRACE_FUNC();
+ 
+-   /* This is what Android EGL defines as the maxValueSize in egl_cache_t
+-    * class implementation.
++   /* This is what Android EGL defines as the maxValueSize of its monolithic
++    * cache. The multifile cache accepts larger values.
+     */
+-   const signed long max_blob_size = 64 * 1024;
++   signed long max_blob_size = 64 * 1024;
+    struct blob_cache_entry *entry = malloc(max_blob_size);
+    if (!entry)
+       return NULL;
+@@ -532,7 +532,22 @@ blob_get_compressed(struct disk_cache *cache, const cache_key key,
+       entry_size = cache->blob_get_cb(key, CACHE_KEY_SIZE, entry, max_blob_size);
+    }
+ 
+-   if (!entry_size) {
++   /* The buffer was too small: the callback returned the size of the value and
++    * did not touch the buffer, which can still hold an earlier entry.
++    */
++   if (entry_size > max_blob_size) {
++      max_blob_size = entry_size;
++      free(entry);
++      entry = malloc(max_blob_size);
++      if (!entry)
++         return NULL;
++
++      MESA_TRACE_SCOPE("blob_get");
++      entry_size = cache->blob_get_cb(key, CACHE_KEY_SIZE, entry, max_blob_size);
++   }
++
++   /* The second read misses if the entry was replaced or evicted in between. */
++   if (entry_size <= (signed long) sizeof(*entry) || entry_size > max_blob_size) {
+       free(entry);
+       return NULL;
+    }
+diff --git a/src/util/tests/cache_test.cpp b/src/util/tests/cache_test.cpp
+index 7bfa08f3d9e6ce321fd1a2f9717326f8dd30af97..f8302b54901e0c593290c20462de9aa890ffdf57 100644
+--- a/src/util/tests/cache_test.cpp
++++ b/src/util/tests/cache_test.cpp
+@@ -38,6 +38,9 @@
+ #include <unistd.h>
+ #include <utime.h>
+ 
++#include <map>
++#include <vector>
++
+ #include "util/detect_os.h"
+ #include "util/disk_cache_os.h"
+ #include "util/disk_cache.h"
+@@ -726,6 +729,38 @@ test_put_big_sized_entry_to_empty_cache(const char *driver_id)
+ }
+ #endif /* ENABLE_SHADER_CACHE */
+ 
++#ifdef ENABLE_SHADER_CACHE
++/* Stand-in for the EGL_ANDROID_blob_cache callbacks. As the extension asks, a
++ * read into a buffer that is too small returns the size of the value and leaves
++ * the buffer alone.
++ */
++static std::map<std::vector<uint8_t>, std::vector<uint8_t>> blob_store;
++
++static void
++blob_store_put(const void *key, signed long key_size,
++               const void *value, signed long value_size)
++{
++   const uint8_t *k = (const uint8_t *) key;
++   const uint8_t *v = (const uint8_t *) value;
++   blob_store[std::vector<uint8_t>(k, k + key_size)] = std::vector<uint8_t>(v, v + value_size);
++}
++
++static signed long
++blob_store_get(const void *key, signed long key_size,
++               void *value, signed long value_size)
++{
++   const uint8_t *k = (const uint8_t *) key;
++   auto entry = blob_store.find(std::vector<uint8_t>(k, k + key_size));
++   if (entry == blob_store.end())
++      return 0;
++
++   signed long size = entry->second.size();
++   if (size <= value_size)
++      memcpy(value, entry->second.data(), size);
++   return size;
++}
++#endif /* ENABLE_SHADER_CACHE */
++
+ class Cache : public ::testing::Test {
+ protected:
+    void *mem_ctx;
+@@ -1084,6 +1119,49 @@ TEST_F(Cache, Combined)
+ #endif
+ }
+ 
++TEST_F(Cache, BlobCallbacks)
++{
++#ifndef ENABLE_SHADER_CACHE
++   GTEST_SKIP() << "ENABLE_SHADER_CACHE not defined.";
++#else
++   struct disk_cache *cache = disk_cache_create("test", "make_check", 0);
++   ASSERT_NE(cache, nullptr);
++   disk_cache_set_callbacks(cache, blob_store_put, blob_store_get);
++
++   /* The data does not compress, so the last sizes exceed 64 KiB in the store. */
++   uint32_t seed = 1;
++   for (size_t size : {16, 1024, 60 * 1024, 64 * 1024, 65 * 1024, 1024 * 1024}) {
++      std::vector<uint8_t> data(size);
++      for (uint8_t &byte : data) {
++         seed = seed * 1664525 + 1013904223;
++         byte = seed >> 24;
++      }
++
++      uint8_t key[BLAKE3_KEY_LEN];
++      disk_cache_compute_key(cache, data.data(), size, key);
++      disk_cache_put(cache, key, data.data(), size, NULL);
++      disk_cache_wait_for_idle(cache);
++
++      size_t result_size;
++      uint8_t *result = (uint8_t *) disk_cache_get(cache, key, &result_size);
++      ASSERT_NE(result, nullptr) << size;
++      EXPECT_EQ(result_size, size);
++      EXPECT_EQ(memcmp(result, data.data(), size), 0) << size;
++      free(result);
++   }
++
++   /* disk_cache_put_key() stores four bytes, less than a full header. */
++   uint8_t key[BLAKE3_KEY_LEN];
++   disk_cache_compute_key(cache, "key", 3, key);
++   disk_cache_put_key(cache, key);
++   EXPECT_TRUE(disk_cache_has_key(cache, key));
++   EXPECT_EQ(disk_cache_get(cache, key, NULL), nullptr);
++
++   disk_cache_destroy(cache);
++   blob_store.clear();
++#endif
++}
++
+ TEST_F(Cache, List)
+ {
+ #ifndef ENABLE_SHADER_CACHE

@@ -4,7 +4,8 @@
     "base": "Sempre aplicado. Correções necessárias para o r8q no crDroid com Linux 7.4.",
     "udfps": "Escurecimento da tela só durante o toque no leitor de digitais.",
     "camera-labels": "Nome e ordem das lentes na Aperture.",
-    "ims": "VoLTE: disponibilidade e áudio da ligação."
+    "ims": "VoLTE: disponibilidade e áudio da ligação.",
+    "shader-cache": "Cache de shaders EGL maior, com as duas correções de que ele depende."
   },
   "projects": [
     {
@@ -54,6 +55,46 @@
           "test": "compilado: o DTB gerado tem as frequências, os níveis e a máscara do fusível do v7.4, iguais aos de kona-v2-gpu.dtsi. Não testado no aparelho.",
           "revert": "Volta à tabela de 680 MHz. Pode travar a GPU ou corromper a imagem em unidades que não foram selecionadas para isso.",
           "sha256": "506187f0206c24cbf1d3d9b313ae412d193d72b3d9e899d237621826fe287ad8"
+        }
+      ]
+    },
+    {
+      "path": "external/mesa",
+      "base": "f3ac9f68abcfa64688280c68c38faaa4cb2fccee",
+      "patches": [
+        {
+          "file": "0001-util-disk_cache-Read-blobs-larger-than-the-first-buf.patch",
+          "group": "shader-cache",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O Mesa lê o cache do Android com um buffer de 64 KiB e não confere o tamanho devolvido. No modo multifile, um shader maior volta com o conteúdo do anterior.",
+          "test": "testado no host: o teste novo falha no Mesa original e passa com o patch, sob ASan e UBSan, junto com os outros 10 de cache_test. Com o MultifileBlobCache real, Scudo e zlib (tests/shader_cache): 40 de 40 shaders grandes certos. Sem o patch, 39 de 40 trocados.",
+          "revert": "Desfaça antes a propriedade do r8q. Com o modo multifile ligado, os shaders grandes voltam trocados.",
+          "sha256": "0afbc5da88654dc469cc0cd2bbd36424120bd0038b66156027c2041afb8e0e85"
+        }
+      ]
+    },
+    {
+      "path": "frameworks/native",
+      "base": "f69b270f8e7953ce831f75769a42c917dc72e12a",
+      "patches": [
+        {
+          "file": "0001-egl-multifile-compare-header-against-cached-value-si.patch",
+          "group": "shader-cache",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "69aee73679fe29fe97eb512eb0405a5c5d38fd8e"
+            ]
+          },
+          "why": "MultifileBlobCache::get() comparava o tamanho gravado com o do buffer de quem pede. O Mesa sempre pede 64 KiB, então todo shader menor dava falta.",
+          "test": "testado no host: 0 de 200 shaders pequenos lidos sem o patch, 200 de 200 com ele. Os 29 testes AOSP de MultifileBlobCache passam antes e depois.",
+          "revert": "Desfaça antes a propriedade do r8q. Os shaders continuam gravados, e nunca lidos.",
+          "sha256": "494ec3aba11516028f361b6dd4a70d4cd5411deeb2ab66d31d10b16e4f095cb6"
         }
       ]
     },
@@ -138,6 +179,23 @@
           "test": "testado no host (QEMU), com a cmdline do aparelho: BUG do LKDTM agora termina em panic e reinício. Sem o patch a máquina virtual ficava parada.",
           "revert": "Um BUG do kernel volta a poder travar o aparelho até a bateria acabar ou o watchdog agir.",
           "sha256": "7b837af8bf39bd812ecd60a92b4da02837afcb15adcc89dc69d8904abeb79900"
+        },
+        {
+          "file": "0007-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "group": "shader-cache",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O cache padrão guarda 2 MiB por app e descarta todo shader acima de 64 KiB. O multifile guarda 32 MiB.",
+          "test": "verificado no código: egl_cache.cpp lê a propriedade e property_contexts a declara. No host, 240 shaders de teste: menos de 40 voltam no modo padrão e 240 no multifile com os dois patches (tests/shader_cache). No aparelho: comparar os modos com debug.egl.blobcache.multifile.",
+          "revert": "Volta ao cache de 2 MiB. Os arquivos .multifile dos apps ficam no cache deles até uma limpeza.",
+          "needs": [
+            "external/mesa",
+            "frameworks/native"
+          ],
+          "sha256": "b82861ea7430f0dee75acbf7eb6879462742b92a7c43dc1925ea66a5f3b64779"
         }
       ]
     },
