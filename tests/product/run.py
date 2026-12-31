@@ -38,7 +38,7 @@ TREES = ["device/samsung/r8q", "device/mainline/common", "device/mainline/qcom-c
 WHOLE = {"build/make", *TREES}
 PARTIAL = {"build/soong": ["/scripts/", "/cmd/release_config/"], "vendor/lineage": [],
            "device/lineage/sepolicy": [], "frameworks/native": ["/build/"],
-           "system/sepolicy": ["/flagging/"]}  # fmt: skip
+           "system/sepolicy": ["/flagging/"], "kernel/mainline/sm8250": ["/arch/arm64/boot/dts/qcom/sm8250.dtsi"]}  # fmt: skip
 
 # O máximo que o perfil original da Samsung usa nestes amplificadores sem o firmware de proteção:
 # call-handset, AMP PCM Gain 15 e Digital PCM Volume 761 (15,5 - 7 dB).
@@ -218,6 +218,23 @@ def loudest(profile):
     return most
 
 
+def wrong_steps(ws, profile):
+    """Clusters em que o perfil de consumo não lista os degraus de CPU que o DTS deixa. O Android os acha pela posição."""
+    dts = ws / "kernel/mainline/sm8250/arch/arm64/boot/dts/qcom"
+    soc, board = ((dts / f).read_text(encoding="utf-8") for f in ("sm8250.dtsi", "sm8250-samsung-r8q.dts"))
+    wrong = []
+    for cluster, cpu in enumerate((0, 4, 7)):
+        speeds, powers = (re.findall(r"<value>(.*?)<", re.search(rf'cpu.{kind}.cluster{cluster}">(.*?)</array>', profile, re.S)[1]) for kind in ("core_speeds", "core_power"))
+        table = re.search(rf"cpu{cpu}_opp_table: (.*?)\n\t}};", soc, re.S)[1]
+        gone = re.search(rf"&cpu{cpu}_opp_table {{(.*?)\n}};", board, re.S)
+        gone = re.findall(r"/delete-node/ opp-(\d+)000;", gone[1]) if gone else []
+        # O DTS do SoC tem um degrau a mais, de outra versão do chip.
+        offered = [f for f in re.findall(r"opp-(\d+)000 {", table) if f not in gone and int(f) <= int(speeds[-1])]
+        if speeds != offered or len(powers) != len(speeds):
+            wrong.append(f"cluster{cluster}")
+    return wrong
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folder", type=Path, metavar="DIR", help="pasta de trabalho")
@@ -245,6 +262,11 @@ def main():
     level = loudest(profile)
     check(level <= SPEAKER_DB, f"o alto-falante sem firmware de proteção toca com até {level:g} dB", f"o limite é {SPEAKER_DB} dB")
     check(loudest(re.sub(r"(Analog PCM Volume') 8", r"\1 18", profile)) > SPEAKER_DB, "controle: o ganho de quem tem o firmware é recusado")
+
+    profile = (ws / TREES[0] / "overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml").read_text(encoding="utf-8")
+    wrong = wrong_steps(ws, profile)
+    check(not wrong, "o perfil de consumo tem os degraus de CPU que o DTS deixa", ", ".join(wrong))
+    check(wrong_steps(ws, profile.replace("<value>614400<", "<value>518400</value><value>614400<")) == ["cluster0"], "controle: um degrau a mais é recusado")
 
     # O que os conferidores anotam à mão sobre o produto tem que ser o que ele resolve.
     annotated = check_sepolicy.product_values(ws, None)

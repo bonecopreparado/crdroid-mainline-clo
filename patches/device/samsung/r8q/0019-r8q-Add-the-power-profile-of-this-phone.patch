@@ -1,0 +1,183 @@
+From eb8848bd4fedcc1852eb2de712bade1fecade12e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:48:51 +0000
+Subject: [PATCH] r8q: Add the power profile of this phone
+
+Without one, Android takes the profile of the framework, where every value
+is deliberately wrong: a battery of 1000 mAh and 0.1 mA for a display at
+full brightness. The battery usage screen was made of those numbers.
+
+The values come from power_profile.xml in the LineageOS device tree
+(android_device_samsung_r8q 7ef03ed1197a, lineage-24.0). Leave out the keys
+that Android does not read and the 300, 403 and 518 MHz steps, which this
+kernel does not offer. With them, every step would count as a slower one.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../base/core/res/res/xml/power_profile.xml   | 157 ++++++++++++++++++
+ 1 file changed, 157 insertions(+)
+ create mode 100644 overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml
+
+diff --git a/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml b/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..5997fa66e7ff87c262e1096f4374ceb71569bbbd
+--- /dev/null
++++ b/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml
+@@ -0,0 +1,157 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  SPDX-FileCopyrightText: The LineageOS Project
++  SPDX-License-Identifier: Apache-2.0
++
++  Average current in mA, from the LineageOS device tree for this phone. Android
++  finds a CPU step by its position, so list exactly what the kernel offers: it
++  leaves out the three lowest steps of the first cluster.
++-->
++<device name="Android">
++    <item name="ambient.on.display0">27</item>
++    <item name="screen.on.display0">85</item>
++    <item name="screen.full.display0">279</item>
++    <item name="audio">66</item>
++    <item name="video">196</item>
++    <item name="camera.flashlight">116</item>
++    <item name="camera.avg">173.1</item>
++    <item name="gps.on">62</item>
++    <item name="radio.active">173</item>
++    <item name="radio.scanning">101</item>
++    <array name="radio.on">
++        <value>2.2</value>
++        <value>2.2</value>
++    </array>
++    <item name="bluetooth.controller.idle">0</item>
++    <item name="bluetooth.controller.rx">10</item>
++    <item name="bluetooth.controller.tx">10</item>
++    <item name="bluetooth.controller.voltage">3300</item>
++    <item name="wifi.controller.idle">1</item>
++    <item name="wifi.controller.rx">130</item>
++    <item name="wifi.controller.tx">420</item>
++    <item name="wifi.controller.voltage">3600</item>
++    <item name="cpu.suspend">7.3</item>
++    <item name="cpu.idle">22</item>
++    <array name="cpu.clusters.cores">
++        <value>4</value>
++        <value>3</value>
++        <value>1</value>
++    </array>
++    <array name="cpu.core_speeds.cluster0">
++        <value>614400</value>
++        <value>691200</value>
++        <value>787200</value>
++        <value>883200</value>
++        <value>979200</value>
++        <value>1075200</value>
++        <value>1171200</value>
++        <value>1248000</value>
++        <value>1344000</value>
++        <value>1420800</value>
++        <value>1516800</value>
++        <value>1612800</value>
++        <value>1708800</value>
++        <value>1804800</value>
++    </array>
++    <array name="cpu.core_power.cluster0">
++        <value>29.8</value>
++        <value>30.2</value>
++        <value>31.4</value>
++        <value>32.1</value>
++        <value>32.9</value>
++        <value>33.5</value>
++        <value>35.5</value>
++        <value>35.6</value>
++        <value>37.6</value>
++        <value>38.9</value>
++        <value>40.4</value>
++        <value>43.0</value>
++        <value>46.0</value>
++        <value>49.5</value>
++    </array>
++    <array name="cpu.core_speeds.cluster1">
++        <value>710400</value>
++        <value>825600</value>
++        <value>940800</value>
++        <value>1056000</value>
++        <value>1171200</value>
++        <value>1286400</value>
++        <value>1382400</value>
++        <value>1478400</value>
++        <value>1574400</value>
++        <value>1670400</value>
++        <value>1766400</value>
++        <value>1862400</value>
++        <value>1958400</value>
++        <value>2054400</value>
++        <value>2150400</value>
++        <value>2246400</value>
++        <value>2342400</value>
++        <value>2419200</value>
++    </array>
++    <array name="cpu.core_power.cluster1">
++        <value>51.1</value>
++        <value>57.5</value>
++        <value>65</value>
++        <value>72.6</value>
++        <value>81.3</value>
++        <value>91.1</value>
++        <value>97.9</value>
++        <value>106.3</value>
++        <value>117.8</value>
++        <value>128.1</value>
++        <value>153.8</value>
++        <value>177.4</value>
++        <value>185.7</value>
++        <value>199.8</value>
++        <value>219.9</value>
++        <value>241.1</value>
++        <value>262.8</value>
++        <value>282</value>
++    </array>
++    <array name="cpu.core_speeds.cluster2">
++        <value>844800</value>
++        <value>960000</value>
++        <value>1075200</value>
++        <value>1190400</value>
++        <value>1305600</value>
++        <value>1401600</value>
++        <value>1516800</value>
++        <value>1632000</value>
++        <value>1747200</value>
++        <value>1862400</value>
++        <value>1977600</value>
++        <value>2073600</value>
++        <value>2169600</value>
++        <value>2265600</value>
++        <value>2361600</value>
++        <value>2457600</value>
++        <value>2553600</value>
++        <value>2649600</value>
++        <value>2745600</value>
++        <value>2841600</value>
++    </array>
++    <array name="cpu.core_power.cluster2">
++        <value>62.9</value>
++        <value>71.4</value>
++        <value>79.8</value>
++        <value>88.8</value>
++        <value>98.2</value>
++        <value>105.7</value>
++        <value>119.5</value>
++        <value>134.0</value>
++        <value>150.4</value>
++        <value>168.5</value>
++        <value>188.1</value>
++        <value>211.3</value>
++        <value>243.1</value>
++        <value>252.5</value>
++        <value>265.7</value>
++        <value>288.7</value>
++        <value>313.4</value>
++        <value>339.8</value>
++        <value>370.4</value>
++        <value>391.6</value>
++    </array>
++    <item name="battery.capacity">4370</item>
++</device>
