@@ -17,7 +17,7 @@
 #   build      Image, módulos e o DTB do r8q
 #   test       testes de host que leem o kernel aplicado
 #   report     tamanhos, versões, folga de boot e a diferença para a referência
-#   vm         outra saída, com tests/vm/vm.config, e os testes no QEMU
+#   vm         outra saída, com tests/vm/vm.config, e os testes no QEMU: boot, CPU e memória
 #   debug      o mesmo com KASAN, lockdep e kmemleak
 #   cfi        outra saída, só para achar função chamada por ponteiro de outro tipo
 #
@@ -25,8 +25,8 @@
 #   R8Q_PROFILE      perfil de patches/series.json (padrão reference)
 #   R8Q_GROUPS       grupos além dos do perfil, separados por espaço
 #   R8Q_BUILD_JOBS   tarefas do make (padrão: todos os núcleos)
-#   R8Q_LLVM         pasta com bin/clang. "system" usa o PATH. Sem ela, usa os prebuilts do
-#                    workspace e, se não houver, o PATH
+#   R8Q_LLVM         pasta com bin/clang, por exemplo a do tools/get_toolchain.sh. "system" usa o
+#                    PATH. Sem ela, usa os prebuilts do workspace e, se não houver, o PATH
 #   R8Q_EXTRA_CONFIG outro fragmento, aplicado depois dos do aparelho
 #   R8Q_CCACHE       pasta do ccache. Sem ela, compila tudo de novo
 #
@@ -131,7 +131,11 @@ stage_prebuilts() {
 toolchain() {
     local clang rust host=$WS/prebuilts
     if [ -n "${R8Q_LLVM:-}" ]; then
-        [ "$R8Q_LLVM" = system ] || PATH=$R8Q_LLVM/bin:$PATH
+        if [ "$R8Q_LLVM" != system ]; then
+            [ -x "$R8Q_LLVM/bin/clang" ] || die "não há bin/clang em R8Q_LLVM=$R8Q_LLVM"
+            PATH=$R8Q_LLVM/bin:$PATH
+            export LIBCLANG_PATH=$R8Q_LLVM/lib
+        fi
     else
         # Sem a pasta, o find sai com erro, e isso não é uma falha.
         clang=$({ find "$host/clang/host/linux-x86" -maxdepth 3 -path '*/bin/clang' 2>/dev/null || true; } | sort | tail -n 1)
@@ -239,9 +243,15 @@ stage_vm() {
     machine "$KOUT-vm"
     [ -f "$KOUT-vm/arch/arm64/boot/dts/$DTB" ] || die "o teste da CPU usa o DTB do r8q, rode a etapa build antes"
     python3 -B "$KIT/tests/vm/run_cpu.py" --kernel-out "$KOUT-vm" --log "$KOUT-vm/cpu.log" --json "$KOUT-vm/cpu.json"
+    python3 -B "$KIT/tests/vm/run_mem.py" --kernel-out "$KOUT-vm" --log "$KOUT-vm/mem.log" --json "$KOUT-vm/mem.json"
 }
 
-stage_debug() { machine "$KOUT-debug" "$KIT/tests/vm/debug.config"; }
+stage_debug() {
+    machine "$KOUT-debug" "$KIT/tests/vm/debug.config"
+    # O KASAN multiplica o trabalho e a memória. Aqui só interessa se ele acha defeito.
+    python3 -B "$KIT/tests/vm/run_mem.py" --kernel-out "$KOUT-debug" --part integridade --visits 3000 --memory 768 \
+        --log "$KOUT-debug/mem.log" --json "$KOUT-debug/mem.json"
+}
 
 stage_cfi() {
     local found

@@ -60,7 +60,7 @@ class BuildKernel(unittest.TestCase):
         for d in (self.kit / "tools", self.kit / "manifests/lock", self.kit / "tests/gpu_governor", self.kit / "tests/vm", fakes):
             d.mkdir(parents=True)
         shutil.copy(ROOT / "tools/build_kernel.sh", self.kit / "tools")
-        for name in ("tools/patches", "tools/kernel_config", "tools/gpu_opp", "tools/kernel_report", "tests/vm/run_vm", "tests/vm/run_cpu"):
+        for name in ("tools/patches", "tools/kernel_config", "tools/gpu_opp", "tools/kernel_report", "tests/vm/run_vm", "tests/vm/run_cpu", "tests/vm/run_mem"):
             (self.kit / f"{name}.py").write_text(STUB)
         (self.kit / "tests/gpu_governor/run.sh").write_text('echo "gpu_governor $1" >>"$LOG"\n')
         for name in ("clang", "ld.lld", "llvm-nm", "rustc", "bindgen"):
@@ -149,6 +149,8 @@ class BuildKernel(unittest.TestCase):
         self.assertIn(f"--extra {self.kit}/tests/vm/vm.config --extra {self.kit}/tests/vm/debug.config", text)
         self.assertIn(f"run_vm --kernel-out {main}-vm", text)
         self.assertIn(f"run_cpu --kernel-out {main}-vm", text)
+        self.assertIn(f"run_mem --kernel-out {main}-vm", text)
+        self.assertIn(f"run_mem --kernel-out {main}-debug --part integridade", text)
         self.assertIn(f"run_vm --kernel-out {main}-debug", text)
         self.assertNotIn(f"run_cpu --kernel-out {main}-debug", text)
         self.assertRegex(text, rf"O={main}-cfi .*KCFLAGS=-Wincompatible-function-pointer-types-strict")
@@ -208,6 +210,8 @@ class BuildKernel(unittest.TestCase):
             self.assertIn(text, out)
         self.assertIn("tem espaço", self.run_it(ws=self.top / "com espaço")[1])
         self.assertIn("R8Q_BUILD_JOBS é um número", self.run_it(R8Q_BUILD_JOBS="4 x")[1])
+        self.assertEqual(self.run_it("fetch")[0], 0)
+        self.assertIn("não há bin/clang em R8Q_LLVM", self.run_it("config", R8Q_LLVM=str(self.ws))[1])
 
 
 class Report(unittest.TestCase):
