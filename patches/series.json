@@ -360,7 +360,7 @@
           },
           "why": "Os amplificadores tocam sem o firmware que protege o alto-falante, mas com o ganho de quem tem o firmware: 18,5 dB. Sem ele, a Samsung usa no máximo 8,5 dB. Volume máximo por muito tempo pode queimar o alto-falante.",
           "test": "verificado no código: o perfil original da Samsung e a escala dos dois drivers. tests/product/run.py soma o ganho do perfil e recusa mais de 8,5 dB. No aparelho: conferir se o toque e a chamada ficam audíveis.",
-          "revert": "O alto-falante fica 10 dB mais alto e a chamada, 4 dB. Para comparar sem compilar: tinymix nos dois Analog PCM Volume, com 8 e 18.",
+          "revert": "O alto-falante fica 10 dB mais alto e a chamada, 4 dB. Para comparar sem compilar: tinymix2 nos dois Analog PCM Volume, com 8 e 18.",
           "sha256": "28447d0c37149a03258db8d4693ea2cf688b7e8ad160b7130940be2e66291522"
         },
         {

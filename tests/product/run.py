@@ -28,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import check_hals  # noqa: E402
 import check_sepolicy  # noqa: E402
 import kernel_config  # noqa: E402
 
@@ -43,6 +44,9 @@ PARTIAL = {"build/soong": ["/scripts/", "/cmd/release_config/"], "vendor/lineage
 # O máximo que o perfil original da Samsung usa nestes amplificadores sem o firmware de proteção:
 # call-handset, AMP PCM Gain 15 e Digital PCM Volume 761 (15,5 - 7 dB).
 SPEAKER_DB = 8.5
+
+# Nomes de pacote que são HAL, para achar algum que falte em research/hals.json.
+HAL = re.compile(r"com\.android\.hardware\.(?!.*\.xml).*|.*hardware\..*[-.]service.*|vendor\.lineage\..*-service.*|org\.mainline\..*|mapper\..*|android\.system\.suspend.*")
 
 # O release-config só usa uma função do Blueprint, que não publica módulo Go.
 GO = {
@@ -271,7 +275,8 @@ def main():
     # O que os conferidores anotam à mão sobre o produto tem que ser o que ele resolve.
     annotated = check_sepolicy.product_values(ws, None)
     fragments = "TARGET_KERNEL_CONFIG_EXT"
-    names = [*want, *annotated, fragments, "PRODUCT_COPY_FILES", "BOARD_KERNEL_CMDLINE", "TARGET_BUILD_VARIANT"]
+    known = {p for r in check_hals.load(args.group)["hals"] for p in r["packages"]}
+    names = [*want, *annotated, fragments, "PRODUCT_PACKAGES", "PRODUCT_COPY_FILES", "BOARD_KERNEL_CMDLINE", "TARGET_BUILD_VARIANT"]
     for variant in ("user", "userdebug"):
         print(f"== {variant}")
         values, config = evaluate(top, ws, variant, names)
@@ -281,6 +286,9 @@ def main():
         check(size < 512, f"a cmdline tem {size} caracteres, menos de 512")
         lost = missing_copies(ws, values["PRODUCT_COPY_FILES"])
         check(not lost, "os arquivos copiados existem", ", ".join(lost[:5]))
+        packages = set(values["PRODUCT_PACKAGES"].split())
+        differ = sorted(known - packages) + sorted(p for p in packages - known if HAL.fullmatch(p))
+        check(not differ, "research/hals.json tem os HALs do produto, sem faltar nem sobrar", ", ".join(differ))
         errors = {p: build_prop(ws, ws / f"out-{variant}", config, p) for p in PROPS}
         check(not any(errors.values()), "nenhum build.prop repete propriedade", "; ".join(f"{p}: {e}" for p, e in errors.items() if e))
         twice = build_prop(ws, ws / f"out-{variant}", config, "vendor", "ro.surface_flinger.supports_background_blur=1\n")

@@ -177,7 +177,7 @@ stage_rom() { android rom; }
 
 # A soma continua depois de uma falha para o relatório sair completo.
 checks() {
-    local bad=0 kernel=$OUT/obj/KERNEL_OBJ modules lists zip variant=()
+    local bad=0 kernel=$OUT/obj/KERNEL_OBJ modules lists zip group variant=() groups=()
     lists=$(mktemp)
     get_build_var BOARD_VENDOR_KERNEL_MODULES_LOAD >"$lists"
     modules=$OUT/obj/PACKAGING/kernel_modules_intermediates/lib/modules/$(cat "$kernel/include/config/kernel.release")
@@ -189,6 +189,8 @@ checks() {
     [ "$VARIANT" != lab ] || variant=(--lab)
     tool check_boot.py --boot "$OUT/boot.img" --recovery "$OUT/recovery.img" --dtbo "$OUT/dtbo.img" --load "$lists" "${variant[@]}" || bad=1
     tool check_super.py --dir "$OUT" || bad=1
+    for group in ${R8Q_GROUPS:-}; do groups+=(--group "$group"); done
+    tool check_hals.py --out "$OUT" "${groups[@]}" || bad=1
     if [ -n "$zip" ]; then
         tool check_ota.py "$zip" || bad=1
     else

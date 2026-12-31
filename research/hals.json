@@ -1,0 +1,829 @@
+{
+ "schema": 1,
+ "matrix": "202604",
+ "licenses": {
+  "external/drm_hwcomposer-upstream": "Apache-2.0",
+  "external/minigbm-upstream": "BSD-3-Clause",
+  "external/mesa": "MIT",
+  "hardware/mainline/samsung-common": "Apache-2.0",
+  "hardware/mainline/common": "Apache-2.0",
+  "hardware/mainline/qcom": "Apache-2.0 e BSD-3-Clause",
+  "external/v4l2_codec2": "BSD-3-Clause",
+  "hardware/interfaces": "Apache-2.0",
+  "hardware/lineage/interfaces": "Apache-2.0 e BSD-3-Clause-Clear",
+  "hardware/linaro/libpm": "LGPL-2.1-or-later",
+  "hardware/mainline/mm-radio": "GPL-3.0-only",
+  "external/wpa_supplicant_8": "BSD-3-Clause",
+  "device/samsung/r8q": "Apache-2.0",
+  "system/hardware/interfaces": "Apache-2.0",
+  "frameworks/av": "Apache-2.0"
+ },
+ "hals": [
+  {
+   "hal": "Composição da tela",
+   "area": "Tela e GPU",
+   "interfaces": [
+    "android.hardware.graphics.composer3@4::IComposer/default"
+   ],
+   "packages": [
+    "com.android.hardware.graphics.composer.drm_hwcomposer_upstream"
+   ],
+   "source": "external/drm_hwcomposer-upstream",
+   "service": "vendor.hwcomposer-3.drm_upstream",
+   "file": "/apex/com.android.hardware.graphics.composer/bin/hw/android.hardware.composer.hwc3-service.drm_upstream",
+   "user": "system",
+   "label": "hal_graphics_composer_default_exec",
+   "libs": "libdrm, libsync, libui",
+   "nodes": "/dev/dri/card*, /sys/class/backlight; atomic modesetting do msm",
+   "base": "drm_hwcomposer com HWC3 em AIDL",
+   "candidate": "HAL de tela da CLO",
+   "test": "Imagem, brilho e retomada em 60 e 120 Hz, com overlay ligado e desligado nas opções do desenvolvedor",
+   "performance": "dumpsys SurfaceFlinger: composição pelo DPU ou pela GPU, e quadros perdidos",
+   "decision": "Manter. A CLO pede composer HIDL e o driver sde",
+   "proof": "verificado no código",
+   "range": "4-5",
+   "apex": "com.android.hardware.graphics.composer"
+  },
+  {
+   "hal": "Memória gráfica",
+   "area": "Tela e GPU",
+   "interfaces": [
+    "android.hardware.graphics.allocator@3::IAllocator/default"
+   ],
+   "packages": [
+    "com.android.hardware.graphics.allocator.minigbm_upstream",
+    "android.hardware.graphics.allocator-service.minigbm_upstream",
+    "mapper.minigbm_upstream"
+   ],
+   "source": "external/minigbm-upstream",
+   "service": "vendor.graphics.allocator.minigbm_upstream",
+   "file": "/apex/com.android.hardware.graphics.allocator/bin/hw/android.hardware.graphics.allocator-service.minigbm_upstream",
+   "user": "system",
+   "label": "hal_graphics_allocator_default_exec",
+   "libs": "libminigbm_gralloc_upstream, libdmabufheap, libdrm, libgralloctypes; mapper.minigbm_upstream.so (mapper 5, em C) no processo de quem usa",
+   "nodes": "/dev/dma_heap/system, /dev/dri/renderD*; modificadores UBWC do msm",
+   "base": "minigbm com alocador AIDL",
+   "candidate": "gralloc da CLO",
+   "test": "Câmera, vídeo e jogos na tela ao mesmo tempo, sem listras nem cor errada",
+   "performance": "dumpsys gfxinfo e memória de DMA-BUF em /sys/kernel/dmabuf",
+   "decision": "Manter. O da CLO pede ION e KGSL",
+   "proof": "verificado no código",
+   "range": "1-3",
+   "apex": "com.android.hardware.graphics.allocator"
+  },
+  {
+   "hal": "EGL, GLES e Vulkan",
+   "area": "Tela e GPU",
+   "interfaces": [],
+   "packages": [
+    "mesa3d"
+   ],
+   "source": "external/mesa",
+   "service": null,
+   "file": "/vendor/lib64/{libgallium_dri.so,egl/libEGL_mesa.so,hw/vulkan.freedreno.so}",
+   "user": null,
+   "label": "same_process_hal_file",
+   "libs": "libdrm, libnativewindow, libsync, libz",
+   "nodes": "/dev/dri/renderD128; firmware a650_sqe, a650_gmu e a650_zap",
+   "base": "Mesa 26.2.3, freedreno e turnip",
+   "candidate": "external/mesa3d do AOSP; driver Adreno fechado",
+   "test": "dumpsys SurfaceFlinger | grep GLES deve citar FD650. SwiftShader ou llvmpipe é defeito",
+   "performance": "Tempo de quadro pelo Perfetto em 60 e 120 Hz, e fds_total do cache de shaders",
+   "decision": "Manter. O da AOSP não tem as correções do port, e o fechado pede KGSL",
+   "proof": "testado no host: cache de shaders (tests/shader_cache)"
+  },
+  {
+   "hal": "Áudio",
+   "area": "Áudio",
+   "interfaces": [
+    "android.hardware.audio.core@4::IConfig/default",
+    "android.hardware.audio.core@4::IModule/default",
+    "android.hardware.audio.core@4::IModule/r_submix",
+    "android.hardware.audio.core@4::IModule/bluetooth",
+    "android.hardware.bluetooth.audio@6::IBluetoothAudioProviderFactory/default",
+    "vendor.mainline.audio@2::IControl/default"
+   ],
+   "packages": [
+    "com.android.hardware.audio.mainline",
+    "com.android.hardware.audio.mainline.samsung"
+   ],
+   "source": "hardware/mainline/samsung-common",
+   "service": "vendor.audio-hal-aidl",
+   "file": "/apex/com.android.hardware.audio/bin/hw/android.hardware.audio.service-aidl.mainline",
+   "user": "audioserver",
+   "label": "hal_audio_default_exec",
+   "libs": "libasound, libmedia_helper, libbluetooth_audio_session_aidl, android.hardware.bluetooth.audio-impl",
+   "nodes": "/dev/snd/pcmC*, /dev/snd/controlC*, /proc/asound; QDSP6, SLIMbus, Q6Voice e CS35L41 no kernel",
+   "base": "HAL ALSA com perfil UCM",
+   "candidate": "HAL de áudio da CLO",
+   "test": "Alto-falante, fone, cada microfone, gravação, ligação nos dois sentidos, USB e Bluetooth",
+   "performance": "dumpsys media.audio_flinger: underruns com a tela apagada e ao trocar de saída",
+   "decision": "Manter. O da CLO pede calibração ACDB fechada",
+   "proof": "verificado no código",
+   "range": "1-4 e 3-6",
+   "apex": "com.android.hardware.audio"
+  },
+  {
+   "hal": "Efeitos de áudio",
+   "area": "Áudio",
+   "interfaces": [
+    "android.hardware.audio.effect@4::IFactory/default"
+   ],
+   "packages": [
+    "android.hardware.audio.effect.service-aidl.legacy"
+   ],
+   "source": "hardware/mainline/common",
+   "service": "vendor.audio-effect-hal-aidl",
+   "file": "/vendor/bin/hw/android.hardware.audio.effect.service-aidl.legacy",
+   "user": "audioserver",
+   "label": "hal_audio_default_exec",
+   "libs": "libeffectconfig, libaudio_aidl_conversion_effect_ndk, libmedia_helper",
+   "nodes": "nenhum",
+   "base": "Ponte para os efeitos de software do AOSP",
+   "candidate": "Efeitos dentro do APEX de áudio (internal_effects)",
+   "test": "Equalizador e volume por aplicativo; dumpsys media.audio_flinger lista os efeitos",
+   "performance": "Uso de CPU do serviço com música e tela apagada",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "1-4"
+  },
+  {
+   "hal": "Câmera",
+   "area": "Câmera e vídeo",
+   "interfaces": [
+    "android.hardware.camera.provider@4::ICameraProvider/internal/0"
+   ],
+   "packages": [
+    "com.android.hardware.camera.provider.mainline",
+    "com.android.hardware.camera.provider.mainline.samsung"
+   ],
+   "source": "hardware/mainline/samsung-common",
+   "service": "vendor.camera.provider-mainline",
+   "file": "/apex/com.android.hardware.camera.provider/bin/hw/android.hardware.camera.provider-service.mainline",
+   "user": "cameraserver",
+   "label": "hal_camera_default_exec",
+   "libs": "libcamera_metadata, libexif, libjpeg, libyuv, libsync",
+   "nodes": "/dev/media0, /dev/video*, /dev/v4l-subdev* do CAMSS; devfreq 3d00000.gpu",
+   "base": "CAMSS com ISP na GPU; lentes IMX555, HI847, S5K3L6 e IMX616",
+   "candidate": "CamX, da Samsung e da Qualcomm",
+   "test": "Foto e vídeo em cada lente, flash, foco, e de novo depois de suspender",
+   "performance": "Tempo por quadro no Perfetto e temperatura em dez minutos de gravação",
+   "decision": "Manter. O CamX é fechado e pede o driver cam_req_mgr",
+   "proof": "verificado no código",
+   "range": "1-4",
+   "apex": "com.android.hardware.camera.provider"
+  },
+  {
+   "hal": "Codecs de vídeo",
+   "area": "Câmera e vídeo",
+   "interfaces": [
+    "android.hardware.media.c2@1::IComponentStore/default"
+   ],
+   "packages": [
+    "android.hardware.media.c2-service-v4l2"
+   ],
+   "source": "external/v4l2_codec2",
+   "service": "android-hardware-media-c2-v4l2-hal",
+   "file": "/vendor/bin/hw/android.hardware.media.c2-service-v4l2",
+   "user": "media",
+   "label": "mediacodec_exec",
+   "libs": "libv4l2_codec2_v4l2; filtro seccomp próprio",
+   "nodes": "/dev/video* do iris; firmware vpu-1.0",
+   "base": "v4l2_codec2 sobre o driver iris",
+   "candidate": "HAL de mídia da CLO (OMX)",
+   "test": "H.264, HEVC e VP9 em 60 fps, pular no vídeo, girar a tela, gravar H.264 e conferir a sincronia",
+   "performance": "Quadros perdidos em dumpsys media.metrics e CPU do serviço",
+   "decision": "Manter. OMX saiu da matriz. Vídeo de 10 bits fica com o decodificador de software",
+   "proof": "verificado no código",
+   "range": "1-2"
+  },
+  {
+   "hal": "Energia",
+   "area": "Energia e temperatura",
+   "interfaces": [
+    "android.hardware.power@7::IPower/default"
+   ],
+   "packages": [
+    "android.hardware.power-service.example"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.power-default",
+   "file": "/vendor/bin/hw/android.hardware.power-service.example",
+   "user": "nobody",
+   "label": "hal_power_default_exec",
+   "libs": "libbinder_ndk, libfmq",
+   "nodes": "nenhum",
+   "base": "HAL do AOSP, que só responde o que não sabe fazer",
+   "candidate": "libperfmgr, no grupo power-hints; HAL de desempenho da CLO",
+   "test": "dumpsys android.hardware.power.IPower/default sem modo declarado",
+   "performance": "Tempo de abertura e quadros perdidos com tools/measure.py, com e sem o grupo",
+   "decision": "Manter. O grupo fica opcional até haver ganho medido. O da CLO pede o perfd fechado",
+   "proof": "testado no host: tests/power_hal e tests/power_hints",
+   "range": "5-7",
+   "group": {
+    "power-hints": {
+     "packages": [
+      "android.hardware.power-service.lineage-libperfmgr"
+     ],
+     "service": "vendor.power-hal-aidl"
+    }
+   }
+  },
+  {
+   "hal": "Medição de energia",
+   "area": "Energia e temperatura",
+   "interfaces": [],
+   "packages": [],
+   "source": "hardware/interfaces",
+   "service": null,
+   "file": null,
+   "user": null,
+   "label": null,
+   "libs": "nenhuma",
+   "nodes": "nenhum",
+   "base": "nenhuma: o port não tem quem meça",
+   "candidate": "Serviço de exemplo do AOSP",
+   "test": "service list não mostra android.hardware.power.stats",
+   "performance": "Não se aplica",
+   "decision": "Não instalar. O de exemplo sorteia os números, e o Android acredita",
+   "proof": "verificado no código"
+  },
+  {
+   "hal": "Temperatura",
+   "area": "Energia e temperatura",
+   "interfaces": [
+    "android.hardware.thermal@3::IThermal/default"
+   ],
+   "packages": [
+    "android.hardware.thermal-service.linaro-generic"
+   ],
+   "source": "hardware/linaro/libpm",
+   "service": "vendor.hal_thermal",
+   "file": "/vendor/bin/hw/android.hardware.thermal-service.linaro-generic",
+   "user": "system",
+   "label": "hal_thermal_linaro_exec",
+   "libs": "libpm_libthermal, libjsoncpp",
+   "nodes": "/sys/class/thermal, /sys/class/devfreq e netlink genérico; TSENS",
+   "base": "libpm com thermal-sm8250.json",
+   "candidate": "HAL do Pixel (hardware/google/pixel/thermal)",
+   "test": "dumpsys thermalservice com valores plausíveis e aviso ao passar do limite, sem forçar temperatura",
+   "performance": "Curva de temperatura e frequência em 30 minutos de carga",
+   "decision": "Manter. É o único dono dos limites",
+   "proof": "verificado no código",
+   "range": "3"
+  },
+  {
+   "hal": "Bateria",
+   "area": "Energia e temperatura",
+   "interfaces": [
+    "android.hardware.health@5::IHealth/default"
+   ],
+   "packages": [
+    "android.hardware.health-service.example",
+    "android.hardware.health-service.example_recovery"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.health-default",
+   "file": "/vendor/bin/hw/android.hardware.health-service.example",
+   "user": "system",
+   "label": "hal_health_default_exec",
+   "libs": "libhealthloop, libbatterymonitor",
+   "nodes": "/sys/class/power_supply/*",
+   "base": "HAL do AOSP, que lê o kernel",
+   "candidate": "nenhuma avaliada",
+   "test": "dumpsys battery igual ao sysfs, com o telefone na tomada, no computador e desligado",
+   "performance": "Consumo parado em oito horas",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "3-5"
+  },
+  {
+   "hal": "Carga limitada",
+   "area": "Energia e temperatura",
+   "interfaces": [
+    "vendor.lineage.health@2::IChargingControl/default",
+    "vendor.lineage.health@2::IFastCharge/default"
+   ],
+   "packages": [
+    "vendor.lineage.health-service.default"
+   ],
+   "source": "hardware/lineage/interfaces",
+   "service": "vendor.lineage_health",
+   "file": "/vendor/bin/hw/vendor.lineage.health-service.default",
+   "user": "system",
+   "label": "hal_lineage_health_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/sys/class/power_supply/max77705-charger/device/bypass_charging",
+   "base": "HAL do LineageOS com o desvio do MAX77705",
+   "candidate": "nenhuma avaliada",
+   "test": "Limitar a 80 % e ver a corrente cair a zero sem a bateria descer",
+   "performance": "Não se aplica",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "fora da matriz: é do LineageOS"
+  },
+  {
+   "hal": "Carga reversa",
+   "area": "Energia e temperatura",
+   "interfaces": [
+    "vendor.lineage.powershare@1::IPowerShare/default"
+   ],
+   "packages": [
+    "vendor.lineage.powershare-service.default"
+   ],
+   "source": "hardware/lineage/interfaces",
+   "service": "vendor.powershare-default",
+   "file": "/vendor/bin/hw/vendor.lineage.powershare-service.default",
+   "user": "system",
+   "label": "hal_lineage_powershare_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/sys/class/power_supply/wireless/tx_enable",
+   "base": "HAL do LineageOS com o P9320",
+   "candidate": "nenhuma avaliada",
+   "test": "Ligar com outro aparelho nas costas e conferir a temperatura",
+   "performance": "Não se aplica",
+   "decision": "Manter. O autor diz que carga sem fio não foi testada",
+   "proof": "verificado no código",
+   "range": "fora da matriz: é do LineageOS"
+  },
+  {
+   "hal": "Suspensão",
+   "area": "Energia e temperatura",
+   "interfaces": [
+    "android.system.suspend@1::ISystemSuspend/default"
+   ],
+   "packages": [
+    "android.system.suspend-service"
+   ],
+   "source": "system/hardware/interfaces",
+   "service": "system_suspend",
+   "file": "/system/bin/hw/android.system.suspend-service",
+   "user": "system",
+   "label": "system_suspend_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/sys/power/state, /sys/power/wakeup_count, /sys/class/wakeup",
+   "base": "Serviço do AOSP",
+   "candidate": "nenhuma",
+   "test": "50 ciclos de suspensão, com alarme, Wi-Fi e modem depois de cada um",
+   "performance": "dumpsys suspend_control_internal e system_sleep_stats",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "do sistema"
+  },
+  {
+   "hal": "Alarme com o telefone desligado",
+   "area": "Energia e temperatura",
+   "interfaces": [],
+   "packages": [
+    "org.mainline.qcom.poweroffalarm"
+   ],
+   "source": "hardware/mainline/qcom",
+   "service": "vendor.poweroffalarm",
+   "file": "/apex/org.mainline.qcom.poweroffalarm/bin/poweroffalarm",
+   "user": "system",
+   "label": "poweroffalarm_exec",
+   "libs": "libbase, libcutils",
+   "nodes": "/dev/rtc0, /data/vendor/qcom_poweroffalarm/alarm_ms",
+   "base": "Serviço do port, sem interface binder",
+   "candidate": "nenhuma avaliada",
+   "test": "Marcar um alarme, desligar e ver o telefone acordar para ele",
+   "performance": "Não se aplica",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "apex": "org.mainline.qcom.poweroffalarm"
+  },
+  {
+   "hal": "Rádio",
+   "area": "Modem",
+   "interfaces": [
+    "android.hardware.radio.config@3::IRadioConfig/default",
+    "android.hardware.radio.data@3::IRadioData/slot1",
+    "android.hardware.radio.data@3::IRadioData/slot2",
+    "android.hardware.radio.messaging@3::IRadioMessaging/slot1",
+    "android.hardware.radio.messaging@3::IRadioMessaging/slot2",
+    "android.hardware.radio.modem@3::IRadioModem/slot1",
+    "android.hardware.radio.modem@3::IRadioModem/slot2",
+    "android.hardware.radio.network@3::IRadioNetwork/slot1",
+    "android.hardware.radio.network@3::IRadioNetwork/slot2",
+    "android.hardware.radio.sim@3::IRadioSim/slot1",
+    "android.hardware.radio.sim@3::IRadioSim/slot2",
+    "android.hardware.radio.voice@3::IRadioVoice/slot1",
+    "android.hardware.radio.voice@3::IRadioVoice/slot2"
+   ],
+   "packages": [
+    "android.hardware.mm-radio-service"
+   ],
+   "source": "hardware/mainline/mm-radio",
+   "service": "vendor.radio-hal",
+   "file": "/vendor/bin/hw/android.hardware.mm-radio-service",
+   "user": "root",
+   "label": "rild_exec",
+   "libs": "binário em Rust; D-Bus até o ModemManager",
+   "nodes": "/dev/wwan0*, QRTR; SDX55M por PCIe e MHI",
+   "base": "mm-radio e ModemManager, com o sdx55_sahara do r8q",
+   "candidate": "rild da Samsung",
+   "test": "SMS, ligação com áudio nos dois sentidos, VoLTE, os dois chips e modo avião. Nunca ligue para emergência como teste",
+   "performance": "Consumo parado com e sem chip, e dados em download",
+   "decision": "Manter. O da Samsung é fechado e não foi avaliado",
+   "proof": "testado no host: cópias da EFS e log sem IMEI (tests/sahara)",
+   "range": "3-5"
+  },
+  {
+   "hal": "Wi-Fi",
+   "area": "Conectividade",
+   "interfaces": [
+    "android.hardware.wifi.supplicant@5::ISupplicant/default",
+    "android.hardware.wifi.hostapd@3::IHostapd/default"
+   ],
+   "packages": [
+    "com.android.hardware.wpa_supplicant"
+   ],
+   "source": "external/wpa_supplicant_8",
+   "service": "wpa_supplicant",
+   "file": "/apex/com.android.hardware.wpa_supplicant/bin/hw/wpa_supplicant",
+   "user": "wifi",
+   "label": "hal_wifi_supplicant_default_exec",
+   "libs": "libnl, libcrypto, libssl",
+   "nodes": "nl80211; ath11k (QCA6390) e wlan0",
+   "base": "Sem IWifi: o framework usa o wpa_supplicant e o hostapd",
+   "candidate": "HAL do port (com.android.hardware.wifi.mainline); qcwcn da CLO",
+   "test": "Conectar, ligar e desligar o hotspot, Wi-Fi Direct, e voltar da suspensão conectado",
+   "performance": "Vazão e consumo com a tela apagada",
+   "decision": "Manter sem HAL até o do port ser testado no aparelho. O da CLO pede comandos que o ath11k não tem",
+   "proof": "testado no host: aviso de interface perdida",
+   "range": "4-5 e 2-3",
+   "apex": "com.android.hardware.wpa_supplicant",
+   "on_demand": true
+  },
+  {
+   "hal": "Bluetooth",
+   "area": "Conectividade",
+   "interfaces": [
+    "android.hardware.bluetooth@1::IBluetoothHci/default"
+   ],
+   "packages": [
+    "android.hardware.bluetooth-service.default"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.bluetooth-default",
+   "file": "/vendor/bin/hw/android.hardware.bluetooth-service.default",
+   "user": "bluetooth",
+   "label": "hal_bluetooth_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "soquete HCI do kernel, /dev/rfkill; btqca",
+   "base": "HAL do AOSP sobre o Bluetooth do kernel",
+   "candidate": "nenhuma avaliada",
+   "test": "Parear, música, ligação por fone, e religar depois do modo avião",
+   "performance": "Falhas de áudio com Wi-Fi em uso",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "1"
+  },
+  {
+   "hal": "NFC",
+   "area": "Conectividade",
+   "interfaces": [
+    "android.hardware.nfc@2::INfc/default"
+   ],
+   "packages": [
+    "android.hardware.nfc-service.s3fwrn5"
+   ],
+   "source": "device/samsung/r8q",
+   "service": "vendor.nfc_hal_service",
+   "file": "/vendor/bin/hw/android.hardware.nfc-service.s3fwrn5",
+   "user": "nfc",
+   "label": "hal_nfc_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/dev/nxp-nci ou /dev/s3fwrn5-nci, conforme a placa",
+   "base": "HAL do r8q para os dois controladores",
+   "candidate": "nenhuma avaliada",
+   "test": "Ler uma etiqueta e pagar por aproximação só se o aplicativo aceitar a ROM",
+   "performance": "Consumo parado com NFC ligado",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "1-2"
+  },
+  {
+   "hal": "GNSS",
+   "area": "Conectividade",
+   "interfaces": [
+    "android.hardware.gnss@7::IGnss/default"
+   ],
+   "packages": [
+    "android.hardware.gnss-service.qmi"
+   ],
+   "source": "device/samsung/r8q",
+   "service": "vendor.gnss-qmi",
+   "file": "/vendor/bin/hw/android.hardware.gnss-service.qmi",
+   "user": "gps",
+   "label": "hal_gnss_default_exec",
+   "libs": "libqmi-glib, libqrtr-glib, libglib-2.0, libgio-2.0, libgobject-2.0",
+   "nodes": "/dev/wwan0qmi0",
+   "base": "HAL do r8q por QMI",
+   "candidate": "nenhuma avaliada",
+   "test": "Posição a céu aberto, primeira fixação e de novo depois de suspender",
+   "performance": "Tempo até a primeira posição",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "2-7"
+  },
+  {
+   "hal": "USB",
+   "area": "Conectividade",
+   "interfaces": [
+    "android.hardware.usb@4::IUsb/default"
+   ],
+   "packages": [
+    "android.hardware.usb-service.basic"
+   ],
+   "source": "hardware/lineage/interfaces",
+   "service": "vendor.usb-default",
+   "file": "/vendor/bin/hw/android.hardware.usb-service.basic",
+   "user": "root",
+   "label": "hal_usb_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/sys/module/usbcore/parameters/authorized_default",
+   "base": "HAL básico do LineageOS, mais o bloqueio do r8q",
+   "candidate": "HAL USB da CLO",
+   "test": "Transferir arquivo, pendrive, fone, e o bloqueio de USB com a tela travada",
+   "performance": "Não se aplica",
+   "decision": "Manter. O da CLO pede nós do msm-dwc3",
+   "proof": "testado no host (QEMU): bloqueio de dispositivos",
+   "range": "1-4"
+  },
+  {
+   "hal": "Sensores",
+   "area": "Sensores e resposta",
+   "interfaces": [
+    "android.hardware.sensors@3::ISensors/default",
+    "vendor.mainline.sensors@1::IVirtualSensors/default"
+   ],
+   "packages": [
+    "com.android.hardware.sensors.mainline"
+   ],
+   "source": "hardware/mainline/common",
+   "service": "vendor.sensors-mainline",
+   "file": "/apex/com.android.hardware.sensors/bin/hw/android.hardware.sensors-service.mainline",
+   "user": "system",
+   "label": "hal_sensors_default_exec",
+   "libs": "libsensors_iio, libsensors_input, libssc, libfmq",
+   "nodes": "SLPI por QRTR e FastRPC, /sys/bus/iio/devices, /dev/input",
+   "base": "HAL do port, com libssc para o SLPI",
+   "candidate": "nenhuma avaliada",
+   "test": "Girar a tela, aproximar o ouvido na ligação, brilho automático e retomada",
+   "performance": "Consumo do SLPI com a tela apagada",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "2-3",
+   "apex": "com.android.hardware.sensors"
+  },
+  {
+   "hal": "Vibração",
+   "area": "Sensores e resposta",
+   "interfaces": [
+    "android.hardware.vibrator@4::IVibrator/default",
+    "android.hardware.vibrator@4::IVibratorManager/default"
+   ],
+   "packages": [
+    "com.android.hardware.vibrator.mainline",
+    "com.android.hardware.vibrator.mainline.samsung"
+   ],
+   "source": "hardware/mainline/samsung-common",
+   "service": "vendor.vibrator-mainline",
+   "file": "/apex/com.android.hardware.vibrator/bin/hw/android.hardware.vibrator-service.mainline",
+   "user": "system",
+   "label": "hal_vibrator_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/dev/input/event* com force feedback",
+   "base": "HAL do port sobre FF_RUMBLE",
+   "candidate": "HAL de vibração da CLO",
+   "test": "Tocar no teclado e receber ligação",
+   "performance": "Atraso entre o toque e a vibração",
+   "decision": "Manter. O da CLO pede efeitos que o driver não oferece",
+   "proof": "verificado no código",
+   "range": "1-4",
+   "apex": "com.android.hardware.vibrator"
+  },
+  {
+   "hal": "Luzes",
+   "area": "Sensores e resposta",
+   "interfaces": [
+    "android.hardware.light@2::ILights/default"
+   ],
+   "packages": [
+    "android.hardware.light-service.lineage"
+   ],
+   "source": "hardware/lineage/interfaces",
+   "service": "vendor.light-default",
+   "file": "/vendor/bin/hw/android.hardware.light-service.lineage",
+   "user": "system",
+   "label": "hal_light_default_exec",
+   "libs": "libbase, libbinder_ndk",
+   "nodes": "/sys/class/backlight/*, /sys/class/leds/*",
+   "base": "HAL do LineageOS",
+   "candidate": "nenhuma avaliada",
+   "test": "Brilho manual e automático, no mínimo e no máximo",
+   "performance": "Não se aplica",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "2-3"
+  },
+  {
+   "hal": "Digital",
+   "area": "Segurança",
+   "interfaces": [
+    "android.hardware.biometrics.fingerprint@4::IFingerprint/default"
+   ],
+   "packages": [
+    "android.hardware.biometrics.fingerprint-service.samsung"
+   ],
+   "source": "device/samsung/r8q",
+   "service": "vendor.fingerprint-default",
+   "file": "/vendor/bin/hw/android.hardware.biometrics.fingerprint-service.samsung",
+   "user": "system",
+   "label": "hal_fingerprint_default_exec",
+   "libs": "libcrypto; abre libbauthserver.so e gatekeeper.mdfpp.so, fechadas",
+   "nodes": "QSEECom, /dev/dma_heap/default_cma_region, local_hbm_mode do painel",
+   "base": "Serviço do r8q sobre a biblioteca da Samsung",
+   "candidate": "nenhuma: o leitor só tem driver fechado",
+   "test": "Cadastrar, recusar outro dedo, cancelar, bloquear em 5 e 20 erros, e reiniciar",
+   "performance": "Tempo entre o toque e o desbloqueio",
+   "decision": "Manter, com a contagem por usuário",
+   "proof": "testado no host: tests/fingerprint",
+   "range": "3-5"
+  },
+  {
+   "hal": "Digital virtual",
+   "area": "Segurança",
+   "interfaces": [
+    "android.hardware.biometrics.fingerprint.virtualhal@1::IVirtualHal/virtual"
+   ],
+   "packages": [
+    "com.android.hardware.biometrics.fingerprint.virtual"
+   ],
+   "source": "hardware/interfaces",
+   "service": "fingerprint-virtual",
+   "file": "/apex/com.android.hardware.biometrics.fingerprint.virtual/bin/hw/android.hardware.biometrics.fingerprint-service.example",
+   "user": "nobody",
+   "label": "hal_fingerprint_default_exec",
+   "libs": "libbinder_ndk",
+   "nodes": "nenhum",
+   "base": "Leitor de mentira que todo produto AOSP leva para testes",
+   "candidate": "nenhuma",
+   "test": "init.svc.fingerprint-virtual nunca aparece rodando",
+   "performance": "Não se aplica",
+   "decision": "Deixar. O Android só o usa com ro.debuggable=1, que o crDroid nunca grava",
+   "proof": "verificado no código",
+   "range": "do sistema",
+   "apex": "com.android.hardware.biometrics.fingerprint.virtual",
+   "on_demand": true
+  },
+  {
+   "hal": "Senha da tela (Gatekeeper)",
+   "area": "Segurança",
+   "interfaces": [
+    "android.hardware.gatekeeper@1::IGatekeeper/default",
+    "android.hardware.security.sharedsecret@1::ISharedSecret/gatekeeper"
+   ],
+   "packages": [
+    "com.android.hardware.gatekeeper.nonsecure"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.gatekeeper_nonsecure",
+   "file": "/apex/com.android.hardware.gatekeeper/bin/hw/android.hardware.gatekeeper-service.nonsecure",
+   "user": "system",
+   "label": "hal_gatekeeper_default_exec",
+   "libs": "libcrypto, libgatekeeper, libkeymaster_portable",
+   "nodes": "nenhum",
+   "base": "Software do AOSP",
+   "candidate": "gatekeeper.mdfpp, da Samsung",
+   "test": "Errar a senha várias vezes: a espera precisa crescer, também depois de reiniciar",
+   "performance": "Não se aplica",
+   "decision": "Manter e avisar: não há proteção por hardware",
+   "proof": "verificado no código",
+   "range": "1",
+   "apex": "com.android.hardware.gatekeeper"
+  },
+  {
+   "hal": "Chaves (KeyMint)",
+   "area": "Segurança",
+   "interfaces": [
+    "android.hardware.security.keymint@5::IKeyMintDevice/default",
+    "android.hardware.security.keymint@3::IRemotelyProvisionedComponent/default",
+    "android.hardware.security.secureclock@1::ISecureClock/default",
+    "android.hardware.security.sharedsecret@1::ISharedSecret/default"
+   ],
+   "packages": [
+    "com.android.hardware.keymint.rust_nonsecure"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.keymint-default",
+   "file": "/apex/com.android.hardware.keymint/bin/hw/android.hardware.security.keymint-service.nonsecure",
+   "user": "nobody",
+   "label": "hal_keymint_default_exec",
+   "libs": "binário em Rust",
+   "nodes": "nenhum",
+   "base": "Software do AOSP",
+   "candidate": "Keymaster da Samsung, no TrustZone",
+   "test": "Criar e usar uma chave, reiniciar e usar de novo",
+   "performance": "Não se aplica",
+   "decision": "Manter e avisar: as chaves não ficam no TrustZone",
+   "proof": "verificado no código",
+   "range": "1-5, 1-3, 1 e 1",
+   "apex": "com.android.hardware.keymint"
+  },
+  {
+   "hal": "Memória por processo",
+   "area": "Outros",
+   "interfaces": [
+    "android.hardware.memtrack@1::IMemtrack/default"
+   ],
+   "packages": [
+    "com.android.hardware.memtrack"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.memtrack-default",
+   "file": "/apex/com.android.hardware.memtrack/bin/hw/android.hardware.memtrack-service.example",
+   "user": "nobody",
+   "label": "hal_memtrack_default_exec",
+   "libs": "libbinder_ndk",
+   "nodes": "nenhum",
+   "base": "Exemplo do AOSP, que diz não saber",
+   "candidate": "nenhuma avaliada",
+   "test": "dumpsys meminfo funciona e mostra GPU como zero",
+   "performance": "Não se aplica",
+   "decision": "Manter. Ele recusa a pergunta, não inventa",
+   "proof": "verificado no código",
+   "range": "1",
+   "apex": "com.android.hardware.memtrack"
+  },
+  {
+   "hal": "CAS",
+   "area": "Outros",
+   "interfaces": [
+    "android.hardware.cas@1::IMediaCasService/default"
+   ],
+   "packages": [
+    "com.android.hardware.cas"
+   ],
+   "source": "hardware/interfaces",
+   "service": "vendor.cas-default",
+   "file": "/apex/com.android.hardware.cas/bin/hw/android.hardware.cas-service.example",
+   "user": "media",
+   "label": "hal_cas_default_exec",
+   "libs": "libbinder_ndk, plug-ins de TV",
+   "nodes": "nenhum",
+   "base": "Exemplo do AOSP",
+   "candidate": "nenhuma",
+   "test": "Só importa para TV",
+   "performance": "Não se aplica",
+   "decision": "Manter",
+   "proof": "verificado no código",
+   "range": "1",
+   "apex": "com.android.hardware.cas"
+  },
+  {
+   "hal": "DRM ClearKey",
+   "area": "Outros",
+   "interfaces": [
+    "android.hardware.drm@2::IDrmFactory/clearkey"
+   ],
+   "packages": [
+    "android.hardware.drm@latest-service.clearkey"
+   ],
+   "source": "frameworks/av",
+   "service": "vendor.drm-clearkey-service",
+   "file": "/vendor/bin/hw/android.hardware.drm-service.clearkey",
+   "user": "media",
+   "label": "hal_drm_clearkey_aidl_exec",
+   "libs": "libcrypto, libprotobuf",
+   "nodes": "nenhum",
+   "base": "ClearKey do AOSP",
+   "candidate": "Widevine da Samsung",
+   "test": "Vídeo de teste com ClearKey",
+   "performance": "Não se aplica",
+   "decision": "Manter. O Widevine é fechado, e serviços pagos podem ficar em baixa resolução ou recusar",
+   "proof": "verificado no código",
+   "range": "1-2"
+  },
+  {
+   "hal": "Troca de partição (boot control)",
+   "area": "Outros",
+   "interfaces": [],
+   "packages": [],
+   "source": "hardware/interfaces",
+   "service": null,
+   "file": null,
+   "user": null,
+   "label": null,
+   "libs": "nenhuma",
+   "nodes": "nenhum",
+   "base": "nenhuma",
+   "candidate": "nenhuma",
+   "test": "Não se aplica",
+   "performance": "Não se aplica",
+   "decision": "Não instalar. O aparelho não tem partições A/B",
+   "proof": "verificado no código"
+  }
+ ]
+}

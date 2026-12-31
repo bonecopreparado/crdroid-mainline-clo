@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOLS = ["check_sources", "patches", "kernel_config", "check_modules", "check_boot", "check_super", "check_ota", "check_sepolicy"]
+TOOLS = ["check_sources", "patches", "kernel_config", "check_modules", "check_boot", "check_super", "check_hals", "check_ota", "check_sepolicy"]
 STUB = '''import os, sys
 name = os.path.basename(sys.argv[0])[:-3]
 open(os.environ["LOG"], "a").write(" ".join([name, *sys.argv[1:]]) + "\\n")
@@ -117,7 +117,7 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(steps, [
             "repo init", "repo init", "repo manifest", "check_sources --planned", "repo sync", "repo manifest", "check_sources --effective",
             "patches apply", "patches status", "breakfast r8q", "soong_ui --vars=BOARD_VENDOR_SEPOLICY_DIRS", "check_sepolicy --workspace", "m nothing", "breakfast r8q", "m kernel", "m bootimage", "breakfast r8q", "mka bacon",
-            "breakfast r8q", "kernel_config check", "check_modules --modules", "check_boot --boot", "check_super --dir", "check_ota " + log[-3].split()[1],
+            "breakfast r8q", "kernel_config check", "check_modules --modules", "check_boot --boot", "check_super --dir", "check_hals --out", "check_ota " + log[-3].split()[1],
             "breakfast r8q", "patches status"])  # fmt: skip
         self.assertEqual(log[1], "repo init -m recorte.xml")
         self.assertEqual(log[4], "repo sync -c -j4 --no-tags --no-clone-bundle --fail-fast")
@@ -181,9 +181,9 @@ class BuildRom(unittest.TestCase):
 
     def test_conferencia_completa(self):
         self.assertEqual(self.run_it("host", "init", "sync", "rom")[0], 0)
-        for name in ("kernel_config", "check_modules", "check_boot", "check_super", "check_ota"):
+        for name in ("kernel_config", "check_modules", "check_boot", "check_super", "check_hals", "check_ota"):
             log = self.refuse("a etapa check falhou", "check", "report", FAIL=name)
-            self.assertEqual([line.split()[0] for line in log[1:]], ["kernel_config", "check_modules", "check_boot", "check_super", "check_ota"])
+            self.assertEqual([line.split()[0] for line in log[1:]], ["kernel_config", "check_modules", "check_boot", "check_super", "check_hals", "check_ota"])
         next(self.ws.rglob("crDroid*.zip")).unlink()
         self.refuse("não há ZIP da ROM", "check")
 
@@ -193,6 +193,7 @@ class BuildRom(unittest.TestCase):
         self.assertIn("breakfast r8q userdebug lab=true", log)
         self.assertIn("out=out-lab", log)
         self.assertRegex(log, r"kernel_config check --config \S+ --variant lab .* check_boot .* --lab ")
+        self.assertRegex(log, r"check_hals --out \S+ --group udfps ")
         log = self.run_it("patch", "product", R8Q_VARIANT="user", R8Q_GROUPS="udfps ims", R8Q_LAB_BUILD="true")[2]
         self.assertEqual(log[0], f"patches apply --workspace {self.ws} --group udfps --group ims")
         self.assertIn("breakfast r8q user lab= ", log[2])
