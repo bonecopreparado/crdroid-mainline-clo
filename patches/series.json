@@ -194,7 +194,46 @@
           "sha256": "36e28b2d62885b2981ea17465327fc7b435fadd8ffb9def3e81933d523733664"
         },
         {
-          "file": "0008-r8q-Use-the-multifile-EGL-shader-cache.patch",
+          "file": "0008-r8q-Make-the-USB-lock-work-without-deny_new_usb.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O bloqueio de USB do crDroid não bloqueava nada. O HAL escreve em /proc/sys/kernel/deny_new_usb, que não existe neste kernel, e o framework ignora o erro.",
+          "test": "testado no host (QEMU): com o parâmetro em 0, um host USB novo enumera o dispositivo e não o configura. A política compila com a regra nova. No aparelho: ligar um teclado com a tela bloqueada, antes e depois.",
+          "revert": "A opção Restringir USB continua no menu e volta a não fazer nada.",
+          "sha256": "868bca25fdbf97186c594359f0568a309da81e2fc4aac32cd49b29b8aa60963d"
+        },
+        {
+          "file": "0009-r8q-sahara-Keep-the-old-EFS-copy-when-the-modem-goes.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O serviço gravava a cópia da EFS do modem enquanto a recebia. Se o modem caísse no meio, a partição ficava metade nova e metade velha, e o log dizia que deu certo.",
+          "test": "testado no host, com um modem simulado: tests/sahara/run.sh dá 4 falhas em 6 no original e 0 com o patch. Não testado com o SDX55 real.",
+          "revert": "Volta o risco de estragar uma cópia dos dados que guardam IMEI e calibração do rádio.",
+          "sha256": "724b70d0eb5ebce011dad470c1b7a3bf05afffbb73ad71f73230726c68b7bdcd"
+        },
+        {
+          "file": "0010-r8q-sahara-Do-not-write-the-IMEIs-to-the-system-log.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Os dois IMEIs iam em claro para o logcat, que o ADB e qualquer app com READ_LOGS leem e que entra nos relatórios de erro.",
+          "test": "verificado no código e na política compilada: a propriedade que leva o IMEI ao HAL de rádio só tem cinco leitores, nenhum é app.",
+          "revert": "Os IMEIs voltam a aparecer no log do sistema.",
+          "sha256": "c7418df6411f73497b1ca9d2f9b15486c589a34f8d4c5c37753cca95e2f054d3"
+        },
+        {
+          "file": "0011-r8q-Use-the-multifile-EGL-shader-cache.patch",
           "group": "shader-cache",
           "decision": "opcional",
           "origin": {

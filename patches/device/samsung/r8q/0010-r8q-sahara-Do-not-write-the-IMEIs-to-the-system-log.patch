@@ -1,0 +1,34 @@
+From 502986880fe4a37449518f2ecdb60956ded11904 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 04:53:50 +0000
+Subject: [PATCH] r8q: sahara: Do not write the IMEIs to the system log
+
+logcat is readable by adb and by every app with READ_LOGS, and it is part of
+bug reports. The radio HAL gets the IMEIs from vendor.r8q.modem.*, which only
+init, dumpstate, the radio HAL and two services of this device can read.
+---
+ sahara/sdx55_sahara.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/sahara/sdx55_sahara.c b/sahara/sdx55_sahara.c
+index bb4aaa4af061bafb6604598172d8849e35aae4e7..288e0caf65a58761d6099f7a567496e437818f28 100644
+--- a/sahara/sdx55_sahara.c
++++ b/sahara/sdx55_sahara.c
+@@ -1869,7 +1869,7 @@ static void sdx55_dms_read_imeis(uint32_t node, uint32_t port)
+ 				NULL, 0, resp, sizeof(resp));
+ 		if (n > 0 && qmi_dms_parse_imei(resp, n, imei1, sizeof(imei1),
+ 						sv, sizeof(sv))) {
+-			ALOGI("DMS: IMEI1=%s SV=%s", imei1, sv);
++			ALOGI("DMS: read the first IMEI");
+ 			__system_property_set("vendor.r8q.modem.imei1", imei1);
+ 			__system_property_set("vendor.r8q.modem.imeisv", sv);
+ 		}
+@@ -1881,7 +1881,7 @@ static void sdx55_dms_read_imeis(uint32_t node, uint32_t port)
+ 		if (n > 0 && qmi_dms_parse_imei(resp, n, imei2, sizeof(imei2),
+ 						NULL, 0) &&
+ 		    strcmp(imei1, imei2) != 0) {
+-			ALOGI("DMS: IMEI2=%s", imei2);
++			ALOGI("DMS: read the second IMEI");
+ 			__system_property_set("vendor.r8q.modem.imei2", imei2);
+ 		}
+ 		/* Restore primary binding for this client before closing */

@@ -134,5 +134,8 @@ Não vêm dos dez forks. As reversões devolvem o comportamento do Linux v7.4.
 | device/samsung/r8q | `0005` | próprio | O kernel só conhece pcie_aspm=off e force. O parâmetro não fazia nada e gastava 20 dos 512 caracteres que o bootloader repassa. |
 | device/samsung/r8q | `0006` | próprio | Com pseudo-NMI, um BUG ou uma falha de CFI deixa a CPU sem interrupções: o sistema trava sem panic e o ramoops fica vazio. |
 | device/samsung/r8q | `0007` | próprio | A hora da compilação entrava no kernel e nenhuma build se repetia. Exportar KBUILD_BUILD_TIMESTAMP não adianta: o soong_ui tira a variável do ambiente. |
-| device/samsung/r8q | `0008` (grupo `shader-cache`) | próprio | O cache padrão guarda 2 MiB por app e descarta todo shader acima de 64 KiB. O multifile guarda 32 MiB. |
+| device/samsung/r8q | `0008` | próprio | O bloqueio de USB do crDroid não bloqueava nada. O HAL escreve em /proc/sys/kernel/deny_new_usb, que não existe neste kernel, e o framework ignora o erro. |
+| device/samsung/r8q | `0009` | próprio | O serviço gravava a cópia da EFS do modem enquanto a recebia. Se o modem caísse no meio, a partição ficava metade nova e metade velha, e o log dizia que deu certo. |
+| device/samsung/r8q | `0010` | próprio | Os dois IMEIs iam em claro para o logcat, que o ADB e qualquer app com READ_LOGS leem e que entra nos relatórios de erro. |
+| device/samsung/r8q | `0011` (grupo `shader-cache`) | próprio | O cache padrão guarda 2 MiB por app e descarta todo shader acima de 64 KiB. O multifile guarda 32 MiB. |
 | device/mainline/common | `0001` | próprio | Um arquivo em /metadata ou androidboot.insecure_adb na cmdline desligava a autorização do ADB em qualquer build. |
