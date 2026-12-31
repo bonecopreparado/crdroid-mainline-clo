@@ -554,5 +554,25 @@
       "vendor_dlkm"
     ],
     "note": "Valores declarados pelas árvores mainline e downstream. A tabela física de cada variante ainda precisa ser medida no aparelho."
+  },
+  "installer": {
+    "note": "Scripts que o recovery executa como root, lidos linha a linha. O instalador formata cache, confere super, boot e dtbo e não toca em mais nada. O backuptool do crDroid roda o que houver em /system/addon.d.",
+    "files": {
+      "r8q-install.sh": {
+        "path": "device/samsung/r8q/misc/r8q-install.sh",
+        "revision": "8130e22690416a7d2a02a2a33f4e97998a048e81",
+        "sha256": "834b371525e3834dc6fd3ccd2d66cbdc7a2d6e0dbadcaee2ccba4e035943f857"
+      },
+      "install/bin/backuptool.sh": {
+        "path": "vendor/lineage/prebuilt/common/bin/backuptool.sh",
+        "revision": "0e8f5c74b6a1b3f3943cdee0f170669e29626134",
+        "sha256": "9baf56d2783f9014bc44adff401d7508b98ca7e6d16455519a97f3a046202036"
+      },
+      "install/bin/backuptool.functions": {
+        "path": "vendor/lineage/prebuilt/common/bin/backuptool.functions",
+        "revision": "0e8f5c74b6a1b3f3943cdee0f170669e29626134",
+        "sha256": "6da4f6a3173786019dce0ecdf658c1806539787ba35271200da647de0b49a879"
+      }
+    }
   }
 }
