@@ -101,6 +101,7 @@ class Patches(unittest.TestCase):
         broken(lambda p: p["patches"][0].update(why=""), "falta why")
         broken(lambda p: p["patches"][0].update(origin={"kind": "cherry-pick", "commits": ["abc"]}), "origem sem SHA completo")
         broken(lambda p: p["patches"].pop(), "não está em series.json")
+        broken(lambda p: p["patches"][1].update(needs=["b/dois"]), "b/dois precisa vir antes")
 
     def test_check_recusa_caminho_fora_do_projeto(self):
         entry = self.data["projects"][0]["patches"][0]
@@ -174,6 +175,22 @@ class Patches(unittest.TestCase):
         self.assertEqual(git(self.ws / "a/um", "status", "--porcelain"), "")
         self.assertFalse((self.ws / "a/um/.git/rebase-apply").exists())
         self.assertIn("OK    b/dois: aplicados 1", out)
+
+    def test_dependencia_entre_projetos(self):
+        self.data["projects"][1]["patches"][1]["needs"] = ["a/um"]
+        self.save()
+        (self.ws / "a/um/f.txt").write_text("trabalho de alguém\n")
+        code, out = self.ws_args("apply", "--group", "extra")
+        self.assertEqual(code, 1)
+        self.assertIn("FALHA b/dois: 0002-Muda-a-ltima-linha.patch depende de a/um, que está sem o grupo extra", out)
+        self.assertEqual(self.head("b/dois"), self.tips["b/dois"]["base"])
+        git(self.ws / "a/um", "checkout", "f.txt")
+        self.assertEqual(self.ws_args("apply", "--group", "extra")[0], 0)
+        code, out = self.ws_args("revert", "--project", "a/um")
+        self.assertEqual(code, 1)
+        self.assertIn("desfaça antes b/dois (extra)", out)
+        self.assertEqual(self.ws_args("revert")[0], 0)
+        self.assertEqual(self.head("a/um"), self.tips["a/um"]["base"])
 
     def test_nao_toma_a_branch_de_outro(self):
         tree = self.ws / "a/um"

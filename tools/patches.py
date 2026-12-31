@@ -4,12 +4,13 @@
 
     tools/patches.py check
     tools/patches.py status --workspace ~/android/r8q-crdroid
-    tools/patches.py apply  --workspace ~/android/r8q-crdroid [--group codec ...]
+    tools/patches.py apply  --workspace ~/android/r8q-crdroid [--group udfps ...]
     tools/patches.py revert --workspace ~/android/r8q-crdroid
 
 `check` não usa rede nem árvore Android. `apply` só trabalha em projeto limpo e
 na base registrada, reconhece patches que já estão lá e, no primeiro conflito,
-desfaz o que fez naquele projeto. Os outros projetos seguem.
+desfaz o que fez naquele projeto. Os outros projetos seguem, menos os que
+dependem do que falhou (campo needs).
 
 Saída: 0 tudo certo, 1 algum projeto falhou, 2 uso ou arquivo inválido.
 """
@@ -59,7 +60,7 @@ def load(series):
 
 def check(data, base_dir):
     """Devolve a lista de problemas da série, sem tocar em nenhuma árvore."""
-    bad, seen, listed = [], set(), set()
+    bad, seen, listed = [], {}, set()
     groups = data.get("groups", {})
     if "base" not in groups:
         bad.append("falta o grupo base")
@@ -70,7 +71,7 @@ def check(data, base_dir):
             continue
         if path in seen:
             bad.append(f"{path}: projeto repetido")
-        seen.add(path)
+        seen[path] = {p.get("group") for p in project.get("patches", [])}
         if not SHA.fullmatch(project.get("base", "")):
             bad.append(f"{path}: base não é um SHA completo")
         for number, p in enumerate(project.get("patches", []), 1):
@@ -89,6 +90,9 @@ def check(data, base_dir):
             for key in ("why", "test", "revert"):
                 if not str(p.get(key, "")).strip():
                     bad.append(f"{where}: falta {key}")
+            for need in p.get("needs", []):
+                if need == path or p.get("group") not in seen.get(need, ()):
+                    bad.append(f"{where}: {need} precisa vir antes e ter patches do grupo {p.get('group')}")
             origin = p.get("origin", {})
             if origin.get("kind") not in ORIGINS:
                 bad.append(f"{where}: origem {origin.get('kind')!r}")
@@ -142,7 +146,29 @@ def inspect(tree, project, base_dir):
     return state, list(here.values())
 
 
-def apply_project(tree, project, groups, base_dir):
+def has_group(workspace, path, group, data, base_dir):
+    """O projeto já tem todos os patches deste grupo?"""
+    project = next(p for p in data["projects"] if p["path"] == path)
+    try:
+        state, _ = inspect(workspace / path, project, base_dir)
+    except (Error, OSError):
+        return False
+    return all(commit for p, commit in state if p["group"] == group)
+
+
+def dependents(workspace, path, data, base_dir):
+    """Projetos com um patch aplicado que só funciona com os deste."""
+    out = []
+    for project in data["projects"]:
+        needs = [p for p in project["patches"] if path in p.get("needs", [])]
+        if needs and (workspace / project["path"]).is_dir():
+            state, _ = inspect(workspace / project["path"], project, base_dir)
+            out += [f"{project['path']} ({p['group']})" for p, commit in state if commit and p in needs]
+    return out
+
+
+def apply_project(workspace, project, groups, data, base_dir):
+    tree = workspace / project["path"]
     state, foreign = inspect(tree, project, base_dir)
     if foreign:
         raise Error(f"a base avançou ou há {len(foreign)} commit(s) que não são da série, o primeiro é {foreign[0][:12]}")
@@ -152,6 +178,10 @@ def apply_project(tree, project, groups, base_dir):
         return f"já aplicado ({present})"
     if any(commit for _, commit in state[state.index((todo[0], None)):]):
         raise Error("a série está aplicada pela metade e fora de ordem, use revert e aplique de novo")
+    for p in todo:
+        for need in p.get("needs", []):
+            if not has_group(workspace, need, p["group"], data, base_dir):
+                raise Error(f"{p['file']} depende de {need}, que está sem o grupo {p['group']}")
     before = git(tree, "rev-parse", "HEAD")
     if git(tree, "symbolic-ref", "-q", "--short", "HEAD", check=False).stdout.decode().strip() != BRANCH:
         if not git(tree, "show-ref", "--verify", "--quiet", f"refs/heads/{BRANCH}", check=False).returncode:
@@ -171,12 +201,16 @@ def apply_project(tree, project, groups, base_dir):
     return f"aplicados {len(todo)}, já estavam {present}, HEAD {git(tree, 'rev-parse', '--short=12', 'HEAD')}"
 
 
-def revert_project(tree, project, base_dir):
+def revert_project(workspace, project, data, base_dir):
+    tree = workspace / project["path"]
     state, foreign = inspect(tree, project, base_dir)
     if foreign:
         raise Error(f"há {len(foreign)} commit(s) que não são da série, não vou removê-los")
     if not any(commit for _, commit in state):
         return "nada a desfazer"
+    users = dependents(workspace, project["path"], data, base_dir)
+    if users:
+        raise Error(f"desfaça antes {', '.join(users)}, que depende deste projeto")
     git(tree, "reset", "-q", "--keep", project["base"])
     return f"de volta a {project['base'][:12]}"
 
@@ -215,6 +249,8 @@ def main():
         print(f"ERRO  {e}")
         return 2
     failed = 0
+    if args.cmd == "revert":  # quem depende sai primeiro
+        projects.reverse()
     for project in projects:
         tree = args.workspace / project["path"]
         if args.cmd == "apply" and not any(p["group"] in groups for p in project["patches"]):
@@ -223,9 +259,9 @@ def main():
             if not tree.is_dir():
                 raise Error("projeto ausente do workspace")
             if args.cmd == "apply":
-                message = apply_project(tree, project, groups, base_dir)
+                message = apply_project(args.workspace, project, groups, data, base_dir)
             elif args.cmd == "revert":
-                message = revert_project(tree, project, base_dir)
+                message = revert_project(args.workspace, project, data, base_dir)
             else:
                 state, foreign = inspect(tree, project, base_dir)
                 count = {}
