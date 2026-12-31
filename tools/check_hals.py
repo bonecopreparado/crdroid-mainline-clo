@@ -86,7 +86,8 @@ def tables(data):
             "HAL": lambda r: r["hal"], "Serviço do init": lambda r: code(r["service"]), "Arquivo": lambda r: code(r["file"]), "Usuário": lambda r: r["user"] or "nenhum", "SELinux": lambda r: code(r["label"]),
             "Bibliotecas": lambda r: r["libs"], "Nós e kernel": lambda r: r["nodes"]},
         "Como provar": {
-            "HAL": lambda r: r["hal"], "Prova até agora": lambda r: r["proof"], "Teste no aparelho": lambda r: r["test"], "Desempenho": lambda r: r["performance"]},
+            "HAL": lambda r: r["hal"], "Prova até agora": lambda r: r["proof"], "Teste no aparelho": lambda r: r["test"], "Desempenho": lambda r: r["performance"],
+            "VTS": lambda r: "<br>".join(f"`{t}`" for t in r["vts"]) or "nenhum"},
     }  # fmt: skip
     text = []
     for title, columns in parts.items():

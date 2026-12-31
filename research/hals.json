@@ -42,7 +42,10 @@
    "decision": "Manter. A CLO pede composer HIDL e o driver sde",
    "proof": "verificado no código",
    "range": "4-5",
-   "apex": "com.android.hardware.graphics.composer"
+   "apex": "com.android.hardware.graphics.composer",
+   "vts": [
+    "VtsHalGraphicsComposer3_TargetTest"
+   ]
   },
   {
    "hal": "Memória gráfica",
@@ -69,7 +72,10 @@
    "decision": "Manter. O da CLO pede ION e KGSL",
    "proof": "verificado no código",
    "range": "1-3",
-   "apex": "com.android.hardware.graphics.allocator"
+   "apex": "com.android.hardware.graphics.allocator",
+   "vts": [
+    "VtsHalGraphicsAllocatorAidl_TargetTest"
+   ]
   },
   {
    "hal": "EGL, GLES e Vulkan",
@@ -90,7 +96,8 @@
    "test": "dumpsys SurfaceFlinger | grep GLES deve citar FD650. SwiftShader ou llvmpipe é defeito",
    "performance": "Tempo de quadro pelo Perfetto em 60 e 120 Hz, e fds_total do cache de shaders",
    "decision": "Manter. O da AOSP não tem as correções do port, e o fechado pede KGSL",
-   "proof": "testado no host: cache de shaders (tests/shader_cache)"
+   "proof": "testado no host: cache de shaders (tests/shader_cache)",
+   "vts": []
   },
   {
    "hal": "Áudio",
@@ -121,7 +128,11 @@
    "decision": "Manter. O da CLO pede calibração ACDB fechada",
    "proof": "verificado no código",
    "range": "1-4 e 3-6",
-   "apex": "com.android.hardware.audio"
+   "apex": "com.android.hardware.audio",
+   "vts": [
+    "VtsHalAudioCoreTargetTest",
+    "VtsHalBluetoothAudioTargetTest"
+   ]
   },
   {
    "hal": "Efeitos de áudio",
@@ -145,7 +156,11 @@
    "performance": "Uso de CPU do serviço com música e tela apagada",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "1-4"
+   "range": "1-4",
+   "vts": [
+    "VtsHalAudioEffectFactoryTargetTest",
+    "VtsHalAudioEffectTargetTest"
+   ]
   },
   {
    "hal": "Câmera",
@@ -171,7 +186,10 @@
    "decision": "Manter. O CamX é fechado e pede o driver cam_req_mgr",
    "proof": "verificado no código",
    "range": "1-4",
-   "apex": "com.android.hardware.camera.provider"
+   "apex": "com.android.hardware.camera.provider",
+   "vts": [
+    "VtsAidlHalCameraProvider_TargetTest"
+   ]
   },
   {
    "hal": "Codecs de vídeo",
@@ -195,7 +213,11 @@
    "performance": "Quadros perdidos em dumpsys media.metrics e CPU do serviço",
    "decision": "Manter. OMX saiu da matriz. Vídeo de 10 bits fica com o decodificador de software",
    "proof": "verificado no código",
-   "range": "1-2"
+   "range": "1-2",
+   "vts": [
+    "VtsHalMediaC2V1_0TargetVideoDecTest",
+    "VtsHalMediaC2V1_0TargetVideoEncTest"
+   ]
   },
   {
    "hal": "Energia",
@@ -227,7 +249,10 @@
      ],
      "service": "vendor.power-hal-aidl"
     }
-   }
+   },
+   "vts": [
+    "VtsHalPowerTargetTest"
+   ]
   },
   {
    "hal": "Medição de energia",
@@ -246,7 +271,8 @@
    "test": "service list não mostra android.hardware.power.stats",
    "performance": "Não se aplica",
    "decision": "Não instalar. O de exemplo sorteia os números, e o Android acredita",
-   "proof": "verificado no código"
+   "proof": "verificado no código",
+   "vts": []
   },
   {
    "hal": "Temperatura",
@@ -270,7 +296,10 @@
    "performance": "Curva de temperatura e frequência em 30 minutos de carga",
    "decision": "Manter. É o único dono dos limites",
    "proof": "verificado no código",
-   "range": "3"
+   "range": "3",
+   "vts": [
+    "VtsHalThermalTargetTest"
+   ]
   },
   {
    "hal": "Bateria",
@@ -295,7 +324,10 @@
    "performance": "Consumo parado em oito horas",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "3-5"
+   "range": "3-5",
+   "vts": [
+    "VtsHalHealthTargetTest"
+   ]
   },
   {
    "hal": "Carga limitada",
@@ -320,7 +352,8 @@
    "performance": "Não se aplica",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "fora da matriz: é do LineageOS"
+   "range": "fora da matriz: é do LineageOS",
+   "vts": []
   },
   {
    "hal": "Carga reversa",
@@ -344,7 +377,8 @@
    "performance": "Não se aplica",
    "decision": "Manter. O autor diz que carga sem fio não foi testada",
    "proof": "verificado no código",
-   "range": "fora da matriz: é do LineageOS"
+   "range": "fora da matriz: é do LineageOS",
+   "vts": []
   },
   {
    "hal": "Suspensão",
@@ -368,7 +402,8 @@
    "performance": "dumpsys suspend_control_internal e system_sleep_stats",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "do sistema"
+   "range": "do sistema",
+   "vts": []
   },
   {
    "hal": "Alarme com o telefone desligado",
@@ -390,7 +425,8 @@
    "performance": "Não se aplica",
    "decision": "Manter",
    "proof": "verificado no código",
-   "apex": "org.mainline.qcom.poweroffalarm"
+   "apex": "org.mainline.qcom.poweroffalarm",
+   "vts": []
   },
   {
    "hal": "Rádio",
@@ -426,7 +462,10 @@
    "performance": "Consumo parado com e sem chip, e dados em download",
    "decision": "Manter. O da Samsung é fechado e não foi avaliado",
    "proof": "testado no host: cópias da EFS e log sem IMEI (tests/sahara)",
-   "range": "3-5"
+   "range": "3-5",
+   "vts": [
+    "VtsHalRadioTargetTest"
+   ]
   },
   {
    "hal": "Wi-Fi",
@@ -450,10 +489,15 @@
    "test": "Conectar, ligar e desligar o hotspot, Wi-Fi Direct, e voltar da suspensão conectado",
    "performance": "Vazão e consumo com a tela apagada",
    "decision": "Manter sem HAL até o do port ser testado no aparelho. O da CLO pede comandos que o ath11k não tem",
-   "proof": "testado no host: aviso de interface perdida",
+   "proof": "testado no host: aviso de interface perdida (tests/wifi)",
    "range": "4-5 e 2-3",
    "apex": "com.android.hardware.wpa_supplicant",
-   "on_demand": true
+   "on_demand": true,
+   "vts": [
+    "VtsHalWifiSupplicantStaIfaceTargetTest",
+    "VtsHalWifiSupplicantP2pIfaceTargetTest",
+    "VtsHalHostapdTargetTest"
+   ]
   },
   {
    "hal": "Bluetooth",
@@ -477,7 +521,10 @@
    "performance": "Falhas de áudio com Wi-Fi em uso",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "1"
+   "range": "1",
+   "vts": [
+    "VtsHalBluetoothTargetTest"
+   ]
   },
   {
    "hal": "NFC",
@@ -501,7 +548,10 @@
    "performance": "Consumo parado com NFC ligado",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "1-2"
+   "range": "1-2",
+   "vts": [
+    "VtsAidlHalNfcTargetTest"
+   ]
   },
   {
    "hal": "GNSS",
@@ -525,7 +575,10 @@
    "performance": "Tempo até a primeira posição",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "2-7"
+   "range": "2-7",
+   "vts": [
+    "VtsHalGnssTargetTest"
+   ]
   },
   {
    "hal": "USB",
@@ -549,7 +602,10 @@
    "performance": "Não se aplica",
    "decision": "Manter. O da CLO pede nós do msm-dwc3",
    "proof": "testado no host (QEMU): bloqueio de dispositivos",
-   "range": "1-4"
+   "range": "1-4",
+   "vts": [
+    "VtsAidlUsbTargetTest"
+   ]
   },
   {
    "hal": "Sensores",
@@ -575,7 +631,10 @@
    "decision": "Manter",
    "proof": "verificado no código",
    "range": "2-3",
-   "apex": "com.android.hardware.sensors"
+   "apex": "com.android.hardware.sensors",
+   "vts": [
+    "VtsAidlHalSensorsTargetTest"
+   ]
   },
   {
    "hal": "Vibração",
@@ -602,7 +661,11 @@
    "decision": "Manter. O da CLO pede efeitos que o driver não oferece",
    "proof": "verificado no código",
    "range": "1-4",
-   "apex": "com.android.hardware.vibrator"
+   "apex": "com.android.hardware.vibrator",
+   "vts": [
+    "VtsHalVibratorTargetTest",
+    "VtsHalVibratorManagerTargetTest"
+   ]
   },
   {
    "hal": "Luzes",
@@ -626,7 +689,10 @@
    "performance": "Não se aplica",
    "decision": "Manter",
    "proof": "verificado no código",
-   "range": "2-3"
+   "range": "2-3",
+   "vts": [
+    "VtsHalLightTargetTest"
+   ]
   },
   {
    "hal": "Digital",
@@ -650,7 +716,10 @@
    "performance": "Tempo entre o toque e o desbloqueio",
    "decision": "Manter, com a contagem por usuário",
    "proof": "testado no host: tests/fingerprint",
-   "range": "3-5"
+   "range": "3-5",
+   "vts": [
+    "VtsHalBiometricsFingerprintTargetTest"
+   ]
   },
   {
    "hal": "Digital virtual",
@@ -676,7 +745,8 @@
    "proof": "verificado no código",
    "range": "do sistema",
    "apex": "com.android.hardware.biometrics.fingerprint.virtual",
-   "on_demand": true
+   "on_demand": true,
+   "vts": []
   },
   {
    "hal": "Senha da tela (Gatekeeper)",
@@ -702,7 +772,11 @@
    "decision": "Manter e avisar: não há proteção por hardware",
    "proof": "verificado no código",
    "range": "1",
-   "apex": "com.android.hardware.gatekeeper"
+   "apex": "com.android.hardware.gatekeeper",
+   "vts": [
+    "VtsHalGatekeeperTargetTest",
+    "VtsAidlSharedSecretTargetTest"
+   ]
   },
   {
    "hal": "Chaves (KeyMint)",
@@ -730,7 +804,11 @@
    "decision": "Manter e avisar: as chaves não ficam no TrustZone",
    "proof": "verificado no código",
    "range": "1-5, 1-3, 1 e 1",
-   "apex": "com.android.hardware.keymint"
+   "apex": "com.android.hardware.keymint",
+   "vts": [
+    "VtsAidlKeyMintTargetTest",
+    "VtsAidlSecureClockTargetTest"
+   ]
   },
   {
    "hal": "Memória por processo",
@@ -755,7 +833,10 @@
    "decision": "Manter. Ele recusa a pergunta, não inventa",
    "proof": "verificado no código",
    "range": "1",
-   "apex": "com.android.hardware.memtrack"
+   "apex": "com.android.hardware.memtrack",
+   "vts": [
+    "VtsHalMemtrackTargetTest"
+   ]
   },
   {
    "hal": "CAS",
@@ -780,7 +861,10 @@
    "decision": "Manter",
    "proof": "verificado no código",
    "range": "1",
-   "apex": "com.android.hardware.cas"
+   "apex": "com.android.hardware.cas",
+   "vts": [
+    "VtsHalCasAidlTargetTest"
+   ]
   },
   {
    "hal": "DRM ClearKey",
@@ -804,7 +888,10 @@
    "performance": "Não se aplica",
    "decision": "Manter. O Widevine é fechado, e serviços pagos podem ficar em baixa resolução ou recusar",
    "proof": "verificado no código",
-   "range": "1-2"
+   "range": "1-2",
+   "vts": [
+    "VtsAidlHalDrmTargetTest"
+   ]
   },
   {
    "hal": "Troca de partição (boot control)",
@@ -823,7 +910,8 @@
    "test": "Não se aplica",
    "performance": "Não se aplica",
    "decision": "Não instalar. O aparelho não tem partições A/B",
-   "proof": "verificado no código"
+   "proof": "verificado no código",
+   "vts": []
   }
  ]
 }
