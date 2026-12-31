@@ -36,6 +36,9 @@ on:
       power_hints:
         description: Grupo power-hints
         type: boolean
+      blur:
+        description: Grupo blur
+        type: boolean
 
 permissions:
   contents: read
@@ -67,6 +70,7 @@ jobs:
           IMS: ${{ inputs.ims }}
           SHADER_CACHE: ${{ inputs.shader_cache }}
           POWER_HINTS: ${{ inputs.power_hints }}
+          BLUR: ${{ inputs.blur }}
         run: |
           groups=()
           [ "$UDFPS" != true ] || groups+=(udfps)
@@ -74,6 +78,7 @@ jobs:
           [ "$IMS" != true ] || groups+=(ims)
           [ "$SHADER_CACHE" != true ] || groups+=(shader-cache)
           [ "$POWER_HINTS" != true ] || groups+=(power-hints)
+          [ "$BLUR" != true ] || groups+=(blur)
           export R8Q_GROUPS="${groups[*]}"
           export R8Q_REPORT="${R8Q_WORKSPACE:?defina R8Q_WORKSPACE no runner}/relatorios/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tools/build_rom.sh "$R8Q_WORKSPACE"

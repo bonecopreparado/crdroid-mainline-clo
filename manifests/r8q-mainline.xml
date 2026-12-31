@@ -90,7 +90,7 @@
   <project path="device/mainline/qcom-common" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_mainline_qcom-common" remote="vanadium-gitlab"
            upstream="lineage-24.0" revision="963c7463be1bb7dd5dfd62c5d1b5d7ae06681a2a" />
   <project path="device/samsung/r8q" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_samsung_r8q" remote="vanadium-gitlab"
-           upstream="lineage-24.0" revision="8130e22690416a7d2a02a2a33f4e97998a048e81" />
+           upstream="lineage-24.0" revision="2f296a475d8556aced57437f4b10a800562c9d46" />
   <project path="kernel/mainline/sm8250" name="vanadium-oss/sm8250/mainline/linux" remote="vanadium-gitlab"
            upstream="vanadium/mainline" revision="34236e8822022619f35dcd132e6f55270078b18b" />
   <project path="vendor/samsung/r8q-firmware" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware" remote="vanadium-gitlab"

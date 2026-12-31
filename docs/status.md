@@ -2,7 +2,7 @@
 
 **Situação em 2026-12-31**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 68 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 69 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
 **O que não existe:** uma build da ROM e um telefone em que ela tenha iniciado.
 
@@ -93,7 +93,7 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 | `kernel/mainline/sm8250` | `vanadium/mainline` | `34236e882202` | 11 |
 | `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
 | `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
-| `device/samsung/r8q` | `lineage-24.0` | `8130e2269041` | 21 |
+| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 22 |
 | `device/mainline/common` | `lineage-24.0` | `67bd25b12884` | 2 |
 | `external/v4l2_codec2` | `lineage-24.0` | `6685af1c6546` | 24 |
 | `hardware/interfaces` | `17.0` | `a10a565d478b` | 2 |
@@ -138,7 +138,7 @@ Dez projetos receberam commits em 2026-12-31, com este recorte já fechado. A at
 | Conferência | Resultado | Para repetir |
 | --- | --- | --- |
 | Testes sem rede | 158 testes, 0 falhas | `tests/run.py` |
-| Produto, com e sem os cinco grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
+| Produto, com e sem os seis grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
 | Kernel do port na VM | 99 verificações, 0 falhas | `tests/vm/run_vm.py` |
 | O mesmo com KASAN, lockdep, kmemleak e falta de memória | 99 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |
 | Kernel do fork, sem os patches | 95 verificações, **30 falhas** | O mesmo |

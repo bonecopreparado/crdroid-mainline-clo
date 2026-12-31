@@ -16,7 +16,7 @@ Os três saem do mesmo código. Para montar o `performance`:
 R8Q_GROUPS="shader-cache power-hints" tools/build_rom.sh ~/r8q
 ```
 
-Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a build userdebug. A última já vem ligada na série `base`:
+Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a build userdebug, menos a do desfoque. O piso da GPU e o `kyber` já vêm ligados na série `base`:
 
 | Opção | Chave | Desligada em |
 | --- | --- | --- |
@@ -25,6 +25,8 @@ Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a
 | Dica ao tocar na tela | `vendor.powerhal.r8q.interaction` | `false` |
 | Dica ao carregar jogo | `vendor.powerhal.r8q.game_loading` | `false` |
 | [Piso de carga da GPU](#o-piso-da-gpu) | `/sys/module/governor_adreno_tz/parameters/busy_percent_max` | `100` |
+| [Escalonador do disco](#o-disco) | `/sys/block/sda/queue/scheduler` | `mq-deadline`, o padrão do kernel |
+| [Desfoque](#o-desfoque), só com o grupo `blur` | `settings put global disable_window_blurs` | `1` |
 
 ### O que cada pacote faz
 
@@ -54,7 +56,7 @@ O HAL responde que não tem suporte, e o Android para de pedir. Antes ele dizia 
 
 ## O que a base já faz
 
-Repetir isto não é melhoria. As oito primeiras linhas passam na VM com o kernel do fork original também.
+Repetir isto não é melhoria. As dez primeiras linhas passam na VM com o kernel do fork original também.
 
 | Opção | Valor | Prova |
 | --- | --- | --- |
@@ -66,16 +68,18 @@ Repetir isto não é melhoria. As oito primeiras linhas passam na VM com o kerne
 | `page-cluster` | 0 | testado no host (QEMU) |
 | Piso das tarefas de tempo real | 256 de 1024 | testado no host (QEMU) |
 | `uclamp` por grupo | ligado | testado no host (QEMU) |
+| Escalonador do UFS | `kyber` | testado no host (QEMU): o kernel aceita. Quem escolhe é o init |
+| Endereço do roteador na troca de banda do Wi-Fi | guardado | testado no host (QEMU): some ao sair da rede |
 | Relógio do kernel | 300 Hz | compilado |
 | Governador e EAS | `schedutil`, com capacidade e consumo no DTS | compilado |
-| Blur | **Já desligado**: a imagem sai com `supports_background_blur=0` | testado no host (produto avaliado) |
+| Blur | **Já desligado**: a imagem sai com `supports_background_blur=0`. O grupo `blur` o liga | testado no host (produto avaliado) |
 | Desenho da interface | `skiagl` | testado no host (produto avaliado) |
 | Bibliotecas nativas arm64 | ThinLTO, com `-O3` na ligação | verificado no código |
 
 No aparelho, confira tudo de uma vez, com root:
 
 ```bash
-adb shell 'cat /proc/sys/net/ipv4/tcp_congestion_control /proc/sys/net/core/default_qdisc /sys/devices/system/cpu/cpuidle/current_governor /sys/kernel/mm/lru_gen/enabled /sys/block/zram0/comp_algorithm /proc/sys/vm/page-cluster /proc/sys/kernel/sched_util_clamp_min_rt_default; cat /sys/devices/system/cpu/cpufreq/policy*/scaling_governor /sys/class/devfreq/*gpu*/governor'
+adb shell 'cat /proc/sys/net/ipv4/tcp_congestion_control /proc/sys/net/core/default_qdisc /sys/devices/system/cpu/cpuidle/current_governor /sys/kernel/mm/lru_gen/enabled /sys/block/zram0/comp_algorithm /proc/sys/vm/page-cluster /proc/sys/kernel/sched_util_clamp_min_rt_default /sys/block/sda/queue/scheduler /proc/sys/net/ipv4/conf/all/arp_evict_nocarrier /proc/sys/net/ipv6/conf/all/ndisc_evict_nocarrier; cat /sys/devices/system/cpu/cpufreq/policy*/scaling_governor /sys/class/devfreq/*gpu*/governor'
 ```
 
 ## Commits de desempenho do kernel
@@ -103,7 +107,7 @@ O [kernel-7.4.md](kernel-7.4.md#tensões-e-frequências) tem mais um candidato: 
 | Toque e abertura de apps | `power-hints`, com `measure.py` | Um trace que mostre espera na fila da CPU. Sem ela, a dica só gasta energia |
 | GPU, 120 Hz e jogos | `shader-cache` e o [piso da GPU](#o-piso-da-gpu) | Painel, governador em uso e sessões de 30 minutos |
 | Memória | Nada pronto. MGLRU e zram já estão ligados | PSI, refaults e mortes pelo LMKD em uso real. Depois, uma variável por vez |
-| UFS | Nada pronto | Leitura em fila curta, `fsync` e consumo, com arquivo descartável |
+| UFS | `kyber` contra `mq-deadline`, com `measure.py`. [Como medir](#o-disco) | A medida e o consumo. O autor trocou o escalonador sem publicar nenhum dos dois |
 | Suspensão e rede | Nada a ligar: são correções | Tempo de retomada, sono profundo e despertares |
 | Uso diário da ROM | Nada pronto | Trace da tela inicial, recentes, painel rápido e notificações. Sem trace, não há o que corrigir |
 
@@ -187,11 +191,41 @@ tools/measure.py --alias r8q-a --ambient 24 --option gpu-load-limit --scenario s
 tools/bench.py medidas.csv --base reference --candidate performance --goal shade
 ```
 
-Para jogo, faça as [sessões longas](#sessões-longas) com o piso e sem ele. Com root, isto o desliga até reiniciar:
+No resultado, `performance` é com o piso e `reference` é sem ele. Para jogo, faça as [sessões longas](#sessões-longas) dos dois jeitos. Com root, isto o desliga até reiniciar:
 
 ```bash
 adb shell 'echo 100 > /sys/module/governor_adreno_tz/parameters/busy_percent_max'
 ```
+
+### O disco
+
+A árvore do aparelho troca o escalonador do UFS para o `kyber`. O commit não diz por quê nem traz medida. O teste usa um arquivo de 256 MiB, que ele mesmo apaga, e grava alguns GB a cada par:
+
+```bash
+tools/measure.py --alias r8q-a --ambient 24 --option io-scheduler --scenario disk --out medidas.csv
+```
+
+```bash
+tools/bench.py medidas.csv --base reference --candidate performance --goal disk-busy
+```
+
+`performance` é o `kyber`. A meta é a leitura de 4 KiB com outra gravação em andamento, que é onde o escalonador decide alguma coisa. A comparação reprova se essa leitura melhorar à custa da gravação.
+
+### O desfoque
+
+A árvore original passou a ligar o desfoque em 31 de dezembro, junto com o piso da GPU. O autor relata 10% de quadros perdidos na cortina com os dois, o mesmo de antes sem nenhum. Falta o número que interessa aqui: o piso sem o desfoque. Por isso o desfoque virou um grupo, desligado por padrão.
+
+Para saber quanto ele custa neste aparelho, compile com o grupo e compare. `performance` é com o desfoque:
+
+```bash
+R8Q_GROUPS="blur" tools/build_rom.sh ~/r8q
+```
+
+```bash
+tools/measure.py --alias r8q-a --ambient 24 --option window-blur --scenario shade --out medidas.csv
+```
+
+Quem compilar com o grupo pode desligar o desfoque nas opções do desenvolvedor. A economia de bateria também o desliga.
 
 ### Sessões longas
 

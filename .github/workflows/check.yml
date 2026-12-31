@@ -61,7 +61,7 @@ jobs:
       - name: Aplica a série inteira e resolve o produto com o build/make do crDroid
         run: |
           python3 tests/product/run.py "$RUNNER_TEMP/produto" \
-            --group udfps --group camera-labels --group ims --group shader-cache --group power-hints
+            --group udfps --group camera-labels --group ims --group shader-cache --group power-hints --group blur
 
       - name: Testa no host a digital, o modem, o Wi-Fi e a GPU, já com a série
         run: |

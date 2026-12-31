@@ -6,7 +6,8 @@
     "camera-labels": "Nome e ordem das lentes na Aperture.",
     "ims": "VoLTE: disponibilidade e áudio da ligação.",
     "shader-cache": "Cache de shaders EGL maior, com as duas correções de que ele depende.",
-    "power-hints": "Experimento: dicas curtas de CPU ao abrir app, tocar na tela e carregar jogo."
+    "power-hints": "Experimento: dicas curtas de CPU ao abrir app, tocar na tela e carregar jogo.",
+    "blur": "Desfoque atrás das janelas, como na árvore original de 31 de dezembro. Custa GPU."
   },
   "projects": [
     {
@@ -206,7 +207,7 @@
     },
     {
       "path": "device/samsung/r8q",
-      "base": "8130e22690416a7d2a02a2a33f4e97998a048e81",
+      "base": "2f296a475d8556aced57437f4b10a800562c9d46",
       "patches": [
         {
           "file": "0001-r8q-Keep-ADB-authentication-and-the-real-boot-state.patch",
@@ -484,6 +485,21 @@
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
           "sha256": "3883fc93a3cedc4ee9c353feaa167a21018eb729e2a90d32b6680cd009499ecc"
+        },
+        {
+          "file": "0022-r8q-props-enable-background-blur.patch",
+          "group": "blur",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "527c5b37a15e238e689c494a071451c427b5edce"
+            ]
+          },
+          "why": "Liga o desfoque atrás das janelas, que a árvore original desligava e em 31 de dezembro passou a ligar. O autor relata 10% de quadros perdidos na cortina com o desfoque e o piso da GPU, igual a antes sem os dois. Falta o piso sem o desfoque, que é o que este port usa.",
+          "test": "testado no host: o produto resolvido passa a declarar supports_background_blur=1. O Android já sai com a opção ligada. No aparelho: tools/measure.py --option window-blur compara os dois sem outra build.",
+          "revert": "O desfoque volta a ficar indisponível, e a opção do desenvolvedor deixa de ter efeito.",
+          "sha256": "f1a6e78ecd366b8d5fa0b552c11f17a28dd5e50b5e2a02135f8ef546eaab9740"
         }
       ]
     },

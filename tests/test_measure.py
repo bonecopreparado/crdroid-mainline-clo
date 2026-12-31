@@ -257,7 +257,10 @@ class Measure(unittest.TestCase):
         self.assertEqual(run(data).returncode, 2)
 
     def test_desfoque_volta_a_nao_ter_valor(self):
-        code, out = self.run_tool("--scenario", "shade", "--pairs", "1", "--repeat", "2", option=("--option", "window-blur"))
+        code, out = self.run_tool("--scenario", "shade", "--pairs", "1", option=("--option", "window-blur"))
+        self.assertEqual((code, [c for c in self.after["commands"] if c.startswith("settings")]), (2, []))
+        self.assertIn("Compile com o grupo blur", out)
+        code, out = self.run_tool("--scenario", "shade", "--pairs", "1", "--repeat", "2", option=("--option", "window-blur"), props={measure.HAS_BLUR: "1"})
         self.assertEqual(code, 0, out)
         writes = [c for c in self.after["commands"] if c.startswith("settings") and " get " not in c]
         self.assertEqual(writes, [f"settings put global {BLUR} 1", f"settings put global {BLUR} 0", f"settings delete global {BLUR}"])

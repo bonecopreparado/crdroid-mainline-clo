@@ -21,7 +21,7 @@ python3 tests/run.py
 ```
 
 ```bash
-python3 tests/product/run.py ~/r8q-produto --group udfps --group camera-labels --group ims --group shader-cache --group power-hints
+python3 tests/product/run.py ~/r8q-produto --group udfps --group camera-labels --group ims --group shader-cache --group power-hints --group blur
 ```
 
 O primeiro leva menos de um minuto e não usa rede. O segundo baixa makefiles em commits fixos.

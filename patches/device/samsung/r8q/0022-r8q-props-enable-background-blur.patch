@@ -1,0 +1,36 @@
+From ce0516002146bef53cd6b40d86d0fa3c2bcb96a8 Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Thu, 31 Dec 2026 07:24:19 -0300
+Subject: [PATCH] r8q: props: enable background blur
+
+Blur was turned off because of the work it adds for the GPU. The GPU can
+do it, but its governor stayed at the lowest clock while frames were
+missed. The kernel now raises the clock in time.
+
+Drop the override, so that the default of the common tree applies.
+
+Needs the kernel commit "devfreq: adreno_tz: raise the clock before
+frames are missed". With it, opening and closing the notification shade
+with blur misses about 10% of the frames, the same as without blur on
+the old kernel. Without it, more than 40% are missed.
+
+Assisted-by: LLM
+Assisted-by: Claude Opus 5.6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+(cherry picked from commit 527c5b37a15e238e689c494a071451c427b5edce)
+---
+ configs/properties/vendor.prop | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
+index 98ab1efc156960e6e856902f74696b9f90ab48d1..49b369caf5d82988740ae1ab77619eaf37bdb5ff 100644
+--- a/configs/properties/vendor.prop
++++ b/configs/properties/vendor.prop
+@@ -51,7 +51,6 @@ ro.hardware.keystore=mdfpp
+ 
+ # Graphics
+ ro.surface_flinger.set_idle_timer_ms=1000
+-ro.surface_flinger.supports_background_blur=0
+ 
+ # HWUI
+ debug.hwui.renderer=skiagl

@@ -291,7 +291,9 @@ def main():
         check(not differ, "research/hals.json tem os HALs do produto, sem faltar nem sobrar", ", ".join(differ))
         errors = {p: build_prop(ws, ws / f"out-{variant}", config, p) for p in PROPS}
         check(not any(errors.values()), "nenhum build.prop repete propriedade", "; ".join(f"{p}: {e}" for p, e in errors.items() if e))
-        twice = build_prop(ws, ws / f"out-{variant}", config, "vendor", "ro.surface_flinger.supports_background_blur=1\n")
+        blur = re.findall(r"^ro\.surface_flinger\.supports_background_blur=(.*)$", (ws / f"out-{variant}/props/vendor/build.prop").read_text(), re.M)
+        check(blur == [str(int("blur" in args.group))], f"o desfoque sai {'ligado' if 'blur' in args.group else 'desligado'}", str(blur))
+        twice = build_prop(ws, ws / f"out-{variant}", config, "vendor", "ro.surface_flinger.set_idle_timer_ms=2000\n")
         check("duplicate" in twice, "controle: uma propriedade repetida é recusada", twice)
         differ = [n for n, v in annotated.items() if values[n].split() != ([] if v == "false" else v.split())]
         check(not differ, "check_sepolicy.py anota as pastas e as flags certas", ", ".join(differ))

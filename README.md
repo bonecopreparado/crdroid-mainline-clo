@@ -12,7 +12,7 @@ Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel 
 | Pasta | Conteúdo |
 | --- | --- |
 | [manifests](manifests) | Os 33 projetos que o port acrescenta ao crDroid e o manifesto inteiro congelado por SHA |
-| [patches](patches) | 68 patches em 12 projetos. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
+| [patches](patches) | 69 patches em 12 projetos. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
 | [tools](tools) | Compilar, conferir imagens, coletar logs, copiar partições e medir |
 | [tests](tests) | Testes sem rede, do produto, do kernel em VM e dos serviços corrigidos |
 | [research](research) | Fontes fixadas, os dez forks comparados, os 378 commits do kernel, firmware e HALs |
@@ -94,6 +94,7 @@ tools/build_rom.sh ~/r8q images rom check report
 | `ims` | VoLTE: disponibilidade e áudio da ligação |
 | `shader-cache` | Cache de shaders maior. [Experimento](docs/performance.md#perfis) |
 | `power-hints` | Dicas curtas de CPU. [Experimento](docs/performance.md#perfis) |
+| `blur` | Desfoque atrás das janelas. [Custa GPU](docs/performance.md#o-desfoque) |
 
 O script não publica, não assina com chave sua e não toca em aparelho nenhum. Sem chaves próprias, a ROM sai com a [chave pública de teste](docs/recovery.md#a-assinatura-da-build).
 

@@ -19,7 +19,8 @@ Cenários:
 Opções do sistema (--option), com o valor ligado e o desligado:
   gpu-load-limit  50 e 100: piso de carga da GPU, ou só a decisão do TrustZone
   io-scheduler    kyber e mq-deadline, no sda
-  window-blur     0 e 1 em disable_window_blurs: o desfoque atrás das janelas
+  window-blur     0 e 1 em disable_window_blurs: o desfoque atrás das janelas. Pede uma
+                  build com o grupo blur
 
 Alterna a ordem a cada par, espera a temperatura voltar ao ponto de partida e marca
 como inválida a rodada com limitação térmica, troca de frequência da tela, abertura
@@ -48,6 +49,7 @@ from collect_logs import Adb, confirm, pick  # noqa: E402
 
 MIN_FRAMES = 200
 PROBE = "/data/local/tmp/r8q-disk-probe"
+HAS_BLUR = "ro.surface_flinger.supports_background_blur"
 # Só estas. Um caminho livre deixaria gravar em tensão, carga e temperatura.
 OPTIONS = {
     "gpu-load-limit": ("/sys/module/governor_adreno_tz/parameters/busy_percent_max", "50", "100"),
@@ -226,6 +228,9 @@ SCENARIOS = {"app-start": app_start, "scroll": scroll, "shade": shade, "disk": d
 
 def measure(device, args, sha, write):
     scenario = SCENARIOS[args.scenario]
+    # Sem suporte, os dois lados seriam iguais e o desfoque pareceria não custar nada.
+    if args.option == "window-blur" and device.shell(f"getprop {HAS_BLUR}").strip() != "1":
+        raise Failed("esta build sai sem o desfoque. Compile com o grupo blur para medir.")
     original, start, bad = device.get(args.option), None, 0
     try:
         for run in range(args.first_run, args.first_run + args.pairs):
