@@ -12,6 +12,7 @@ Não há opção de restaurar: gravar o EFS errado deixa o aparelho sem rede.
 """
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -27,7 +28,9 @@ from collect_logs import Adb, confirm, pick  # noqa: E402
 REQUIRED = ("efs", "sec_efs", "persist", "mdm1m9kefs1", "mdm1m9kefs2", "mdm1m9kefs3", "boot", "recovery", "dtbo")
 USEFUL = ("mdmddr", "vbmeta", "vbmeta_samsung", "modem", "apnhlos", "misc", "param", "steady", "persistent", "keydata", "keyrefuge")
 IDENTITY = ("ro.boot.em.model", "ro.boot.bootloader", "ro.boot.revision", "ro.boot.flash.locked", "ro.boot.verifiedbootstate", "ro.build.version.release")
+PANEL = "/sys/class/lcd/panel/lcd_type"  # só existe no kernel da Samsung
 NODE = "/dev/block/by-name/"
+SOURCES = Path(__file__).resolve().parent.parent / "research" / "r8q-sources.json"
 CHUNK = 1 << 20
 
 
@@ -57,8 +60,11 @@ def copy(adb, name, target):
     return done, digest.hexdigest()
 
 
-def way_back(out):
-    """O que falta nestas cópias para voltar à ROM de antes."""
+def problems(out, sizes, declared):
+    """O que impede de instalar o port neste aparelho, ou de voltar à ROM de antes com estas cópias."""
+    for name in ("boot", "recovery", "cache", "super"):
+        if sizes.get(name, 0) < declared[name]:
+            yield f"{name} tem {sizes.get(name, 0)} bytes, e o port conta com {declared[name]}. Não instale."
     if overlays((out / "dtbo.img").read_bytes()) < 2:
         yield "dtbo.img não é o da Samsung, que tem um overlay por revisão de placa. Tire o original do firmware oficial deste modelo."
     try:
@@ -76,6 +82,7 @@ def main():
     ap.add_argument("--serial", help="escolhe o aparelho; não é gravado")
     ap.add_argument("--yes", action="store_true", help="não pergunta; a identidade do aparelho ainda é conferida")
     ap.add_argument("--adb", default="adb")
+    ap.add_argument("--sources", type=Path, default=SOURCES, help=argparse.SUPPRESS)
     args = ap.parse_args()
     out = args.out.expanduser().resolve()
     for name in args.add:
@@ -111,7 +118,9 @@ def main():
     if shutil.disk_usage(out).free < total + (1 << 30):
         out.rmdir()
         raise SystemExit(f"Falta espaço: a cópia tem {total / 1e9:.1f} GB.")
-    (out / "identidade.txt").write_text("".join(f"{p}={adb.prop(p)}\n" for p in IDENTITY), encoding="utf-8")
+    panel = adb.run(["shell", f"cat {PANEL}"], 10)
+    identity = [*((p, adb.prop(p)) for p in IDENTITY), ("painel", panel[1].decode("utf-8", "replace").strip() if panel[0] == 0 else "não lido")]
+    (out / "identidade.txt").write_text("".join(f"{k}={v}\n" for k, v in identity), encoding="utf-8")
     (out / "tamanhos.txt").write_text("".join(f"{n} {sizes[n]}\n" for n in sorted(sizes)), encoding="utf-8")
 
     sums, bad = [], []
@@ -128,7 +137,7 @@ def main():
     if bad:
         print(f"\n{len(bad)} cópia(s) não conferem: {', '.join(bad)}. Desmonte essas partições no recovery, apague {out} e repita.")
         return 1
-    for note in way_back(out):
+    for note in problems(out, sizes, json.loads(args.sources.read_text(encoding="utf-8"))["partitions"]):
         print(f"AVISO {note}")
     print(f"\nPronto: {out}, {total / 1e6:.0f} MB. Guarde uma segunda cópia fora deste computador e não envie a ninguém.")
     return 0

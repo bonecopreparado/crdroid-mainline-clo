@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/backup.py contra um adb falso, com partições que são arquivos comuns."""
+import json
 import os
 import stat
 import subprocess
@@ -28,6 +29,8 @@ props = {"ro.product.device": os.environ.get("FAKE_DEVICE", "r8q"), "ro.boot.em.
 part = disk / command.rsplit("/", 1)[-1] if "/by-name/" in command else None
 if command.startswith("getprop "):
     print(props.get(command.split()[1], ""))
+elif command == "cat " + %r:
+    print("SDC_805080") if "FAKE_PORT" not in os.environ else sys.exit(1)
 elif command == "ls /dev/block/by-name/":
     print("\\n".join(sorted(p.name for p in disk.iterdir())))
 elif command.startswith("blockdev --getsize64 "):
@@ -43,7 +46,7 @@ elif kind == "exec-out" and command.startswith("cat "):
         part.write_bytes(b"x" * len(data))
 else:
     sys.exit("comando inesperado: " + command)
-''' % sys.executable
+''' % (sys.executable, backup.PANEL)
 
 
 class Backup(unittest.TestCase):
@@ -55,14 +58,16 @@ class Backup(unittest.TestCase):
         self.adb.write_text(FAKE)
         self.adb.chmod(self.adb.stat().st_mode | stat.S_IXUSR)
         self.disk.mkdir()
-        for i, name in enumerate((*backup.REQUIRED, "vbmeta", "modem", "super", "userdata")):
+        for i, name in enumerate((*backup.REQUIRED, "vbmeta", "modem", "cache", "super", "userdata")):
             (self.disk / name).write_bytes(name.encode() * (1000 + i))
         self.stock = fx.dtbo(*({**fx.overlay_tree(), "qcom,board-id": fx.cells(8, n)} for n in range(3)), size=8192)
         (self.disk / "dtbo").write_bytes(self.stock)
         (self.disk / "recovery").write_bytes(fx.boot(overlay=self.stock))
+        self.sources = self.top / "fontes.json"
+        self.sources.write_text(json.dumps({"partitions": dict.fromkeys(("boot", "recovery", "cache", "super"), 4000)}))
 
     def run_tool(self, *args, out=None, **env):
-        r = subprocess.run([sys.executable, "-B", str(ROOT / "tools/backup.py"), "--adb", str(self.adb), "--out", str(out or self.out), "--yes", *args],
+        r = subprocess.run([sys.executable, "-B", str(ROOT / "tools/backup.py"), "--adb", str(self.adb), "--out", str(out or self.out), "--yes", "--sources", str(self.sources), *args],
                            env={**os.environ, "FAKE_LOG": str(self.log), "FAKE_DISK": str(self.disk), **env}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip
         return r.returncode, r.stdout.decode()
 
@@ -77,6 +82,7 @@ class Backup(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.out.stat().st_mode), 0o700)
         self.assertEqual({stat.S_IMODE(p.stat().st_mode) for p in self.out.iterdir()}, {0o600})
         self.assertIn("ro.boot.bootloader=G781BXXSGHYC4\n", (self.out / "identidade.txt").read_text())
+        self.assertIn("painel=SDC_805080\n", (self.out / "identidade.txt").read_text())
         self.assertIn("userdata ", (self.out / "tamanhos.txt").read_text())
         self.assertNotIn("AVISO", out)
         self.assertNotIn("R5CN90ABCDE", out + "".join(p.read_text() for p in self.out.glob("*.txt")))
@@ -84,6 +90,15 @@ class Backup(unittest.TestCase):
     def test_copia_extra(self):
         self.assertEqual(self.run_tool("--add", "super")[0], 0)
         self.assertTrue((self.out / "super.img").exists())
+
+    def test_particao_menor_que_a_do_port(self):
+        (self.disk / "super").write_bytes(b"s" * 3999)
+        (self.disk / "cache").unlink()
+        code, out = self.run_tool(FAKE_PORT="1")
+        self.assertEqual(code, 0, out)
+        self.assertIn("AVISO super tem 3999 bytes, e o port conta com 4000. Não instale.", out)
+        self.assertIn("AVISO cache tem 0 bytes", out)
+        self.assertIn("painel=não lido\n", (self.out / "identidade.txt").read_text())
 
     def test_copia_que_nao_serve_para_voltar(self):
         port = fx.dtbo(fx.overlay_tree(), size=8192)
