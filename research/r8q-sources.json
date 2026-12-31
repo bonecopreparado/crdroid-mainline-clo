@@ -301,14 +301,14 @@
       "name": "vanadium-oss/sm8250/mainline/linux",
       "remote": "vanadium-gitlab",
       "upstream": "vanadium/mainline",
-      "revision": "34236e8822022619f35dcd132e6f55270078b18b"
+      "revision": "a7ffdddc4caa1807386d6582ad9260d5d7a9231f"
     },
     {
       "path": "vendor/samsung/r8q-firmware",
       "name": "vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware",
       "remote": "vanadium-gitlab",
       "upstream": "lineage-24.0",
-      "revision": "6e305f4ec09444fdad05063e4df743c67c5fce9f"
+      "revision": "649a30788f4d1bf8d190f722ce0b42d9702133bc"
     }
   ],
   "platform": [
@@ -508,8 +508,8 @@
       "tag": "v7.4",
       "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88"
     },
-    "tip": "34236e8822022619f35dcd132e6f55270078b18b",
-    "commits": 378
+    "tip": "a7ffdddc4caa1807386d6582ad9260d5d7a9231f",
+    "commits": 385
   },
   "references": [
     {

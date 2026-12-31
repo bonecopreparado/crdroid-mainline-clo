@@ -1,4 +1,4 @@
-From d3ee9fe8de8d852f55ac5e8243e0fc6a7fe4b6e5 Mon Sep 17 00:00:00 2001
+From b7da1bbd1f61ad1b164a45bc5e2a2ab1353b1c7e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 14:40:12 +0000
 Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Keep the console where
@@ -27,7 +27,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  1 file changed, 7 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
-index c0fb465601100f12ce3e6a8071986c4fc3da726a..5046845ea3a1e40a24cca7a58c299c9573f1d034 100644
+index 09149b24e7ec6682dffe94a306163a5ca9c03523..ccc6234249c1344394a86fc7dd519cafd441c2df 100644
 --- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
 +++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
 @@ -88,12 +88,17 @@ qseecom@82400000 {

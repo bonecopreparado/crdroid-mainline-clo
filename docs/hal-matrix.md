@@ -147,7 +147,7 @@ A própria build ainda confere o que esta ferramenta não repete: a compatibilid
 | Trocar de usuário zerava os erros da digital | `device/samsung/r8q` 0015 a 0017 | testado no host |
 | O HAL de energia dizia aceitar modos que não faz | `hardware/interfaces` 0002 | testado no host |
 | O bloqueio de USB gravava em um arquivo que o 7.4 não tem | `device/samsung/r8q` 0008 | testado no host (QEMU) |
-| O alto-falante usava o ganho de quem tem o firmware de proteção | `device/samsung/r8q` 0013 | verificado no código |
+| O alto-falante tocava sem o firmware que o protege | `device/samsung/r8q` 0013 | verificado no código |
 | A tela dependia de `/dev/dri/card1` | `device/samsung/r8q` 0011 | verificado no código |
 | Uma cópia ruim da EFS do modem podia apagar a boa | `device/samsung/r8q` 0009 | testado no host |
 
@@ -228,13 +228,20 @@ adb shell 'dumpsys SurfaceFlinger | grep GLES'
 
 ## Áudio
 
-- **O alto-falante toca mais baixo de propósito**: 10 dB a menos, e 4 dB a menos no alto-falante de ouvido. O port não carrega o firmware que protege os alto-falantes, e o ganho original contava com ele. Para ver o valor na build userdebug, com root:
+- O alto-falante toca pelo firmware da Samsung que o protege, com a calibração de fábrica deste aparelho. O autor das árvores relata até 95 °C na bobina com música no máximo, em um S20 FE.
+- Sem esse firmware o alto-falante fica **mudo**, não desprotegido. O dmesg deve mostrar o arquivo carregado nos dois amplificadores, `11-0040` e `11-0041`:
 
 ```bash
-adb shell 'tinymix2 | grep "Analog PCM Volume"'
+adb shell 'dmesg | grep -E "cs35l41|q6routing"'
 ```
 
-- O valor da série é 8 e o original é 18. Para comparar, mude os dois lados só por alguns segundos e com o volume baixo. A saída definitiva é carregar o firmware do próprio aparelho pelo `wm_adsp`. Ninguém fez isso ainda.
+- `No speaker calibration` nessa saída é defeito: o serviço que lê a `sec_efs` não rodou. O firmware passa a medir 150 °C e abaixa o som.
+- O SoundBooster aumenta o som baixo e só vale no alto-falante. Para comparar em uma build `userdebug`, com root, escreva 0 e depois 1:
+
+```bash
+adb shell 'echo 0 > /sys/module/q6routing/parameters/soundbooster'
+```
+
 - As ligações não têm cancelamento de eco nem de ruído. Teste com o viva-voz e peça para a outra pessoa dizer se ouve a própria voz.
 - O HAL antigo do LineageOS carrega `audio.primary.kona.so`, de 32 bits. Aqui não há processo de 32 bits, então ele nem carrega.
 - Conte os underruns antes e depois de dez minutos com a tela apagada:

@@ -1,6 +1,6 @@
 # Linux 7.4 no r8q
 
-O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 378 commits em sequência, sem merges. Esta página diz de onde vem cada série, o que ela pode quebrar, o que foi decidido e como foi testado. A lista commit por commit está em [kernel-7.4-commits.csv](../research/kernel-7.4-commits.csv).
+O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 385 commits em sequência, sem merges. Esta página diz de onde vem cada série, o que ela pode quebrar, o que foi decidido e como foi testado. A lista commit por commit está em [kernel-7.4-commits.csv](../research/kernel-7.4-commits.csv).
 
 **Situação em 2026-12-31**
 
@@ -13,15 +13,15 @@ O kernel do port é o fork da Vanadium para o SM8250: o Linux v7.4 com 378 commi
 | Fonte | Valor |
 |---|---|
 | Base | [v7.4](https://github.com/torvalds/linux/tree/87b69755cfd30f028f8f8822a7f1ea88036f7d88), `87b69755cfd3`, de 2026-12-20 |
-| Ponta do fork | [`34236e8822`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/34236e8822022619f35dcd132e6f55270078b18b), de 2026-12-31 |
-| Diferença | 378 commits, 381 arquivos, +58.435/−1.227 linhas |
+| Ponta do fork | [`a7ffdddc4c`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/a7ffdddc4caa1807386d6582ad9260d5d7a9231f), de 2026-12-31 |
+| Diferença | 385 commits, 389 arquivos, +59.131/−1.231 linhas |
 | Versão 7.4.y | Nenhuma publicada. O ramo `linux-7.4.y` do espelho [gregkh/linux](https://github.com/gregkh/linux) ainda aponta para o v7.4. O kernel.org está bloqueado no ambiente onde isto foi feito |
 
 Quando sair a 7.4.1, ela entra em um ramo separado, com os mesmos testes desta página. `cb117b4283a5`, o recorte da branch `r8q-7.4-bringup`, continua sendo a base conhecida para bisect.
 
 ## O que entrou em 31 de dezembro
 
-Cinco commits, todos do mesmo autor, publicados depois do recorte. Entraram os cinco.
+Doze commits, todos do mesmo autor, publicados depois do recorte. Entraram os doze.
 
 | Commit | O que muda | O que o autor relata | O que foi visto aqui |
 |---|---|---|---|
@@ -29,8 +29,11 @@ Cinco commits, todos do mesmo autor, publicados depois do recorte. Entraram os c
 | [`f66cd90304`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/f66cd90304bf8880b72b65a38741e5c2a7518737) | Um fone USB-C não conta mais como carregador | Os registros de um testador mostram as duas causas. **Não testado com um fone** | Combina com o patch 0004: a carga só vale com energia de fora. Um carregador que demora mais de 300 ms para ligar os 5 V, sem PD e sem se identificar, pode ser tomado por fone |
 | [`65e8ed3320`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/65e8ed332020fa1a55a9f7dd97625f2d9f953b2d) | A GPU sobe o relógio quando a carga passa de 50%, mesmo que o TrustZone peça menos | Ao abrir e fechar a cortina, os quadros perdidos caem de 40 a 47% para 10%. Nenhum jogo testado | Os números não valem para este port. Ver [o piso da GPU](#o-piso-da-gpu) |
 | [`34236e8822`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/34236e8822022619f35dcd132e6f55270078b18b) | Equalizador do processador de áudio | Medido no S20 FE. Com ele desligado, o som não muda | Vem desligado, e nada no Android daqui o liga. O caminho padrão é o mesmo de antes |
+| [`dcae8829f5`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/dcae8829f5ead5a7ad99d5661e964227c8351959) e [`a6ed0846fe`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/a6ed0846fe07787a9dd1c3f0bccdbafd8f413d59) | O amplificador não fica mais mudo quando o volume muda enquanto ele dorme, e o driver espera até 15 ms pelo firmware, em vez de 5 | No S20 FE, 24 de 24 reinícios depois de uma pausa voltaram a tocar | Só importa com o firmware carregado, e a partir daqui ele é |
+| [`554f9776c1`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/554f9776c18d2371e3ed08664390fb4915f15000) | O firmware do amplificador recebe a calibração de fábrica do alto-falante | Sem ela, ele mede 150 °C em qualquer volume. Com ela, de 43 a 49 °C com som baixo e até 95 °C com música no máximo | Os campos, os valores padrão e a soma de conferência são os do kernel da Samsung. A calibração vem da partição `sec_efs` do próprio aparelho, que o port só lê |
+| [`b2be3dca37`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/b2be3dca37063f66077fe2dcde44053d73698736), [`fcaff3489f`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/fcaff3489fd70b559fa5270ec2d45157ce996683), [`59171a57ac`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/59171a57ac99e80bfdedd3f7529c9e0a34eea551) e [`a7ffdddc4c`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/a7ffdddc4caa1807386d6582ad9260d5d7a9231f) | SoundBooster da Samsung no processador de áudio, só no alto-falante | 11 dB a mais com som baixo, igual com som alto | O arquivo real passa no validador do kernel, e nenhuma de 200 mil cópias corrompidas o fez ler fora da memória. Se o arquivo faltar ou o processador recusar, o som sai sem o efeito |
 
-O DTB, a configuração e a lista de módulos continuam iguais aos do recorte.
+O DTB ganhou 44 bytes, com o nome do arquivo do SoundBooster. A configuração e a lista de módulos continuam iguais às do recorte.
 
 ### O piso da GPU
 
@@ -192,8 +195,8 @@ Comparação com o v7.4 limpo, no mesmo compilador:
 | Verificação | v7.4 | Fork com as correções |
 |---|---|---|
 | `dtbs_check` do DTB | 2 avisos do `dtc`, 0 de esquema | 1 dos 2, mais avisos novos: 16 dispositivos sem esquema publicado e 10 propriedades fora do esquema |
-| `dt_binding_check` dos 6 esquemas alterados | | Exemplos válidos. `asahi-kasei,ak7375.yaml` tem um `else` sem `then` |
-| `W=1` nos arquivos alterados | 0 em 130 | 4 em 156, todos de comentário de documentação |
+| `dt_binding_check` dos 7 esquemas alterados | | Exemplos válidos. `asahi-kasei,ak7375.yaml` tem um `else` sem `then` |
+| `W=1` nos arquivos alterados | 0 em 133 | 4 em 159, todos de comentário de documentação |
 | KUnit | 1.870 testes, 0 falhas, 8 pulados | igual |
 | Analisador estático do Clang, no recorte `cb117b4283a5` | 37 em 124 | 47 em 151. Dos 10 novos, um era defeito de verdade, o do patch 0006 |
 
@@ -203,7 +206,7 @@ O único valor fora do esquema que afeta o hardware é a corrente do flash KTD26
 
 Regras para ler esta parte:
 
-- **Origem** vem do campo de autor do Git. Trazem `Assisted-by`, a marca de ajuda de um modelo de linguagem, 147 dos 378 commits.
+- **Origem** vem do campo de autor do Git. Trazem `Assisted-by`, a marca de ajuda de um modelo de linguagem, 154 dos 385 commits.
 - **Teste** diz só o que foi feito aqui. Todas as séries compilam com a configuração diária, então "compilado" quer dizer que não houve mais nada além disso.
 - **Decisão** "mantida" quer dizer que a leitura não achou motivo para tirar. Não quer dizer que funciona no aparelho.
 
@@ -319,9 +322,9 @@ Regras para ler esta parte:
 - **Decisão:** mantida.
 - **Teste:** compilado. A exceção do WriteBooster vale só para `KLUDG4UHDB-B2D1`.
 
-#### bindings (7 commits)
+#### bindings (8 commits)
 
-- **Origem:** s-k-y.e (6) e build (1).
+- **Origem:** s-k-y.e (7) e build (1).
 - **O que faz:** documentação dos dispositivos novos.
 - **Depende de:** nada.
 - **Risco:** nenhum em execução. Ainda faltam 16 dispositivos.
@@ -491,14 +494,14 @@ Regras para ler esta parte:
 - **Decisão:** mantida.
 - **Teste:** compilado. Foi lida inteira.
 
-#### audio (19 commits)
+#### audio (25 commits)
 
-- **Origem:** s-k-y.e (8), fwlta (7), Timo (2), Milordick (1) e build (1).
-- **O que faz:** alto-falantes, chamadas pelo modem, chamadas por Bluetooth e um equalizador, que vem desligado.
-- **Depende de:** `mhi`, `qrtr` e o firmware do ADSP.
-- **Risco:** a chamada não tem cancelamento de eco nem de ruído: [`9b84bab787`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/9b84bab787caa6e8bb40aeab29c8adab924245a0) o desliga porque, sem calibração, o outro lado não ouve nada. O alto-falante toca sem o firmware de proteção, e por isso [um patch do device](../patches/device/samsung/r8q) limita o ganho.
+- **Origem:** s-k-y.e (14), fwlta (7), Timo (2), Milordick (1) e build (1).
+- **O que faz:** alto-falantes com o firmware que os protege e o SoundBooster da Samsung, chamadas pelo modem, chamadas por Bluetooth e um equalizador, que vem desligado.
+- **Depende de:** `mhi`, `qrtr`, o firmware do ADSP e os [cinco arquivos dos alto-falantes](../research/FIRMWARE.md).
+- **Risco:** a chamada não tem cancelamento de eco nem de ruído: [`9b84bab787`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/9b84bab787caa6e8bb40aeab29c8adab924245a0) o desliga porque, sem calibração, o outro lado não ouve nada. Se o firmware do amplificador não carregar, o alto-falante fica mudo, e não desprotegido.
 - **Decisão:** mantida.
-- **Teste:** compilado.
+- **Teste:** compilado. O validador do arquivo do SoundBooster rodou no computador com o arquivo real.
 
 ### Modem e redes
 
@@ -576,7 +579,7 @@ Nenhum aparece em uso normal. Estão aqui para quem mexer nesses arquivos.
 - Os bytes de inicialização e de compressão (PPS) de cada painel.
 - O código do KernelSU, que não é compilado.
 
-O resto dos 378 commits foi lido, linha por linha. Leitura não substitui teste: ela não acha erro de temporização nem de hardware.
+O resto dos 385 commits foi lido, linha por linha. Leitura não substitui teste: ela não acha erro de temporização nem de hardware.
 
 ## Como repetir
 

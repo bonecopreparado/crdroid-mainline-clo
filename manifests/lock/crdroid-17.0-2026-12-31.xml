@@ -1322,9 +1322,9 @@
   <project name="trusty/vendor/google/aosp" remote="aosp" groups="pdk,trusty" revision="refs/tags/android-17.0.0_r1">
     <copyfile src="lk_inc.mk" dest="lk_inc.mk" />
   </project>
-  <project name="vanadium-oss/sm8250/mainline/linux" path="kernel/mainline/sm8250" remote="vanadium-gitlab" revision="34236e8822022619f35dcd132e6f55270078b18b" upstream="vanadium/mainline" groups="local::r8q-mainline" />
+  <project name="vanadium-oss/sm8250/mainline/linux" path="kernel/mainline/sm8250" remote="vanadium-gitlab" revision="a7ffdddc4caa1807386d6582ad9260d5d7a9231f" upstream="vanadium/mainline" groups="local::r8q-mainline" />
   <project name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_mainline_qcom-common" path="device/mainline/qcom-common" remote="vanadium-gitlab" revision="963c7463be1bb7dd5dfd62c5d1b5d7ae06681a2a" upstream="lineage-24.0" groups="local::r8q-mainline" />
   <project name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_samsung_r8q" path="device/samsung/r8q" remote="vanadium-gitlab" revision="2f296a475d8556aced57437f4b10a800562c9d46" upstream="lineage-24.0" groups="local::r8q-mainline" />
-  <project name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware" path="vendor/samsung/r8q-firmware" remote="vanadium-gitlab" revision="6e305f4ec09444fdad05063e4df743c67c5fce9f" upstream="lineage-24.0" groups="local::r8q-mainline" />
+  <project name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware" path="vendor/samsung/r8q-firmware" remote="vanadium-gitlab" revision="649a30788f4d1bf8d190f722ce0b42d9702133bc" upstream="lineage-24.0" groups="local::r8q-mainline" />
   <contactinfo bugurl="go/repo-bug" />
 </manifest>

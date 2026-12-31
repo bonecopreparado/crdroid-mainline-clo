@@ -15,7 +15,7 @@ Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel 
 | [patches](patches) | 69 patches em 12 projetos. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
 | [tools](tools) | Compilar, conferir imagens, coletar logs, copiar partições e medir |
 | [tests](tests) | Testes sem rede, do produto, do kernel em VM e dos serviços corrigidos |
-| [research](research) | Fontes fixadas, os dez forks comparados, os 378 commits do kernel, firmware e HALs |
+| [research](research) | Fontes fixadas, os dez forks comparados, os 385 commits do kernel, firmware e HALs |
 
 O Android, o firmware da Samsung e as imagens **não** entram no repositório.
 

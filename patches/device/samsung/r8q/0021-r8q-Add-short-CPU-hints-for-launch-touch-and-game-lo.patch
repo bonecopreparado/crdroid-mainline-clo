@@ -1,4 +1,4 @@
-From 6b71f94c0821c01aec055e5581f664a76f23e157 Mon Sep 17 00:00:00 2001
+From 4abc0add9f179b7efa610c7033742f231de9ed7d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 05:13:29 +0000
 Subject: [PATCH] r8q: Add short CPU hints for launch, touch and game loading
@@ -90,7 +90,7 @@ index 0000000000000000000000000000000000000000..85ce953b705f7f3b57ce0797d5b831b5
 +    ]
 +}
 diff --git a/device.mk b/device.mk
-index b10f95ebf080d0bf63183e7cdf72962b9364723e..5cb6fb19e1ec500a0a52179fe35b4045cc09d76c 100644
+index 915ca95794022f78c8566411fdadaea10e23dab9..b4ae1c83d3a13a54c7bbf806268962ab7609663f 100644
 --- a/device.mk
 +++ b/device.mk
 @@ -9,6 +9,9 @@ DEVICE_PATH := device/samsung/r8q
@@ -103,7 +103,7 @@ index b10f95ebf080d0bf63183e7cdf72962b9364723e..5cb6fb19e1ec500a0a52179fe35b4045
  # Radio
  TARGET_RADIO_HAL := mm-radio
  
-@@ -203,6 +206,15 @@ PRODUCT_COPY_FILES += \
+@@ -205,6 +208,15 @@ PRODUCT_COPY_FILES += \
  # Power
  TARGET_SUPPORTS_SUSPEND := true
  

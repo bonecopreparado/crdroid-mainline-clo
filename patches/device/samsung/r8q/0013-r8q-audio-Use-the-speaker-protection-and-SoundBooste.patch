@@ -1,0 +1,204 @@
+From ad6896153b23c97589b6c9f6e99829141ee3059a Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Thu, 31 Dec 2026 13:55:43 -0300
+Subject: [PATCH] r8q: audio: Use the speaker protection and SoundBooster
+
+The speakers sounded thin and brittle. The stock ROM plays to them
+through SoundBooster in the audio DSP, and through a firmware in the
+amplifiers that keeps the voice coils from overheating. We used neither.
+
+Ship both and select them in UCM. SoundBooster is only for the speakers,
+the earpiece shares their port and would be too loud with it.
+
+The firmware needs the factory calibration of the phone when it starts,
+which is when the audio HAL applies UCM. Pass it from the sec_efs
+partition to the kernel before that. Phones without a calibration use
+the default values of the stock kernel.
+
+This needs the kernel with SoundBooster support and the speaker
+directory of r8q-firmware.
+
+Tested on top of an installed ROM, with the files mounted over it: 11 dB
+louder at -47 dBFS and equal at -10 dBFS, coils at 95 degrees at most
+with music at full volume. The policy compiles with that of the ROM and
+the script runs with it. A full ROM build is still to be tested.
+
+Assisted-by: LLM
+Assisted-by: Claude Opus 5.6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+[Claude: folded in 271546d, which installs soundbooster.bin in a directory that
+ exists on the build host. Without it the image does not build.]
+(cherry picked from commit df8a3f66cd2c1dc8924de139a5b6ab63860c1d26)
+(cherry picked from commit 271546dc55d856f9a82fa4be8a08532e06558764)
+---
+ configs/audio/ucm2/Samsung/r8q/HiFi.conf | 26 ++++++++++++++++++++++--
+ configs/init/init.r8q.efs.sh             | 20 ++++++++++++++++++
+ configs/init/init.r8q.rc                 | 11 ++++++++++
+ device.mk                                |  6 ++++--
+ sepolicy/vendor/file.te                  |  1 +
+ sepolicy/vendor/genfs_contexts           |  4 ++++
+ sepolicy/vendor/vendor_r8q_init_sh.te    |  3 +++
+ 7 files changed, 67 insertions(+), 4 deletions(-)
+
+diff --git a/configs/audio/ucm2/Samsung/r8q/HiFi.conf b/configs/audio/ucm2/Samsung/r8q/HiFi.conf
+index cc2ed089050cbaef21a0cb58fde2c33890cca98f..a8a929c69abcbec3fdbf6c08635d705fd9d2ca8f 100644
+--- a/configs/audio/ucm2/Samsung/r8q/HiFi.conf
++++ b/configs/audio/ucm2/Samsung/r8q/HiFi.conf
+@@ -5,8 +5,14 @@
+ SectionVerb {
+ 	EnableSequence [
+ 		cset "name='PRIMARY_TDM_RX_0 Audio Mixer MultiMedia1' 1"
+-		cset "name='Left PCM Source' ASP"
+-		cset "name='Right PCM Source' ASP"
++		# Play through the firmware that protects the speakers, and keep it
++		# loaded so that a stream does not wait for it.
++		cset "name='Left DSP RX2 Source' ASPRX1"
++		cset "name='Right DSP RX2 Source' ASPRX1"
++		cset "name='Left DSP1 Preload Switch' 1"
++		cset "name='Right DSP1 Preload Switch' 1"
++		cset "name='Left PCM Source' DSP"
++		cset "name='Right PCM Source' DSP"
+ 		cset "name='Left Analog PCM Volume' 18"
+ 		cset "name='Right Analog PCM Volume' 18"
+ 		cset "name='Left Digital PCM Volume' 817"
+@@ -75,6 +81,22 @@ SectionDevice."Earpiece" {
+ 	}
+ }
+ 
++# The tuning is for the speakers together. It would be too loud at the ear.
++If.soundbooster {
++	Condition {
++		Type ControlExists
++		Control "name='SoundBooster Switch'"
++	}
++	True.SectionDevice."Speaker" {
++		EnableSequence [
++			cset "name='SoundBooster Switch' 1"
++		]
++		DisableSequence [
++			cset "name='SoundBooster Switch' 0"
++		]
++	}
++}
++
+ If.voice {
+ 	Condition {
+ 		Type ControlExists
+diff --git a/configs/init/init.r8q.efs.sh b/configs/init/init.r8q.efs.sh
+index 1ef2ae3abec60a1221e465b1580e49b6b7a5b4fe..2a16608a92b4dfae46e21308cd01e60bc87b8be5 100755
+--- a/configs/init/init.r8q.efs.sh
++++ b/configs/init/init.r8q.efs.sh
+@@ -15,6 +15,26 @@ case "$1" in
+         fi
+         chmod 0444 /mnt/vendor/bt_addr
+         ;;
++    speaker_cal)
++        efs=/mnt/vendor/sec_efs/cirrus
++        # <file> <value without a calibration>
++        cal() {
++            value=
++            read -r value < "$efs/$1"
++            [ "${value:-0}" -gt 0 ] || value=$2
++            echo "$value"
++        }
++        # <amplifier> <suffix of its files>
++        apply() {
++            node=/sys/devices/platform/soc@0/ac0000.geniqup/a8c000.i2c/i2c-11/$1/calibration
++            cal rdc_cal$2 8580 > $node/r0
++            cal temp_cal 23 > $node/ambient
++            cal vsc_cal$2 0 > $node/vsc
++            cal isc_cal$2 0 > $node/isc
++        }
++        apply 11-0041 ""
++        apply 11-0040 _r
++        ;;
+     sim_slots)
+         factory=/mnt/vendor/r8q-sim/factory.prop
+         key='^[[:space:]]*([[:alnum:]_-]+\.)*'
+diff --git a/configs/init/init.r8q.rc b/configs/init/init.r8q.rc
+index bda8b6bd8965a4e5e41245e198d5009e4af7ab47..267f4917ca3c86ea5dd2cacb2ad49e4ebe758e23 100644
+--- a/configs/init/init.r8q.rc
++++ b/configs/init/init.r8q.rc
+@@ -26,6 +26,11 @@ on post-fs
+     # Assign local QRTR node ID before post-fs-data starts ModemManager / sdx55_sahara
+     exec - root -- /vendor/bin/qrtr-cfg 1
+ 
++# The audio HAL starts the firmware of the speaker amplifiers, which takes its
++# factory calibration only at that moment.
++on early-boot
++    exec_start vendor.r8q-efs-speaker-cal
++
+ # Detect Single-SIM vs Dual-SIM (DSDS) hardware from Samsung EFS factory.prop
+ # Runs after load_persist_props_action (post-fs-data) and before class_start main
+ on early-boot
+@@ -83,6 +88,12 @@ service vendor.r8q-efs-sim-slots /vendor/bin/init.r8q.efs.sh sim_slots ${persist
+     oneshot
+     disabled
+ 
++service vendor.r8q-efs-speaker-cal /vendor/bin/init.r8q.efs.sh speaker_cal
++    user root
++    group root audio
++    oneshot
++    disabled
++
+ service vendor.r8q-sensors-sh /vendor/bin/init.r8q.sensors.sh
+     user root
+     group root system
+diff --git a/device.mk b/device.mk
+index b10f95ebf080d0bf63183e7cdf72962b9364723e..915ca95794022f78c8566411fdadaea10e23dab9 100644
+--- a/device.mk
++++ b/device.mk
+@@ -98,9 +98,11 @@ PRODUCT_COPY_FILES += \
+     vendor/samsung/r8q-firmware/adreno/a650_zap.mbn:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/sm8250/a650_zap.mbn \
+     vendor/samsung/r8q-firmware/adreno/a650_zap.b00:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/sm8250/a650_zap.b00 \
+     vendor/samsung/r8q-firmware/adreno/a650_zap.b01:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/sm8250/a650_zap.b01 \
+-    vendor/samsung/r8q-firmware/adreno/a650_zap.b02:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/sm8250/a650_zap.b02
++    vendor/samsung/r8q-firmware/adreno/a650_zap.b02:$(TARGET_COPY_OUT_VENDOR)/firmware/qcom/sm8250/a650_zap.b02 \
++    $(call find-copy-subdir-files,*,vendor/samsung/r8q-firmware/speaker/cirrus,$(TARGET_COPY_OUT_VENDOR)/firmware/cirrus) \
++    vendor/samsung/r8q-firmware/speaker/soundbooster.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/samsung/r8q/soundbooster.bin
+ else
+-$(warning vendor/samsung/r8q-firmware not found; Adreno 650 zap shader will be missing)
++$(warning vendor/samsung/r8q-firmware not found; the Adreno 650 zap shader and the speaker firmware will be missing)
+ endif
+ 
+ # GNSS
+diff --git a/sepolicy/vendor/file.te b/sepolicy/vendor/file.te
+index a836132b1799dc315c8afc78fc742962988092a2..f68e5187ca281826a376f14cd5b90174b558eafb 100644
+--- a/sepolicy/vendor/file.te
++++ b/sepolicy/vendor/file.te
+@@ -8,4 +8,5 @@ type vendor_sysfs_iommu_groups, fs_type, sysfs_type;
+ type vendor_sysfs_ksm_pages_shared, fs_type, sysfs_type;
+ type vendor_sysfs_pcie, fs_type, sysfs_type;
+ type vendor_sysfs_powershare, fs_type, sysfs_type;
++type vendor_sysfs_speaker_cal, fs_type, sysfs_type;
+ type vendor_sysfs_usbc, fs_type, sysfs_type;
+diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
+index 9981857b09bc6668e5615dd7b6a0782e7e745cf5..313f7c7c0963b31199db48bb4e6cb223e8c19ce3 100644
+--- a/sepolicy/vendor/genfs_contexts
++++ b/sepolicy/vendor/genfs_contexts
+@@ -1,3 +1,7 @@
++# Audio
++genfscon sysfs /devices/platform/soc@0/ac0000.geniqup/a8c000.i2c/i2c-11/11-0040/calibration	u:object_r:vendor_sysfs_speaker_cal:s0
++genfscon sysfs /devices/platform/soc@0/ac0000.geniqup/a8c000.i2c/i2c-11/11-0041/calibration	u:object_r:vendor_sysfs_speaker_cal:s0
++
+ # Backlight
+ genfscon sysfs /devices/platform/soc@0/ae00000.display-subsystem/ae94000.dsi/ae94000.dsi.0/backlight	u:object_r:vendor_sysfs_backlight:s0
+ genfscon sysfs /devices/platform/soc@0/ae00000.display-subsystem/ae94000.dsi/ae94000.dsi.0/backlight/ae94000.dsi.0/local_hbm_mode	u:object_r:vendor_sysfs_fod:s0
+diff --git a/sepolicy/vendor/vendor_r8q_init_sh.te b/sepolicy/vendor/vendor_r8q_init_sh.te
+index 0477292bcadb8e7f58ba462b7b48eac3f5206d89..11c6d378e0b2c292e040dbd5faa12fe6b2d8cafe 100644
+--- a/sepolicy/vendor/vendor_r8q_init_sh.te
++++ b/sepolicy/vendor/vendor_r8q_init_sh.te
+@@ -14,10 +14,13 @@ allow vendor_r8q_init_sh vendor_configs_file:file r_file_perms;
+ allow vendor_r8q_init_sh vendor_persist_sensors_file:dir { getattr open read search setattr };
+ allow vendor_r8q_init_sh vendor_persist_sensors_file:file { getattr open read setattr };
+ allow vendor_r8q_init_sh vendor_shell_exec:file rx_file_perms;
++allow vendor_r8q_init_sh vendor_sysfs_speaker_cal:dir search;
++allow vendor_r8q_init_sh vendor_sysfs_speaker_cal:file rw_file_perms;
+ allow vendor_r8q_init_sh vendor_sysfs_usbc:file rw_file_perms;
+ allow vendor_r8q_init_sh vendor_toolbox_exec:file rx_file_perms;
+ 
+ r_dir_file(vendor_r8q_init_sh, bluetooth_efs_file)
+ r_dir_file(vendor_r8q_init_sh, vendor_efs_file)
++r_dir_file(vendor_r8q_init_sh, vendor_sec_efs_file)
+ r_dir_file(vendor_r8q_init_sh, vendor_sysfs_soc_info)
+ set_prop(vendor_r8q_init_sh, vendor_r8q_modem_prop)

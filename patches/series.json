@@ -12,7 +12,7 @@
   "projects": [
     {
       "path": "kernel/mainline/sm8250",
-      "base": "34236e8822022619f35dcd132e6f55270078b18b",
+      "base": "a7ffdddc4caa1807386d6582ad9260d5d7a9231f",
       "patches": [
         {
           "file": "0001-module-Restore-the-vermagic-and-symbol-version-check.patch",
@@ -82,7 +82,7 @@
           "why": "O driver só limita a carga se o DTS descrever a bateria. Os valores são os da Samsung para este aparelho: para a 0 e a 50 °C, devagar abaixo de 15 e acima de 42 °C.",
           "test": "compilado: o DTB gerado tem os quatro valores e passa no esquema simple-battery. No aparelho: dmesg mostra battery at N/10 C, e o valor deve bater com o de dumpsys battery.",
           "revert": "Sem os limites no DTS o driver volta a carregar com 3 A em qualquer temperatura.",
-          "sha256": "e6d5d52f2b300cf46649ae4b47e2186033025d00c5c94175a26611e929880c52"
+          "sha256": "c260cbf02ad9823476dca1981b03c5f08fa1e060d66d2cc452bc61465b3fbd6a"
         },
         {
           "file": "0006-usb-gadget-configfs-Do-not-free-the-driver-name-twic.patch",
@@ -121,7 +121,7 @@
           "why": "O port guardava o console da última execução em um lugar diferente do kernel da Samsung. Um recovery com o kernel dela não o achava e gravava por cima. Quando o aparelho trava sem panic, o console é a única prova.",
           "test": "testado no host (QEMU): tests/vm derruba o kernel, lê a memória com o mapa da Samsung e inicia de novo. O registro do panic e o console estão inteiros nos dois. Com o mapa antigo, a Samsung só acha o registro. Não testado no aparelho: falta saber se a RAM sobrevive ao caminho até o recovery.",
           "revert": "O console da última execução só pode ser lido pelo recovery ou pelo Android do próprio port.",
-          "sha256": "4923d889f311a96a6c6ddce72596b5dcb2a6ae496cac0bf3a9287c9888cd5b90"
+          "sha256": "aaf3b3b447bb815fde45632c05b606f9d4f2b592b581f12de59d9a18796547b7"
         },
         {
           "file": "0009-power-reset-qcom-pon-Drop-a-reboot-mode-once-it-has-.patch",
@@ -147,7 +147,7 @@
           "why": "O DTS não dizia como pedir o recovery ao bootloader, e o pedido se perdia. Quando o init do Android desiste, o aparelho reiniciava na mesma falha sem parar, e cada volta apagava o log da anterior.",
           "test": "testado no host (QEMU): com o DTB do aparelho e um PMIC virtual, reiniciar para o recovery grava 1 nos bits que o kernel da Samsung usa. Sem o patch, nada é gravado. Não testado no aparelho.",
           "revert": "Um erro fatal do init volta a virar reinício infinito. adb reboot recovery continua deixando o recado na misc.",
-          "sha256": "1cf37ee2ae60b6c640b356e452a24466cf1218b4042c5ddb5aaa721f787c0c24"
+          "sha256": "9a1f45d3903913b5b069ebacc9d7a6bff2eb42755fc1351313a74c8e3d2aff08"
         },
         {
           "file": "0011-devfreq-adreno_tz-Let-the-load-limit-be-changed-at-r.patch",
@@ -366,17 +366,20 @@
           "sha256": "102ff66fa46027df06d114e2a77cb6dff4cfcde48479b2bfb387f90285b612c8"
         },
         {
-          "file": "0013-r8q-audio-Limit-the-speakers-while-they-have-no-prot.patch",
+          "file": "0013-r8q-audio-Use-the-speaker-protection-and-SoundBooste.patch",
           "group": "base",
           "decision": "necessário",
           "origin": {
-            "kind": "próprio",
-            "commits": []
+            "kind": "cherry-pick",
+            "commits": [
+              "df8a3f66cd2c1dc8924de139a5b6ab63860c1d26",
+              "271546dc55d856f9a82fa4be8a08532e06558764"
+            ]
           },
-          "why": "Os amplificadores tocam sem o firmware que protege o alto-falante, mas com o ganho de quem tem o firmware: 18,5 dB. Sem ele, a Samsung usa no máximo 8,5 dB. Volume máximo por muito tempo pode queimar o alto-falante.",
-          "test": "verificado no código: o perfil original da Samsung e a escala dos dois drivers. tests/product/run.py soma o ganho do perfil e recusa mais de 8,5 dB. No aparelho: conferir se o toque e a chamada ficam audíveis.",
-          "revert": "O alto-falante fica 10 dB mais alto e a chamada, 4 dB. Para comparar sem compilar: tinymix2 nos dois Analog PCM Volume, com 8 e 18.",
-          "sha256": "28447d0c37149a03258db8d4693ea2cf688b7e8ad160b7130940be2e66291522"
+          "why": "Os amplificadores tocavam sem o firmware que protege o alto-falante, com o ganho de quem tem o firmware. O patch manda o som por ele, entrega a calibração de fábrica do próprio aparelho e liga o SoundBooster da Samsung só no alto-falante.",
+          "test": "testado no host: tests/product/run.py exige os dois lados pelo firmware e os cinco arquivos na imagem, e a política compila. O autor relata teste em uma ROM instalada, com os arquivos montados por cima: 11 dB a mais em som baixo, igual em som alto e bobinas a no máximo 95 °C. No aparelho: dmesg deve mostrar o firmware nos dois amplificadores.",
+          "revert": "Os alto-falantes voltam a tocar sem proteção. Não reverta sem pôr no lugar o patch 0013 da branch r8q-7.4-bringup, que tira 10 dB.",
+          "sha256": "5149694367c26ada85ae44941ce10447dec9a0c2d7206f95fa2af01cf6769d26"
         },
         {
           "file": "0014-r8q-Put-the-overlay-into-the-recovery-image.patch",
@@ -484,7 +487,7 @@
           "why": "O Power HAL padrão não reage a nada. Este pacote usa o libperfmgr com três dicas curtas no piso de utilização do app em primeiro plano: abrir app, toque e carregar jogo. É um experimento, sem medida no aparelho.",
           "test": "testado no host com o HintManager real: tests/power_hints/run.sh confirma piso, prazo, cancelamento, prioridade e volta ao padrão. A política compila com tools/check_sepolicy.py e o nó aceita o valor na VM com o kernel daily. No aparelho: comparar cada dica com a propriedade vendor.powerhal.r8q.* em false (tools/measure.py).",
           "revert": "Volta ao Power HAL padrão. Não deixa estado: o piso é do cgroup e some no reboot.",
-          "sha256": "3883fc93a3cedc4ee9c353feaa167a21018eb729e2a90d32b6680cd009499ecc"
+          "sha256": "2a30bfc7e66be676ba4cf8248e8e126c96e3e0e3a8b11cefc13b351479371e45"
         },
         {
           "file": "0022-r8q-props-enable-background-blur.patch",

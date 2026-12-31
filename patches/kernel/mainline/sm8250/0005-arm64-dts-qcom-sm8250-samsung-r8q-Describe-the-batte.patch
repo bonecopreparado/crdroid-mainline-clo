@@ -1,4 +1,4 @@
-From 4c1f16e3a289bfa630458a5f24bf0a1fa1cc3466 Mon Sep 17 00:00:00 2001
+From 4780ab23be8ad2685594f3c9b56a28e7e01bd875 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 06:02:22 +0000
 Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Describe the battery
@@ -15,7 +15,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  1 file changed, 5 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
-index 6d9ae884a2951573be71664f2452f47e3d45a1f6..c0fb465601100f12ce3e6a8071986c4fc3da726a 100644
+index b1145389e1eca52af33d29ed0482a2aacfcf211f..09149b24e7ec6682dffe94a306163a5ca9c03523 100644
 --- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
 +++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
 @@ -187,6 +187,9 @@ battery: battery {

@@ -39,11 +39,11 @@ TREES = ["device/samsung/r8q", "device/mainline/common", "device/mainline/qcom-c
 WHOLE = {"build/make", *TREES}
 PARTIAL = {"build/soong": ["/scripts/", "/cmd/release_config/"], "vendor/lineage": [],
            "device/lineage/sepolicy": [], "frameworks/native": ["/build/"],
-           "system/sepolicy": ["/flagging/"], "kernel/mainline/sm8250": ["/arch/arm64/boot/dts/qcom/sm8250.dtsi"]}  # fmt: skip
+           "system/sepolicy": ["/flagging/"], "kernel/mainline/sm8250": ["/arch/arm64/boot/dts/qcom/sm8250.dtsi"],
+           "vendor/samsung/r8q-firmware": ["/speaker/"]}  # fmt: skip
 
-# O máximo que o perfil original da Samsung usa nestes amplificadores sem o firmware de proteção:
-# call-handset, AMP PCM Gain 15 e Digital PCM Volume 761 (15,5 - 7 dB).
-SPEAKER_DB = 8.5
+# O ganho analógico que o perfil original da Samsung usa nestes amplificadores com o firmware de proteção.
+SPEAKER_GAIN = 18
 
 # Nomes de pacote que são HAL, para achar algum que falte em research/hals.json.
 HAL = re.compile(r"com\.android\.hardware\.(?!.*\.xml).*|.*hardware\..*[-.]service.*|vendor\.lineage\..*-service.*|org\.mainline\..*|mapper\..*|android\.system\.suspend.*")
@@ -210,16 +210,25 @@ def missing_copies(ws, copies):
     return lost
 
 
-def loudest(profile):
-    """Maior ganho, em dB, com que o perfil UCM toca sem o firmware de proteção do alto-falante."""
-    now, most = {}, -200.0
+def speaker_problems(dts, profile, copies):
+    """O que impede os alto-falantes de tocar só pelo firmware que os protege."""
+    now, problems = {}, set()
     for block in re.findall(r"EnableSequence \[(.*?)\]", profile, re.S):
-        now |= {(side, name): value for side, name, value in re.findall(r"'(Left|Right) (PCM Source|Analog PCM Volume|Digital PCM Volume)' (\w+)", block)}
+        now |= dict(re.findall(r"name='((?:Left|Right) [^']+)' (\w+)", block))
         for side in ("Left", "Right"):
-            digital = int(now[side, "Digital PCM Volume"])
-            if digital and now[side, "PCM Source"] != "DSP":
-                most = max(most, 0.5 + int(now[side, "Analog PCM Volume"]) + (digital - 817) / 8)
-    return most
+            if int(now[f"{side} Digital PCM Volume"]):
+                if (now[f"{side} PCM Source"], now.get(f"{side} DSP1 Preload Switch")) != ("DSP", "1"):
+                    problems.add(f"{side} toca sem o firmware")
+                if int(now[f"{side} Analog PCM Volume"]) > SPEAKER_GAIN:
+                    problems.add(f"{side} passa do ganho da Samsung")
+    # Os nomes que o driver do amplificador e o q6routing pedem ao kernel.
+    amps = re.findall(r'sound-name-prefix = "(Left|Right)";.*?cirrus,subsystem-id = "(\w+)";', dts, re.S)
+    files = [f"cirrus/cs35l41-dsp1-spk-prot-{system}-{side.lower()}.{kind}" for side, system in amps for kind in ("wmfw", "bin")]
+    files += re.findall(r'&q6routing {\s*firmware-name = "(.*?)";', dts)
+    if len(files) != 5:
+        problems.add(f"o DTS pede {len(files)} arquivos, e não 5")
+    installed = {c.split(":")[1] for c in copies.split()}
+    return sorted(problems) + [f"falta {f}" for f in files if f"vendor/firmware/{f}" not in installed]
 
 
 def wrong_steps(ws, profile):
@@ -262,11 +271,8 @@ def main():
         failed += not good
         print(f"{'OK   ' if good else 'FALHA'} {text}{'' if good or not detail else ': ' + detail}")
 
-    profile = (ws / TREES[0] / "configs/audio/ucm2/Samsung/r8q/HiFi.conf").read_text(encoding="utf-8")
-    level = loudest(profile)
-    check(level <= SPEAKER_DB, f"o alto-falante sem firmware de proteção toca com até {level:g} dB", f"o limite é {SPEAKER_DB} dB")
-    check(loudest(re.sub(r"(Analog PCM Volume') 8", r"\1 18", profile)) > SPEAKER_DB, "controle: o ganho de quem tem o firmware é recusado")
-
+    sound = (ws / TREES[0] / "configs/audio/ucm2/Samsung/r8q/HiFi.conf").read_text(encoding="utf-8")
+    dts = (ws / "kernel/mainline/sm8250/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts").read_text(encoding="utf-8")
     profile = (ws / TREES[0] / "overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml").read_text(encoding="utf-8")
     wrong = wrong_steps(ws, profile)
     check(not wrong, "o perfil de consumo tem os degraus de CPU que o DTS deixa", ", ".join(wrong))
@@ -286,6 +292,11 @@ def main():
         check(size < 512, f"a cmdline tem {size} caracteres, menos de 512")
         lost = missing_copies(ws, values["PRODUCT_COPY_FILES"])
         check(not lost, "os arquivos copiados existem", ", ".join(lost[:5]))
+        copies = values["PRODUCT_COPY_FILES"]
+        wrong = speaker_problems(dts, sound, copies)
+        check(not wrong, "os alto-falantes só tocam pelo firmware que os protege, e ele está na imagem", ", ".join(wrong))
+        controls = [(sound.replace("'Left PCM Source' DSP", "'Left PCM Source' ASP"), copies), (sound, copies.replace("r8q-right.wmfw", "r8q.wmfw"))]
+        check(all(speaker_problems(dts, *c) for c in controls), "controle: tocar por fora do firmware ou sem um arquivo é recusado")
         packages = set(values["PRODUCT_PACKAGES"].split())
         differ = sorted(known - packages) + sorted(p for p in packages - known if HAL.fullmatch(p))
         check(not differ, "research/hals.json tem os HALs do produto, sem faltar nem sobrar", ", ".join(differ))
