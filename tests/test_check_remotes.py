@@ -2,7 +2,6 @@
 """tools/check_remotes.py contra repositórios Git locais no lugar dos servidores."""
 import contextlib
 import io
-import json
 import os
 import subprocess
 import sys
@@ -34,19 +33,18 @@ class Remotes(unittest.TestCase):
         return subprocess.run(["git", *args], cwd=self.top / name, env={**os.environ, **ID}, check=True, capture_output=True, text=True).stdout.strip()
 
     def run_tool(self, add="a"):
-        url = f"file://{self.top}"
-        pin = lambda n: {"branch": "main", "revision": self.pinned[n]}  # noqa: E731
-        sources = self.top / "sources.json"
-        sources.write_text(json.dumps({
-            "rom": {"manifest": {"url": f"{url}/rom", **pin("rom")}, "vendor": {"path": "v", "name": "vendor", **pin("vendor")}},
-            "platform": [], "remotes": {"r": url},
-            "additions": [{"path": "p/a", "name": add, "remote": "r", "upstream": "main", "revision": self.pinned["a"]}],
-        }))  # fmt: skip
+        lock = self.top / "lock.xml"
+        lock.write_text(f"""<manifest>
+          <remote name="github" fetch=".." /><remote name="r" fetch="file://{self.top}" /><default remote="github" />
+          <project name="rom" revision="{self.pinned["rom"]}" upstream="refs/heads/main" />
+          <project path="v" name="vendor" revision="{self.pinned["vendor"]}" upstream="refs/heads/main" />
+          <project path="p/a" name="{add}" remote="r" revision="{self.pinned["a"]}" upstream="main" />
+          <project path="tag" name="nao-existe" revision="refs/tags/android-17.0.0_r1" />
+          <project path="solto" name="nao-existe" revision="main" />
+        </manifest>""")
         out = io.StringIO()
-        real = check_remotes.targets
-        local = lambda s: ((p, u.replace("https://github.com", url), b, r) for p, u, b, r in real(s))  # noqa: E731
-        with mock.patch.object(check_remotes, "targets", local), mock.patch.object(check_remotes.time, "sleep"), \
-             mock.patch.object(sys, "argv", ["x", "--sources", str(sources)]), contextlib.redirect_stdout(out):  # fmt: skip
+        with mock.patch.object(check_remotes.time, "sleep"), contextlib.redirect_stdout(out), \
+             mock.patch.object(sys, "argv", ["x", "--lock", str(lock), "--manifest-url", f"file://{self.top}/x/android"]):  # fmt: skip
             return check_remotes.main(), out.getvalue()
 
     def test_pontas_iguais(self):

@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pergunta aos servidores se cada SHA fixado ainda pode ser baixado.
 
-    tools/check_remotes.py            # os 33 projetos, os 10 com patch e a ROM
+    tools/check_remotes.py            # tudo que segue branch no último lock
     tools/check_remotes.py --jobs 4
 
-Uma branch que avançou é só aviso: a reprodução usa o SHA. Uma branch reescrita
+Projeto preso a uma tag do Android fica de fora. Uma branch que avançou é só aviso: a reprodução usa o SHA. Uma branch reescrita
 pode levar o SHA junto, então ele é buscado de verdade quando não é mais a
 ponta. Só lê. Precisa de rede e não faz parte da verificação dos PRs, porque um
 servidor fora do ar não é culpa da mudança.
@@ -15,12 +15,14 @@ Saída: 0 tudo disponível, 1 algum SHA sumiu, 3 algum servidor não respondeu.
 
 import argparse
 import concurrent.futures
-import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,22 +57,24 @@ def check(url, branch, sha):
     return ("avançou" if r.returncode == 0 else "sumiu"), state
 
 
-def targets(sources):
-    rom = sources["rom"]
-    yield "manifesto do crDroid", rom["manifest"]["url"], rom["manifest"]["branch"], rom["manifest"]["revision"]
-    yield rom["vendor"]["path"], "https://github.com/" + rom["vendor"]["name"], rom["vendor"]["branch"], rom["vendor"]["revision"]
-    for p in sources["platform"]:
-        yield p["path"], "https://github.com/" + p["crdroid"]["name"], p["crdroid"]["branch"], p["crdroid"]["revision"]
-    for p in sources["additions"]:
-        yield p["path"], sources["remotes"][p["remote"]].rstrip("/") + "/" + p["name"], p["upstream"], p["revision"]
+def targets(lock, manifest_url):
+    root = ElementTree.parse(lock).getroot()
+    remotes = {r.get("name"): r.get("fetch") for r in root.findall("remote")}
+    default = root.find("default").get("remote")
+    for p in root.findall("project"):
+        if p.get("upstream") and re.fullmatch(r"[0-9a-f]{40}", p.get("revision")):
+            base = urllib.parse.urljoin(manifest_url.rstrip("/"), remotes[p.get("remote") or default] + "/")
+            url = base.rstrip("/") + "/" + p.get("name")
+            yield p.get("path") or p.get("name"), url, p.get("upstream").removeprefix("refs/heads/"), p.get("revision")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sources", type=Path, default=ROOT / "research/r8q-sources.json")
+    ap.add_argument("--lock", type=Path, default=max((ROOT / "manifests/lock").glob("*.xml")))
+    ap.add_argument("--manifest-url", default="https://github.com/crdroidandroid/android", help="para remotes relativos")
     ap.add_argument("--jobs", type=int, default=6)
     args = ap.parse_args()
-    todo = list(targets(json.loads(args.sources.read_text(encoding="utf-8"))))
+    todo = list(targets(args.lock, args.manifest_url))
     count = dict.fromkeys(("ok", "avançou", "sumiu", "sem resposta"), 0)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         jobs = [(path, sha, pool.submit(check, url, branch, sha)) for path, url, branch, sha in todo]
