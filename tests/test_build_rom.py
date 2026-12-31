@@ -119,7 +119,7 @@ class BuildRom(unittest.TestCase):
         self.assertRegex(log[9], r"breakfast r8q userdebug lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
         self.assertTrue(log[-3].endswith("-r8q-v13.2.zip"))
 
-        public = self.ws / "relatorio-userdebug/publico"
+        public = next(self.ws.glob("relatorios/r8q.*-userdebug/publico"))
         names = {f.relative_to(public).as_posix() for f in public.rglob("*") if f.is_file()}
         self.assertEqual(names, {"manifesto.xml", "kernel.config", "series.json", "patches.sha256", "patches.txt", "imagens.sha256", "imagens.txt",
                                  "versoes.txt", "erros.txt", "licencas/vendor.xml.gz"})  # fmt: skip
@@ -127,7 +127,9 @@ class BuildRom(unittest.TestCase):
         for leak in (str(self.top), "abcdef123", "simbolos"):
             self.assertNotIn(leak, text)
         self.assertIn("Linux version 7.4.0-teste", text)
-        self.assertTrue((self.ws / "relatorio-userdebug/privado/vmlinux").exists())
+        self.assertTrue((public.parent / "privado/vmlinux").exists())
+        self.assertEqual(self.run_it("check", "report", R8Q_REPORT=str(self.top / "outro"))[0], 0)
+        self.assertTrue((self.top / "outro/publico/versoes.txt").exists())
 
     def test_segunda_vez(self):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)

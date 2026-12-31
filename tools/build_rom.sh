@@ -15,6 +15,7 @@
 #   R8Q_GROUPS       grupos opcionais da série, separados por espaço
 #   R8Q_JOBS         downloads ao mesmo tempo no repo sync (padrão 4)
 #   R8Q_CCACHE       diretório do ccache, desligado por padrão
+#   R8Q_REPORT       onde gravar o relatório (padrão <workspace>/relatorios/<build>-<variante>)
 #   R8Q_MIN_RAM_GB   mínimo de RAM (padrão 64)
 #   R8Q_MIN_DISK_GB  mínimo de disco livre para começar (padrão 400)
 #
@@ -273,7 +274,7 @@ main() {
     BUILD_DATETIME=$(git -C "$KIT" log -1 --format=%ct)
     export BUILD_NUMBER BUILD_DATETIME BUILD_USERNAME=r8q BUILD_HOSTNAME=r8q
     export OUT_DIR=out-$VARIANT
-    REPORT=$WS/relatorio-$VARIANT
+    REPORT=${R8Q_REPORT:-$WS/relatorios/$BUILD_NUMBER-$VARIANT}
     if [ -n "${R8Q_CCACHE:-}" ]; then
         # Um cache por conjunto de fontes: o manifesto fixa também os compiladores.
         CCACHE_DIR=$R8Q_CCACHE/$(sha256sum "${LOCK:-$KIT/manifests/r8q-mainline.xml}" | cut -c1-12)-$VARIANT
