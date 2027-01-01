@@ -38,10 +38,32 @@ READS = {
     "banda": "cat /sys/kernel/debug/interconnect/interconnect_summary",
     "termico": "for z in /sys/class/thermal/thermal_zone*; do echo \"$(cat $z/type) $(cat $z/temp)\"; done",
     "dissipadores": "for c in /sys/class/thermal/cooling_device*; do echo \"$(cat $c/type) $(cat $c/cur_state) $(cat $c/max_state)\"; done",
+    "grupos": "for g in top-app foreground system background system-background dex2oat; do echo \"$g $(cat /dev/cpuctl/$g/cpu.shares)\"; done",
+    # Fica só a soma por núcleo de cada tipo de aparelho, não a lista.
+    "interrupcoes": "cat /proc/interrupts",
     "escalonador": "cat /proc/sys/kernel/sched_energy_aware /sys/kernel/debug/sched/base_slice_ns",
     "memoria": "cat /sys/kernel/mm/lru_gen/enabled /proc/sys/vm/page-cluster /sys/block/zram0/comp_algorithm; grep -E 'MemTotal|SwapTotal' /proc/meminfo",
     "disco": "cat /sys/block/sda/queue/scheduler /sys/block/sda/queue/nr_requests",
 }  # fmt: skip
+
+
+# O nome que cada driver dá à interrupção, como aparece no fim da linha.
+SOURCES = {"ufs": r"ufshcd", "gpu": r"\bgpu|3d00000", "tela": r"mdss|dpu|dsi|ae0[0-9a-f]{5}", "usb": r"dwc3|xhci", "pcie": r"pcie|mhi|ath11k|PCI-MSI"}
+
+
+def interrupts(text):
+    """Interrupções de aparelhos em cada núcleo. Relógio, IPI e contadores próprios de núcleo ficam de fora."""
+    lines = text.splitlines()
+    cores = len(re.findall(r"CPU\d+", lines[0])) if lines else 0
+    out = {name: [0] * cores for name in ("total", *SOURCES)}
+    for line in lines[1:]:
+        m = re.match(r"\s*\d+:\s+((?:\d+\s+){%d})(.*)" % cores, line) if cores else None
+        if not m or re.search(r"arch_timer|arm-pmu|\bIPI\b|ipi", m[2]):
+            continue
+        counts = [int(x) for x in m[1].split()]
+        for name in ("total", *(k for k, pattern in SOURCES.items() if re.search(pattern, m[2]))):
+            out[name] = [a + b for a, b in zip(out[name], counts)]
+    return {k: v for k, v in out.items() if sum(v)}
 
 
 def blocks(text):
@@ -90,6 +112,11 @@ def parse(raw):
     peaks = {m.group(1): int(m.group(3)) for m in re.finditer(r"^(\S+) +(\d+) +(\d+)$", raw.get("banda") or "", re.M)}
     if peaks:
         out["votes_kbps"] = {k: peaks[k] for k in ("ebi", "epss_l3_slave", "qns_llcc", "chm_apps", "qnm_gpu") if k in peaks}
+    shares = {name: int(value) for name, value in re.findall(r"^(\S+) (\d+)$", raw.get("grupos") or "", re.M)}
+    if shares:
+        out["cpu_shares"] = shares
+    if raw.get("interrupcoes"):
+        out["interrupts"] = interrupts(raw["interrupcoes"])
     out["zones"] = {n: int(t) / 1000 for n, t in re.findall(r"^(\S+) (-?\d+)$", raw.get("termico") or "", re.M)}
     out["cooling"] = {n: [int(a), int(b)] for n, a, b in re.findall(r"^(\S+) (\d+) (\d+)$", raw.get("dissipadores") or "", re.M)}
     return out
@@ -118,6 +145,12 @@ def table(m):
     out = ["| " + " | ".join(rows[0]) + " |", "|" + "---|" * len(rows[0]), *("| " + " | ".join(map(str, r)) + " |" for r in rows[1:])]
     if m.get("levels"):
         out += ["", *(f"- Níveis de tensão de {k}.lvl: {', '.join(map(str, v))}" for k, v in m["levels"].items())]
+    shares, irqs = m.get("cpu_shares", {}), m.get("interrupts", {})
+    if shares:
+        same = shares.get("background", 0) >= shares.get("top-app", 0)
+        out += ["", f"- Peso dos grupos de CPU: {', '.join(f'{k} {v}' for k, v in shares.items())}." + (" O fundo pesa tanto quanto o app da tela: veja o grupo cpu-shares." if same else "")]
+    if irqs:
+        out += ["", "- Interrupções que caem no núcleo 0: " + ", ".join(f"{k} {100 * v[0] / sum(v):.0f}%" for k, v in irqs.items()) + "."]
     if m["denied"]:
         out += ["", f"Negado ou ausente: {', '.join(m['denied'])}."]
     return "\n".join(out) + "\n"

@@ -176,6 +176,12 @@ RAW = {
     "gpu-pontos": "opp:305000000 305000000 64 Y N\nopp:670000000 670000000 320 Y Y\n",
     "tensoes": "0x30010: mx.lvl [00 00 10 00 40 00]\n0x30030: gfx.lvl [00 00 10 00 40 00 40 01 a0 01 00 00 00 00]\n",
     "dram": "200000000\n2736000000\n", "banda": " node  tag avg peak\nebi    1000   6220000\n  3d00000.gpu   0  0  6220000\nepss_l3_slave  0 42393600\n",
+    "grupos": "top-app 1024\nbackground 1024\n",
+    "interrupcoes": "           CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7\n"
+                    " 11:     500000     400000     300000     300000     100000     100000     100000     100000 GICv3  27 Level     arch_timer\n"
+                    " 45:       9000          0          0          0          0          0          0       1000 GICv3 297 Level     ufshcd\n"
+                    " 52:       3000          0          0          0          0          0          0          0 GICv3 332 Level     gpu-irq\n"
+                    "IPI0:    100000     100000     100000     100000     100000     100000     100000     100000 Rescheduling interrupts\n",
     "termico": "gpu-top-thermal 45000\n", "dissipadores": "devfreq-3d00000.gpu 0 6\n", "gpu-turbo": None,
 }  # fmt: skip
 
@@ -192,11 +198,17 @@ class Map(unittest.TestCase):
         text = soc_map.table(got)
         self.assertIn("2 pontos, 200 a 2736 MHz", text)
         self.assertIn("670 só no laboratório", text)
+        self.assertEqual(got["interrupts"], {"total": [12000, 0, 0, 0, 0, 0, 0, 1000], "ufs": [9000, 0, 0, 0, 0, 0, 0, 1000], "gpu": [3000] + [0] * 7})
+        self.assertIn("núcleo 0: total 92%, ufs 90%, gpu 100%", text)
+        self.assertIn("O fundo pesa tanto quanto o app da tela", text)
+        self.assertNotIn("O fundo pesa", soc_map.table({**got, "cpu_shares": {"top-app": 1024, "background": 51}}))
 
     def test_nada_vira_zero_quando_falta(self):
         got = soc_map.parse(dict.fromkeys(soc_map.READS))
         self.assertNotIn("levels", got)
         self.assertNotIn("dram_hz", got)
+        self.assertNotIn("interrupts", got)
+        self.assertEqual(soc_map.interrupts("formato que mudou\n 1: a b c\n"), {})
         self.assertIn("negado", soc_map.table(got))
 
     def test_so_le(self):
