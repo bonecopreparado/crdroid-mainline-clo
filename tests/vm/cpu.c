@@ -193,6 +193,9 @@ static void check_platform(void)
 	}
 	CHECK("cpu-capacidades", ok, "%s", detail);
 
+	/* Com as frequências novas o kernel refaz os domínios em uma thread dele. Em uma VM lenta isso demora. */
+	for (i = 0; i < 250 && !*get("/sys/kernel/debug/sched/domains/cpu0/domain0/name"); i++)
+		usleep(20000);
 	snprintf(detail, sizeof(detail), "%s", get("/sys/kernel/debug/sched/domains/cpu0/domain0/name"));
 	ok = !strcmp(detail, "MC") && access("/sys/kernel/debug/sched/domains/cpu0/domain1", F_OK);
 	CHECK("dominio-unico", ok, "cpu0: domain0=%s%s", detail,
