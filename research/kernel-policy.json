@@ -16,6 +16,9 @@
     "sched-hz1000": {
       "HZ": {"allowed": ["1000"], "why": "é o que o grupo mede"}
     },
+    "sched-proxy": {
+      "SCHED_PROXY_EXEC": {"allowed": ["y"], "why": "é o que o grupo mede, e o cpu-shares depende dele"}
+    },
     "thinlto": {
       "LTO_CLANG_THIN": {"allowed": ["y"], "why": "é o que o grupo mede"},
       "LTO_NONE": {"allowed": ["n"], "why": "o pedido de ThinLTO pode ser recusado sem aviso"}
@@ -61,7 +64,9 @@
     "GENDWARFKSYMS": {"allowed": ["y"], "why": "com MODVERSIONS, o Rust só entra com ele"},
     "LTO_NONE": {"allowed": ["y"], "why": "LTO só no grupo thinlto, para o controle continuar controle"},
     "SCHED_BORE": {"allowed": ["n"], "why": "o patch do BORE liga sozinho a opção; só no grupo sched-bore"},
+    "SCHED_PROXY_EXEC": {"allowed": ["n"], "why": "o 7.4 traz desligado; só no grupo sched-proxy"},
     "HZ": {"allowed": ["300"], "why": "o valor do controle; muda a fatia e as interrupções"},
+    "CORESIGHT": {"allowed": ["n"], "why": "em aparelho de loja o acesso ao rastreio pode travar o boot; só no grupo afdo-collect"},
     "MEMFD_CREATE": {"allowed": ["y"], "why": "substitui o ashmem"},
     "DMABUF_HEAPS_SYSTEM": {"allowed": ["y"], "why": "alocação de buffers gráficos e de vídeo"},
     "USERFAULTFD": {"allowed": ["y"], "why": "coletor de lixo do ART"},

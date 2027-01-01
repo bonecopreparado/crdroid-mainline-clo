@@ -92,6 +92,10 @@
     "binder-prio": {
       "about": "Quem atende uma chamada do Binder roda com a prioridade de quem chamou, como em todo kernel do Android.",
       "kernel": true
+    },
+    "sched-proxy": {
+      "about": "Quem espera um mutex do kernel empresta a CPU a quem está com ele. Recurso do 7.4, desligado de origem.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -119,6 +123,7 @@
         "cpu-rampup",
         "cpufreq-fast",
         "binder-prio",
+        "sched-proxy",
         "gpu-fuse4"
       ]
     },
@@ -130,6 +135,7 @@
         "sched-bore",
         "cpufreq-fast",
         "binder-prio",
+        "sched-proxy",
         "gpu-fuse4",
         "gpu-acd",
         "gpu-bandwidth"
@@ -1536,6 +1542,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada os três pontos entram na tabela e os votos de DDR e L3 batem com ela. No aparelho: leia inefficient em /sys/kernel/debug/energy_model/cpu0. Se der 1 nos três, nada muda e o teste acaba.",
           "revert": "O perfil volta a ter 14 degraus. Tem que sair junto com o patch do kernel.",
           "sha256": "0f1eda8adbe3b1d3b5740307ae8387ffec522622e8808c5c44377a786b6b0641"
+        },
+        {
+          "file": "0029-r8q-kernel-Lend-the-CPU-time-of-a-waiting-task-to-th.patch",
+          "group": "sched-proxy",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Quem perde a CPU com um mutex do kernel na mão para todo mundo que espera por ele, e a prioridade de quem espera não conta. Com a execução por procuração, o escalonador roda o dono do mutex no tempo de quem espera, com a prioridade e o grupo de CPU dele. O 7.4 já traz o código, desligado. O Google liga no kernel 7.3 do Android 18.",
+          "test": "testado em VM com a série inteira: compila sem aviso e passa nas 99 verificações do boot, também com KASAN e lockdep. Doze threads disputam dois mutex enquanto os núcleos saem e voltam, e ninguém se perde. Na CPU simulada com BORE, a interface pede um mutex por quadro e uma tarefa de fundo passa 40% do tempo com ele. Com pesos iguais os quadros atrasados caem de 9,2 para 3,3%. Com o fundo em 5%, a maior espera cai de 203 para 14 ms. Não vale para trava de leitura e escrita nem para dono que dorme. No aparelho: conte no ftrace quantas vezes a interface espera um mutex, com o comando de docs/RESEARCH-7.4.md, antes de comparar.",
+          "revert": "Quem espera um mutex volta a depender da vez do dono. O cpu-shares tem que sair junto.",
+          "sha256": "d8b4204d9c54e94178bd1923c709a17b5c36cb6c03f4d5bdb50a9a585dfeb8d6"
         }
       ]
     },

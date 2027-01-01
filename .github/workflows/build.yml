@@ -28,7 +28,7 @@ on:
       extra_group:
         description: Um grupo além dos do perfil, para medir sozinho
         type: choice
-        options: [nenhum, sched-balance, sched-slice, sched-pelt, sched-bore, sched-hz1000, cpu-rampup, cpufreq-fast, zram-lz4, mglru-fg, mm-prefetch, gpu-fuse4, gpu-acd, gpu-bandwidth, gpu-turbo, thinlto, cpu-low-opps, binder-prio]
+        options: [nenhum, sched-balance, sched-slice, sched-pelt, sched-bore, sched-hz1000, cpu-rampup, cpufreq-fast, zram-lz4, mglru-fg, mm-prefetch, gpu-fuse4, gpu-acd, gpu-bandwidth, gpu-turbo, thinlto, cpu-low-opps, binder-prio, sched-proxy]
       udfps:
         description: Grupo udfps
         type: boolean
