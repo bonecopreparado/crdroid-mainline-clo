@@ -75,6 +75,7 @@ static int count, battery_temp = -1;
 /* Os mesmos nomes de OPTIONS em tools/measure.py. Um teste compara as duas listas. */
 static const struct { const char *name, *paths[3]; } tunables[] = {
 	{ "cpu-rampup", { CPU(0) "schedutil/rampup_us", CPU(4) "schedutil/rampup_us", CPU(7) "schedutil/rampup_us" } },
+	{ "cpu-shares", { "/dev/cpuctl/background/cpu.shares", "/dev/cpuctl/system-background/cpu.shares", "/dev/cpuctl/dex2oat/cpu.shares" } },
 	{ "cpu-pelt", { "/proc/sys/kernel/sched_pelt_multiplier" } },
 	{ "sched-bore", { "/proc/sys/kernel/sched_bore" } },
 	{ "gpu-load-limit", { "/sys/module/governor_adreno_tz/parameters/busy_percent_max" } },
