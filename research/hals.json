@@ -877,7 +877,7 @@
    ],
    "source": "frameworks/av",
    "service": "vendor.drm-clearkey-service",
-   "file": "/vendor/bin/hw/android.hardware.drm-service.clearkey",
+   "file": "/apex/com.android.hardware.drm.clearkey/bin/hw/android.hardware.drm-service.clearkey",
    "user": "media",
    "label": "hal_drm_clearkey_aidl_exec",
    "libs": "libcrypto, libprotobuf",

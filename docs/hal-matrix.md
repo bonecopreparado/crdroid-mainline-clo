@@ -97,7 +97,7 @@ A própria build ainda confere o que esta ferramenta não repete: a compatibilid
 | Chaves (KeyMint) | `vendor.keymint-default` | `/apex/com.android.hardware.keymint/bin/hw/android.hardware.security.keymint-service.nonsecure` | nobody | `hal_keymint_default_exec` | binário em Rust | nenhum |
 | Memória por processo | `vendor.memtrack-default` | `/apex/com.android.hardware.memtrack/bin/hw/android.hardware.memtrack-service.example` | nobody | `hal_memtrack_default_exec` | libbinder_ndk | nenhum |
 | CAS | `vendor.cas-default` | `/apex/com.android.hardware.cas/bin/hw/android.hardware.cas-service.example` | media | `hal_cas_default_exec` | libbinder_ndk, plug-ins de TV | nenhum |
-| DRM ClearKey | `vendor.drm-clearkey-service` | `/vendor/bin/hw/android.hardware.drm-service.clearkey` | media | `hal_drm_clearkey_aidl_exec` | libcrypto, libprotobuf | nenhum |
+| DRM ClearKey | `vendor.drm-clearkey-service` | `/apex/com.android.hardware.drm.clearkey/bin/hw/android.hardware.drm-service.clearkey` | media | `hal_drm_clearkey_aidl_exec` | libcrypto, libprotobuf | nenhum |
 | Troca de partição (boot control) | nenhum | nenhum | nenhum | nenhum | nenhuma | nenhum |
 
 ### Como provar
