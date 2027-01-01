@@ -96,6 +96,12 @@
     "sched-proxy": {
       "about": "Quem espera um mutex do kernel empresta a CPU a quem está com ele. Recurso do 7.4, desligado de origem.",
       "kernel": true
+    },
+    "cpu-shares": {
+      "about": "Otimização própria: trabalho de fundo fica com 5% de uma CPU ocupada, como no Pixel 6. Só muda o init da ROM.",
+      "requires": [
+        "sched-proxy"
+      ]
     }
   },
   "profiles": {
@@ -124,6 +130,7 @@
         "cpufreq-fast",
         "binder-prio",
         "sched-proxy",
+        "cpu-shares",
         "gpu-fuse4"
       ]
     },
@@ -136,6 +143,7 @@
         "cpufreq-fast",
         "binder-prio",
         "sched-proxy",
+        "cpu-shares",
         "gpu-fuse4",
         "gpu-acd",
         "gpu-bandwidth"
@@ -1555,6 +1563,19 @@
           "test": "testado em VM com a série inteira: compila sem aviso e passa nas 99 verificações do boot, também com KASAN e lockdep. Doze threads disputam dois mutex enquanto os núcleos saem e voltam, e ninguém se perde. Na CPU simulada com BORE, a interface pede um mutex por quadro e uma tarefa de fundo passa 40% do tempo com ele. Com pesos iguais os quadros atrasados caem de 9,2 para 3,3%. Com o fundo em 5%, a maior espera cai de 203 para 14 ms. Não vale para trava de leitura e escrita nem para dono que dorme. No aparelho: conte no ftrace quantas vezes a interface espera um mutex, com o comando de docs/RESEARCH-7.4.md, antes de comparar.",
           "revert": "Quem espera um mutex volta a depender da vez do dono. O cpu-shares tem que sair junto.",
           "sha256": "d8b4204d9c54e94178bd1923c709a17b5c36cb6c03f4d5bdb50a9a585dfeb8d6"
+        },
+        {
+          "file": "0030-r8q-init-Leave-a-small-share-of-a-busy-CPU-to-backgr.patch",
+          "group": "cpu-shares",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Nesta versão do Android os grupos de CPU nascem com o mesmo peso, e o nice só vale dentro do grupo. Uma thread de fundo leva tanto da CPU quanto o app inteiro da tela. O patch deixa 5% para cada grupo de fundo, a proporção do Pixel 6. No r8q o fundo só roda nos quatro núcleos pequenos, e é neles que a interface leve também roda. Exige o sched-proxy: sem ele, quem perde a CPU com um mutex do kernel na mão demora a voltar, e a interface que espera esse mutex chegou a ficar 203 ms parada.",
+          "test": "testado em VM com os grupos do Android na CPU simulada: a interface a 120 Hz que divide o núcleo com duas threads de fundo passa de 11,9% de quadros atrasados para zero. Sem o sched-proxy, a maior espera por um mutex do kernel sobe de 12 para 203 ms. Com ele fica em 14. A política SELinux compilada deixa o vendor_init gravar ali. No aparelho: tools/measure.py --option cpu-shares compara 51 e 1024 em qualquer build, com uma atualização de apps em andamento.",
+          "revert": "Os grupos voltam a ter o mesmo peso. Sem outra build: escreva 1024 nos três cpu.shares.",
+          "sha256": "f5f55fbb8eec470e8cc34c754e9f1e012f7fef0267131ba76af20578d57d1212"
         }
       ]
     },
