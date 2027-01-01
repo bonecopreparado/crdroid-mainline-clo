@@ -303,7 +303,9 @@ main() {
     BUILD_NUMBER=r8q.$(git -C "$KIT" rev-parse --short=12 HEAD).$SET$DIRTY
     BUILD_DATETIME=$(git -C "$KIT" log -1 --format=%ct)
     export BUILD_NUMBER BUILD_DATETIME BUILD_USERNAME=r8q BUILD_HOSTNAME=r8q
-    export OUT_DIR=out-$VARIANT-$LABEL-$SET
+    # Caminho completo: o kernel.mk só o completa sozinho quando a pasta se chama "out". Com outro nome
+    # relativo, o make do kernel escreve dentro das fontes e a configuração se perde.
+    export OUT_DIR=$WS/out-$VARIANT-$LABEL-$SET
     REPORT=${R8Q_REPORT:-$WS/relatorios/$BUILD_NUMBER-$VARIANT-$LABEL}
     if [ -n "${R8Q_CCACHE:-}" ]; then
         # Um cache por conjunto de fontes: o manifesto fixa também os compiladores.

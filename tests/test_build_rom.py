@@ -44,9 +44,10 @@ sync)
     ;;
 esac
 '''
-ENVSETUP = '''export OUT=$PWD/$OUT_DIR/target/product/r8q
+ENVSETUP = '''[[ $OUT_DIR = "$PWD"/out-* ]] || echo "OUT_DIR relativo" >>"$LOG"
+export OUT=$OUT_DIR/target/product/r8q
 false  # o envsetup de verdade tem comandos que falham
-breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR" >>"$LOG"; BUILT=$2; }
+breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=${OUT_DIR#"$PWD"/}" >>"$LOG"; BUILT=$2; }
 get_build_var() {
     case $1 in
     TARGET_PRODUCT) echo "${PRODUCT:-lineage_r8q}" ;;
