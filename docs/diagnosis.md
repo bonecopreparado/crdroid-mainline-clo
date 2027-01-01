@@ -188,11 +188,7 @@ Abre um console root, inicia o `adbd` antes de `/data` e liga os detectores de t
 R8Q_VARIANT=lab tools/build_rom.sh ~/r8q
 ```
 
-O ADB sem autorização ainda exige um arquivo, criado pelo recovery:
-
-```bash
-adb shell 'mkdir -p /metadata; mount /dev/block/by-name/metadata /metadata; touch /metadata/.enable_insecure_debugging; ls -l /metadata/.enable_insecure_debugging; umount /metadata'
-```
+O ADB dela não pede autorização, e `adb root` funciona no Android e no recovery. Nas builds normais não funciona em nenhum dos dois: o crDroid põe `ro.debuggable=0` também na `userdebug`, e o recovery nega até `/sys/fs/pstore`. Sem ela, leia o log na tela do recovery, em **Advanced → View recovery logs**.
 
 Com ela, qualquer computador ligado ao cabo tem root. Use só para o diagnóstico, sem dados pessoais e sem SIM, e troque pela build diária em seguida. As builds normais ignoram esse arquivo.
 

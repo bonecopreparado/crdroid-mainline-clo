@@ -46,7 +46,7 @@ esac
 '''
 ENVSETUP = '''export OUT=$PWD/$OUT_DIR/target/product/r8q
 false  # o envsetup de verdade tem comandos que falham
-breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR set=$(cat "$OUT_DIR/.r8q")" >>"$LOG"; BUILT=$2; }
+breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR set=$(cat "$OUT_DIR/.r8q")${WITH_ADB_INSECURE:+ insecure}" >>"$LOG"; BUILT=$2; }
 get_build_var() {
     case $1 in
     TARGET_PRODUCT) echo "${PRODUCT:-lineage_r8q}" ;;
@@ -197,7 +197,7 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
         log = " ".join(self.run_it("product", "rom", "check", R8Q_VARIANT="lab", R8Q_GROUPS="udfps")[2])
         self.assertIn("breakfast r8q userdebug dryrun=true lab=true", log)
-        self.assertIn("out=out set=lab-avulso-0123456789ab", log)
+        self.assertIn("out=out set=lab-avulso-0123456789ab insecure", log)
         self.assertRegex(log, r"kernel_config check --config \S+ --variant lab --group udfps .* check_boot .* --lab ")
         self.assertRegex(log, r"check_hals --out \S+ --group udfps ")
         log = self.run_it("patch", "product", R8Q_VARIANT="user", R8Q_GROUPS="udfps ims", R8Q_LAB_BUILD="true")[2]

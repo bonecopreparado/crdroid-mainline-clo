@@ -90,6 +90,8 @@ Reinicie no recovery e rode:
 tools/backup.py --out ~/backup-r8q
 ```
 
+O recovery precisa aceitar `adb root`. **O da build normal deste port não aceita**, só o da [variante de laboratório](diagnosis.md#a-variante-de-laboratório). Por isso, faça a cópia antes de gravar o recovery do port.
+
 Ela copia `efs`, `sec_efs`, `persist`, as três memórias do modem, `boot`, `recovery` e `dtbo`, e confere cada uma com um segundo hash calculado no aparelho. Também mede todas as partições e compara com o que o port espera. **Se ela disser "não instale", não instale.**
 
 Confira a pasta quando for usá-la:

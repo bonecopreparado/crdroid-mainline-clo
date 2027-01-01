@@ -303,10 +303,11 @@ main() {
     esac
     BUILD=$VARIANT
     case $VARIANT in
-    user | userdebug) unset R8Q_LAB_BUILD ;;
+    user | userdebug) unset R8Q_LAB_BUILD WITH_ADB_INSECURE ;;
     lab)
         BUILD=userdebug
-        export R8Q_LAB_BUILD=true
+        # Sem isto o crDroid põe ro.debuggable=0 também na userdebug, e nem o recovery dá root ao adb
+        export R8Q_LAB_BUILD=true WITH_ADB_INSECURE=true
         ;;
     *) die "R8Q_VARIANT é userdebug, user ou lab" ;;
     esac
