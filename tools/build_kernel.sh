@@ -233,15 +233,14 @@ machine() {
     local out=$1
     shift
     generate "$out" "$KIT/tests/vm/vm.config" "$@"
-    [ ! -f "$KOUT/arch/arm64/boot/dts/$DTB" ] || install -D "$KOUT/arch/arm64/boot/dts/$DTB" "$out/arch/arm64/boot/dts/$DTB"
-    compile "$out" Image modules
+    # O DTB não depende da configuração, e o teste da CPU tira dele as tabelas do r8q.
+    compile "$out" Image modules "$DTB"
     # Os testes compilam módulos próprios e precisam do mesmo Clang.
     python3 -B "$KIT/tests/vm/run_vm.py" --kernel-out "$out" --log "$out/vm.log" --json "$out/vm.json"
 }
 
 stage_vm() {
     machine "$KOUT-vm"
-    [ -f "$KOUT-vm/arch/arm64/boot/dts/$DTB" ] || die "o teste da CPU usa o DTB do r8q, rode a etapa build antes"
     python3 -B "$KIT/tests/vm/run_cpu.py" --kernel-out "$KOUT-vm" --log "$KOUT-vm/cpu.log" --json "$KOUT-vm/cpu.json"
     python3 -B "$KIT/tests/vm/run_mem.py" --kernel-out "$KOUT-vm" --log "$KOUT-vm/mem.log" --json "$KOUT-vm/mem.json"
 }
@@ -249,7 +248,7 @@ stage_vm() {
 stage_debug() {
     machine "$KOUT-debug" "$KIT/tests/vm/debug.config"
     # O KASAN multiplica o trabalho e a memória. Aqui só interessa se ele acha defeito.
-    python3 -B "$KIT/tests/vm/run_mem.py" --kernel-out "$KOUT-debug" --part integridade --visits 3000 --memory 768 \
+    python3 -B "$KIT/tests/vm/run_mem.py" --kernel-out "$KOUT-debug" --part integridade --visits 12000 --memory 768 \
         --log "$KOUT-debug/mem.log" --json "$KOUT-debug/mem.json"
 }
 

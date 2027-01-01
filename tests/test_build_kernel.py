@@ -140,8 +140,8 @@ class BuildKernel(unittest.TestCase):
         self.assertIn("grupo desconhecido: nenhum", out)
 
     def test_vm_debug_e_cfi_em_outra_pasta(self):
-        self.assertEqual(self.run_it("fetch", "config", "build")[0], 0)
-        code, out, log = self.run_it("vm", "debug", "cfi")
+        self.assertEqual(self.run_it("fetch", "config")[0], 0)
+        code, out, log = self.run_it("vm", "debug", "cfi")  # sem build antes: a VM não depende dele
         self.assertEqual(code, 0, out)
         main = self.out(out)
         text = "\n".join(log)
