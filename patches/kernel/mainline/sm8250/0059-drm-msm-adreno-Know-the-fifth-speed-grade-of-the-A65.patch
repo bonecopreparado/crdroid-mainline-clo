@@ -1,0 +1,30 @@
+From bb14b217e9f5b87b8fbbaa5a8f6b5475c46be628 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:57:54 +0000
+Subject: [PATCH 59/64] drm/msm/adreno: Know the fifth speed grade of the A650
+
+The vendor kernels for SM8250 describe five speed grades of the Adreno 650.
+Fuse 4 gets the same table as fuse 1, up to 670 MHz at NOM_L1. Samsung,
+OnePlus and Xiaomi all have it. Here it is missing, so on such a chip the
+driver logs "missing support for speed-bin: 4", assumes the slowest table
+that fuse 0 has and stops at 587 MHz.
+
+Map it to the operating points of fuse 1.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/gpu/drm/msm/adreno/a6xx_catalog.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_catalog.c b/drivers/gpu/drm/msm/adreno/a6xx_catalog.c
+index 4ef2bd6e7..3feb1c2a4 100644
+--- a/drivers/gpu/drm/msm/adreno/a6xx_catalog.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_catalog.c
+@@ -1074,6 +1074,7 @@ static const struct adreno_info a6xx_gpus[] = {
+ 			{ 1, 1 },
+ 			{ 2, 3 }, /* Yep, 2 and 3 are swapped! :/ */
+ 			{ 3, 2 },
++			{ 4, 1 },
+ 		),
+ 	}, {
+ 		.chip_ids = ADRENO_CHIP_IDS(0x06060001),

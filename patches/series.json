@@ -61,6 +61,10 @@
     "mm-prefetch": {
       "about": "Um prefetch na varredura do MGLRU.",
       "kernel": true
+    },
+    "gpu-fuse4": {
+      "about": "Reconhece a quinta classe da Adreno 650, que a Samsung deixa chegar a 670 MHz.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -86,7 +90,8 @@
         "power-hints",
         "sched-bore",
         "cpu-rampup",
-        "cpufreq-fast"
+        "cpufreq-fast",
+        "gpu-fuse4"
       ]
     },
     "extreme-sustained": {
@@ -95,12 +100,15 @@
         "shader-cache",
         "power-hints",
         "sched-bore",
-        "cpufreq-fast"
+        "cpufreq-fast",
+        "gpu-fuse4"
       ]
     },
     "oc-lab": {
       "about": "Laboratório, uma unidade por vez. Acrescenta o ponto de 670 MHz para chips de 587 MHz, desligado até alguém ligar.",
-      "groups": []
+      "groups": [
+        "gpu-fuse4"
+      ]
     }
   },
   "projects": [
@@ -955,6 +963,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O compilador emite prfm pstl1keep na varredura. A VM não tem cache, então nem o custo nem o ganho aparecem nela. No aparelho: contadores de ciclos do kswapd com a memória cheia.",
           "revert": "A varredura volta a esperar cada página.",
           "sha256": "3a11f6b96e96e33bc53dd886fa1f2a69e1fc946c88e936c968cc47b118a63dca"
+        },
+        {
+          "file": "0059-drm-msm-adreno-Know-the-fifth-speed-grade-of-the-A65.patch",
+          "group": "gpu-fuse4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "As tabelas da Samsung, da OnePlus e da Xiaomi têm cinco classes de Adreno 650. O driver conhece quatro. Um chip com fusível 4 caía na classe mais lenta e parava em 587 MHz, quando a Samsung dá 670 MHz a ele.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O tools/gpu_opp.py lê a lista do driver e passa a dar 670 MHz ao fusível 4. No aparelho: só importa se o seu chip tiver esse fusível. O log do driver diz missing support for speed-bin: 4.",
+          "revert": "Um chip com fusível 4 volta a parar em 587 MHz. Nos outros nada muda.",
+          "sha256": "4325deb14388ec84f9de1183531d86b22c7771aa64ba4824b1348e6e8731a5b7"
         }
       ]
     },
