@@ -69,6 +69,10 @@
     "gpu-acd": {
       "about": "Relógio adaptativo da GPU, com os valores da Samsung.",
       "kernel": true
+    },
+    "gpu-bandwidth": {
+      "about": "Otimização própria: a GPU saturada e segurada pelo calor pede a banda maior que a Samsung permite.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -106,7 +110,8 @@
         "sched-bore",
         "cpufreq-fast",
         "gpu-fuse4",
-        "gpu-acd"
+        "gpu-acd",
+        "gpu-bandwidth"
       ]
     },
     "oc-lab": {
@@ -995,6 +1000,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Só muda o DTS, e a VM não tem GPU. O dtbs_check aceita o resultado. No aparelho: procure gmu e acd no log do boot. Se o firmware recusar, a GPU não inicia, então teste pelo recovery de volta.",
           "revert": "O ACD volta a ficar desligado.",
           "sha256": "2e47737317b437eede250f8464f6349d85a5da92f3f53db11ee800d999c27267"
+        },
+        {
+          "file": "0061-drm-msm-Give-a-saturated-GPU-the-bandwidth-that-the-.patch",
+          "group": "gpu-bandwidth",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Cada relógio da GPU pede uma banda fixa de memória. O driver da Samsung sobe esse pedido quando a GPU espera pela memória. A diferença aparece com o aparelho quente: o controle térmico segura a GPU em 525 MHz ou menos, e ela fica com a banda menor até o fim do jogo.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. A lógica de subir e devolver o pedido está em tests/gpu_governor. No aparelho: tools/bench_sustained.py com --set gpu-bw-boost=1 contra 0, porque só aparece depois de esquentar.",
+          "revert": "O pedido de banda volta a ser fixo por relógio.",
+          "sha256": "e9d6ec7f3760e5deefaec04543e7bcb0ca58ba6762f9d10942d76209fcbd204d"
         }
       ]
     },
@@ -1362,6 +1380,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, uma carga sem pausa chega ao topo em 29 ms em vez de 122, e a maior rolagem sem atraso sobe de 5,0 para 5,5 ms por quadro. O relógio médio em carga leve sobe 27%. No aparelho: tools/measure.py --option cpu-rampup compara 0 e 16 ms sem outra build.",
           "revert": "A rampa volta a ficar desligada.",
           "sha256": "0656d4c85be779929207ac03f4b270b92863c42596b2237e546a24c7bb2ad592"
+        },
+        {
+          "file": "0025-r8q-Let-a-throttled-GPU-ask-for-more-memory-bandwidt.patch",
+          "group": "gpu-bandwidth",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Liga a chave que o patch do kernel deste grupo cria desligada.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. A lógica de subir e devolver o pedido está em tests/gpu_governor. No aparelho: tools/bench_sustained.py com --set gpu-bw-boost=1 contra 0, porque só aparece depois de esquentar.",
+          "revert": "O patch do kernel fica sem efeito.",
+          "sha256": "e6a369c75259d8f258b634f267d29a4f8ccb5fe514d38efba6b2054f64575325"
         }
       ]
     },
