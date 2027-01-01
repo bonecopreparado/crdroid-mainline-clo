@@ -51,7 +51,7 @@ No aparelho, compare com o que chegou de verdade. O coletor de logs grava isso e
 
 ## Primeiro estágio
 
-UFS, PHY, relógios, IOMMU, device mapper, EROFS, EXT4 e F2FS estão dentro do `Image`. O ramdisk leva 14 módulos, que puxam mais 9, para barramento I2C, carga, tela, toque e watchdog. [check_modules.py](../tools/check_modules.py) segue o UFS no DTB até a raiz e confere que os 19 dispositivos do caminho têm driver antes da montagem.
+UFS, PHY, relógios, IOMMU, device mapper, EROFS, EXT4 e F2FS estão dentro do `Image`. O ramdisk leva 15 módulos, que puxam mais 10, para barramento I2C, carga, tela, toque e watchdog. [check_modules.py](../tools/check_modules.py) segue o UFS no DTB até a raiz e confere que os 19 dispositivos do caminho têm driver antes da montagem.
 
 O recovery compilado pela ROM leva a mesma lista.
 

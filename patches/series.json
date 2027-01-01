@@ -1154,6 +1154,19 @@
           "test": "testado em VM com a série inteira e o Clang e o Rust da ROM: compila sem aviso, passa nas 99 verificações do boot e nas corridas do Binder. Uma chamada do Binder cai de 47.031 para 43.992 instruções, e os símbolos ficam com o mesmo CRC. Com KASAN e lockdep, boot, Binder e escalonador também passam. No aparelho: tools/measure.py --scenario shade com a build do grupo contra a referência.",
           "revert": "A opção volta a ser recusada com os compiladores da ROM. O fragmento do device tem que sair junto.",
           "sha256": "d0054baaa690490f3472bcf4075ba20274328479b66d468c827d52a546c5f382"
+        },
+        {
+          "file": "0069-arm64-dts-qcom-sm8250-samsung-Reserve-the-tail-of-th.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O bootloader cria um nó próprio para os primeiros 20 MiB dos 24 do heap do hipervisor. O kernel recusa o nó do DTS inteiro, e os 4 MiB finais viram RAM livre. O próprio DTS avisa que tocar em memória do firmware trava a CPU.",
+          "test": "visto no log do primeiro aparelho: failed to reserve memory for node memory@b0400000. Testado no host: o DTB compila e leva os dois nós. No aparelho: a mensagem ainda aparece para os 20 MiB, que o nó do bootloader reserva, e o nó memory@b1800000 tem que aparecer como nomap, sem falha.",
+          "revert": "Os 4 MiB finais voltam a ser usados como RAM comum.",
+          "sha256": "97d97df5f16bc6817a11b616b1cbe51a529016f6147aa759c43bb252a33b4d24"
         }
       ]
     },
@@ -1625,6 +1638,19 @@
           "test": "testado em VM com a série inteira e o Clang e o Rust da ROM: compila sem aviso, passa nas 99 verificações do boot e nas corridas do Binder. Uma chamada do Binder cai de 47.031 para 43.992 instruções, e os símbolos ficam com o mesmo CRC. Com KASAN e lockdep, boot, Binder e escalonador também passam. No aparelho: tools/measure.py --scenario shade com a build do grupo contra a referência.",
           "revert": "O Rust volta a chamar as funções por fora.",
           "sha256": "db2326fca181f3d012739fa2d85a211638e34c83a7d58f4000f74d4b73adeb73"
+        },
+        {
+          "file": "0033-r8q-modules-Load-the-PMIC-ADC-before-the-fuel-gauge.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O medidor de carga lê o termistor da bateria pelo ADC do PM8150L, e o driver desse ADC não ia no ramdisk. No recovery o medidor nunca aparecia, e a bateria carregava sem ninguém ler carga nem temperatura.",
+          "test": "visto no log do primeiro aparelho: healthd repete No battery devices found. No aparelho: no recovery, o log deve mostrar healthd com battery l= e a temperatura.",
+          "revert": "O recovery volta a não enxergar a bateria.",
+          "sha256": "84bf202f6a4003d20acad2d0247ddfa48efdbb85d1df6dbda06e6e0541a36532"
         }
       ]
     },

@@ -39,7 +39,7 @@ O resto está em [RESEARCH-7.4.md](RESEARCH-7.4.md).
 - **`gpu-acd`**: o firmware da GPU pode recusar, e aí a tela não inicia. Tenha a imagem anterior pronta.
 - **`sched-bore`** tira tempo do trabalho longo: câmera gravando com jogo aberto é o caso a vigiar.
 - **`gpu-turbo`** e **`afdo-collect`** são de laboratório e não entram em perfil de uso.
-- A ROM nunca foi compilada, e o controle nunca iniciou. Sem isso, nenhum candidato diz nada.
+- O controle compilou e chegou ao recovery em um aparelho, mas o Android ainda não iniciou. Sem isso, nenhum candidato diz nada.
 
 ## Como repetir
 

@@ -2,7 +2,9 @@
 
 **Situação em 2027-01-01**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 136 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 138 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+
+**No primeiro aparelho, em 1/1/2027:** a ROM `reference` compilou inteira e instalou. O recovery roda com o kernel 7.4 e mostra tela, botões, USB, UFS e cartão SD. O Android foi tentado e voltou ao recovery, e a causa ainda não se sabe: uma reinicialização a mais apagou o log. O log do recovery mostrou dois defeitos, corrigidos e ainda não testados no aparelho: a bateria não era lida no recovery, e 4 MiB do hipervisor ficavam como RAM livre.
 
 Os grupos de desempenho do kernel também compilam sem avisos e passam nas mesmas 99 verificações, um a um e todos juntos. O que eles mostraram na VM e o que foi recusado está em [RESEARCH-7.4.md](RESEARCH-7.4.md). Nenhum vem ligado.
 
@@ -92,10 +94,10 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 
 | Projeto | Branch | Commit | Patches |
 | --- | --- | --- | --- |
-| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 68 |
+| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 69 |
 | `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
 | `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
-| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 32 |
+| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 33 |
 | `device/mainline/common` | `lineage-24.0` | `67bd25b12884` | 2 |
 | `external/v4l2_codec2` | `lineage-24.0` | `6685af1c6546` | 24 |
 | `hardware/interfaces` | `17.0` | `a10a565d478b` | 2 |
