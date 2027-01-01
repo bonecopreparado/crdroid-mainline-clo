@@ -44,7 +44,7 @@ vm aarch64-linux-gnu-gcc gcc-aarch64-linux-gnu gcc-aarch64-linux-gnu aarch64-lin
 vm dtc device-tree-compiler dtc dtc DTB da máquina virtual
 vm fdtput device-tree-compiler dtc dtc DTB da máquina virtual
 vm secilc secilc secilc secilc política SELinux dos testes
-vm mkfs.f2fs f2fs-tools f2fs-tools f2fs-tools disco do teste de memória
+vm mkfs.erofs erofs-utils erofs-utils erofs-utils disco do teste de memória
 rom repo repo repo repo baixar o Android
 rom git-lfs git-lfs git-lfs git-lfs WebView e modelos
 rom curl curl curl curl baixar o Android
