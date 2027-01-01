@@ -17,7 +17,8 @@ dependem do que falhou (campo needs).
 Um grupo pode exigir outros (requires), que entram junto, e excluir outros
 (conflicts), que não podem estar na árvore. Um perfil é uma lista de grupos. Com
 --profile, a árvore tem que ficar só com os grupos dele. Para trocar de perfil,
-rode revert antes ou use --switch, que devolve à base só os projetos com sobra.
+rode revert antes ou use --switch, que devolve à base só os projetos com sobra ou
+que têm de receber um patch no meio da série.
 
 `id` imprime a identidade do conjunto: muda se mudar um grupo, a base de um
 projeto ou o conteúdo de um patch.
@@ -60,6 +61,25 @@ def git(cwd, *args, stdin=None, check=True):
 def patch_id(cwd, data):
     out = git(cwd, "patch-id", "--stable", stdin=data)
     return out.split()[0] if out else ""
+
+
+def changes(data):
+    """O que um diff muda, sem contexto nem posição. Um patch gravado com menos contexto do que o Git
+    mostra, para conviver com outro na mesma região, tem outro patch-id depois de aplicado."""
+    out, minus, plus = [], 0, 0
+    for line in data.split(b"\n"):
+        if minus or plus:
+            kind = line[:1]
+            if kind == b"\\":  # "\ No newline at end of file"
+                continue
+            if kind in (b"-", b"+"):
+                out.append(line)
+            minus, plus = minus - (kind != b"+"), plus - (kind != b"-")
+        elif m := re.match(rb"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", line):
+            minus, plus = int(m[1] or 1), int(m[2] or 1)
+        elif line.startswith(b"diff --git "):
+            out.append(line)
+    return hashlib.sha256(b"\n".join(out)).hexdigest() if out else None
 
 
 def load(series):
@@ -242,14 +262,16 @@ def inspect(tree, project, base_dir):
     commits = git(tree, "rev-list", "--reverse", f"{base}..HEAD").split()
     if len(commits) > 200:
         raise Error(f"HEAD está {len(commits)} commits à frente da base {base[:12]}")
-    here = {}
+    here, loose = {}, {}
     for c in commits:
         diff = git(tree, "diff-tree", "-p", "--binary", c, check=False).stdout
-        here[patch_id(tree, diff)] = c
+        here[pid := patch_id(tree, diff)] = c
+        loose[changes(diff)] = pid
     state = []
     for p in project["patches"]:
-        pid = patch_id(tree, (base_dir / project["path"] / p["file"]).read_bytes())
-        state.append((p, here.pop(pid, None)))
+        raw = (base_dir / project["path"] / p["file"]).read_bytes()
+        pid = patch_id(tree, raw)
+        state.append((p, here.pop(pid if pid in here else loose.get(changes(raw)), None)))
     return state, list(here.values())
 
 
@@ -274,6 +296,12 @@ def dependents(workspace, path, data, base_dir):
     return out
 
 
+def gap(state, groups):
+    """Falta um patch antes de outro que já está na árvore. Como a série entra em ordem, só do começo."""
+    missing = next((n for n, (p, commit) in enumerate(state) if not commit and p["group"] in groups), len(state))
+    return any(commit for _, commit in state[missing:])
+
+
 def apply_project(workspace, project, groups, exact, data, base_dir):
     tree = workspace / project["path"]
     state, foreign = inspect(tree, project, base_dir)
@@ -288,7 +316,7 @@ def apply_project(workspace, project, groups, exact, data, base_dir):
     present = sum(1 for _, commit in state if commit)
     if not todo:
         return f"já aplicado ({present})"
-    if any(commit for _, commit in state[state.index((todo[0], None)):]):
+    if gap(state, groups):
         raise Error("a série está aplicada pela metade e fora de ordem, use revert e aplique de novo")
     for p in todo:
         for need in p.get("needs", []):
@@ -342,7 +370,7 @@ def main():
             s.add_argument("--profile", help="os grupos deste perfil, e só eles")
             s.add_argument("--group", action="append", default=[], help="grupo opcional, além de base e do perfil")
         if name == "apply":
-            s.add_argument("--switch", action="store_true", help="com --profile, desfaz antes os projetos que têm grupos de outro perfil")
+            s.add_argument("--switch", action="store_true", help="com --profile, desfaz antes os projetos que não podem só ganhar patches no fim")
         if name == "groups":
             s.add_argument("--kernel", action="store_true", help="só os que mudam o kernel ou a configuração dele")
         if name == "id":
@@ -394,7 +422,7 @@ def main():
         for project in reversed(projects):
             try:
                 state, _ = inspect(args.workspace / project["path"], project, base_dir)
-                if any(commit and p["group"] not in groups for p, commit in state):
+                if any(commit and p["group"] not in groups for p, commit in state) or gap(state, groups):
                     print(f"OK    {project['path']}: {revert_project(args.workspace, project, data, base_dir)}, para trocar de perfil")
             except (Error, OSError):
                 pass  # o motivo aparece de novo na aplicação

@@ -76,7 +76,7 @@ class Patches(unittest.TestCase):
     def tree(self, path, rev="HEAD"):
         return git(self.ws / path, "rev-parse", f"{rev}^{{tree}}")
 
-    def several(self, lines):
+    def several(self, lines, context=3):
         """Um projeto com um patch por linha do arquivo, cada um em um grupo. Devolve a base."""
         tree, out = self.ws / "c/tres", self.series.parent / "c/tres"
         tree.mkdir(parents=True)
@@ -88,7 +88,7 @@ class Patches(unittest.TestCase):
         for n, (group, line) in enumerate(lines, 1):
             text[line] = f"{group}\n"
             commit(tree, "g.txt", "".join(text), f"grupo {group}")
-            git(tree, "format-patch", "-q", "--no-signature", "--start-number", str(n), "-1", "-o", str(out))
+            git(tree, "format-patch", "-q", "--no-signature", f"-U{context}", "--start-number", str(n), "-1", "-o", str(out))
             file = next(out.glob(f"{n:04d}-*.patch"))
             patches.append({"file": file.name, "group": group, "decision": "necessário" if group == "base" else "opcional", "why": "x", "test": "x",
                             "revert": "x", "origin": {"kind": "próprio", "commits": []}, "sha256": hashlib.sha256(file.read_bytes()).hexdigest()})  # fmt: skip
@@ -285,6 +285,21 @@ class Patches(unittest.TestCase):
         self.assertIn("fora de ordem, use revert", out)
         self.assertEqual(self.lines(), ["dois"])
 
+    def test_patch_com_menos_contexto(self):
+        """Gravado com uma linha de contexto, para conviver com outro na mesma região: ainda é reconhecido."""
+        self.several([("base", 3), ("g1", 20)], context=1)
+        for _ in range(2):
+            code, out = self.ws_args("apply", "--project", "c/tres", "--group", "g1")
+            self.assertEqual((code, self.lines()), (0, ["base", "g1"]), out)
+        self.assertIn("já aplicado (2)", out)
+        code, out = self.ws_args("status", "--project", "c/tres")
+        self.assertEqual(code, 0, out)
+        # A mesma posição com outro texto continua sendo commit de fora.
+        tree = self.ws / "c/tres"
+        text = (tree / "g.txt").read_text().replace("g1\n", "outra coisa\n")
+        commit(tree, "g.txt", text, "de fora")
+        self.assertIn("não são da série", self.ws_args("apply", "--project", "c/tres", "--group", "g1")[1])
+
     def test_check_recusa_grupos_errados(self):
         self.several([("um", 0), ("dois", 10), ("tres", 20)])
         good = json.dumps(self.data)
@@ -335,6 +350,15 @@ class Patches(unittest.TestCase):
         code, out = self.ws_args("apply", "--profile", "reference", "--switch")
         self.assertEqual((code, self.lines()), (0, []), out)
         self.assertIn("para trocar de perfil", out)
+        # Nada sobra, mas o grupo que falta vem antes do que já está lá.
+        self.data["profiles"]["tudo"] = {"about": "x", "groups": ["um", "dois", "tres"]}
+        self.save()
+        self.assertEqual(self.ws_args("apply", "--profile", "outro")[0], 0)
+        code, out = self.ws_args("apply", "--profile", "tudo")
+        self.assertEqual((code, self.lines()), (1, ["tres"]))
+        self.assertIn("fora de ordem", out)
+        code, out = self.ws_args("apply", "--profile", "tudo", "--switch")
+        self.assertEqual((code, self.lines()), (0, ["um", "dois", "tres"]), out)
         self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--kernel")[1], "\n")
         self.data["groups"]["dois"]["kernel"] = True
         self.save()
