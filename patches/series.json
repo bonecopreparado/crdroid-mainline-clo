@@ -45,6 +45,10 @@
     "cpu-rampup": {
       "about": "Otimização própria: a CPU que não para sobe até o topo em 29 ms, não em 122. Gasta mais em carga leve.",
       "kernel": true
+    },
+    "cpufreq-fast": {
+      "about": "Otimização própria: troca a frequência da CPU sem acordar uma thread de tempo real.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -69,7 +73,8 @@
         "shader-cache",
         "power-hints",
         "sched-bore",
-        "cpu-rampup"
+        "cpu-rampup",
+        "cpufreq-fast"
       ]
     },
     "extreme-sustained": {
@@ -77,7 +82,8 @@
       "groups": [
         "shader-cache",
         "power-hints",
-        "sched-bore"
+        "sched-bore",
+        "cpufreq-fast"
       ]
     },
     "oc-lab": {
@@ -324,6 +330,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, uma carga sem pausa chega ao topo em 29 ms em vez de 122, e a maior rolagem sem atraso sobe de 5,0 para 5,5 ms por quadro. O relógio médio em carga leve sobe 27%. No aparelho: tools/measure.py --option cpu-rampup compara 0 e 16 ms sem outra build.",
           "revert": "O ajuste rampup_us some e a subida volta a depender só do PELT.",
           "sha256": "de7f2a258769cd221c185492d5af51cde498af6e2a941a3df76d7832fbeb0592"
+        },
+        {
+          "file": "0018-cpufreq-qcom-hw-Change-the-frequency-from-the-schedu.patch",
+          "group": "cpufreq-fast",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O v7.4 desliga a troca rápida de frequência quando o DTS traz uma tabela de banda, e o do SM8250 traz. Pedir banda dorme, então cada troca acorda uma thread de tempo real. O patch troca a frequência na hora e manda o pedido de banda por um trabalho à parte. fast_switch=0 volta ao caminho antigo sem outra build.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Os votos de DDR e L3 no fim batem com a tabela do DTB. As três threads sugov somem, e o tempo de thread por troca cai de 5,5 µs para menos de 0,01. A subida até o topo fica igual, 122 ms, na mediana de oito. No aparelho: confira se cpuinfo_cur_freq acompanha o pedido, com tools/soc_map.py.",
+          "revert": "Cada troca volta a acordar uma thread sugov.",
+          "sha256": "522abee60162b7df2bee426887fa45cd08c18989624a5a47d395bd343ddf4f05"
         }
       ]
     },

@@ -1,0 +1,246 @@
+From 7a97a70a1bfe197473c292d53e19b3a1f95d489d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:08:37 +0000
+Subject: [PATCH 18/64] cpufreq: qcom-hw: Change the frequency from the
+ scheduler with ICC scaling too
+
+Once the CPU nodes have an OPP table with bandwidths, as on SM8250, the
+driver stops offering fast switching. Votes for DDR and L3 sleep, so
+schedutil has to hand every frequency change to a kernel thread. That thread
+has to be woken, preempts whatever runs and only then writes the register
+that the scheduler could have written itself. The vendor kernels for this
+SoC switch from the scheduler and scale the memory elsewhere.
+
+Write the register from the scheduler here too and leave the vote to a
+worker. The order stays the same as before, frequency first and bandwidth
+after it. Neighbouring frequencies often ask for the same bandwidth, so the
+worker only runs when the vote really changes. It votes again when the
+frequency moved on in the meantime.
+
+Boot with qcom_cpufreq_hw.fast_switch=0 to get the old behaviour back.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/cpufreq/qcom-cpufreq-hw.c | 122 +++++++++++++++++++++++++++++-
+ 1 file changed, 118 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/cpufreq/qcom-cpufreq-hw.c b/drivers/cpufreq/qcom-cpufreq-hw.c
+index 2f731ec31..95199278d 100644
+--- a/drivers/cpufreq/qcom-cpufreq-hw.c
++++ b/drivers/cpufreq/qcom-cpufreq-hw.c
+@@ -11,14 +11,18 @@
+ #include <linux/interconnect.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
++#include <linux/irq_work.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
++#include <linux/moduleparam.h>
++#include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_opp.h>
+ #include <linux/slab.h>
+ #include <linux/spinlock.h>
+ #include <linux/units.h>
++#include <linux/workqueue.h>
+ 
+ #define LUT_MAX_ENTRIES			40U
+ #define LUT_SRC				GENMASK(31, 30)
+@@ -32,6 +36,9 @@
+ 
+ #define MAX_FREQ_DOMAINS		4
+ 
++/* DDR and L3 on most SoCs. dev_pm_opp_get_bw() returns 0 past the last path. */
++#define MAX_BW_PATHS			4
++
+ struct qcom_cpufreq_soc_data {
+ 	u32 reg_enable;
+ 	u32 reg_domain_state;
+@@ -61,6 +68,18 @@ struct qcom_cpufreq_data {
+ 	struct clk_hw cpu_clk;
+ 
+ 	bool per_core_dcvs;
++
++	/*
++	 * Bandwidth votes sleep, so the scheduler cannot make them when it
++	 * changes the frequency. It leaves them to a worker, and only when the
++	 * new frequency asks for another bandwidth.
++	 */
++	struct mutex bw_lock;
++	struct irq_work bw_irq_work;
++	struct work_struct bw_work;
++	unsigned int bw_index;		/* frequency last asked for */
++	u8 bw_voted;			/* group of the last vote */
++	u8 bw_group[LUT_MAX_ENTRIES];
+ };
+ 
+ static struct {
+@@ -71,6 +90,11 @@ static struct {
+ static unsigned long cpu_hw_rate, xo_rate;
+ static bool icc_scaling_enabled;
+ 
++static bool fast_switch = true;
++module_param(fast_switch, bool, 0444);
++MODULE_PARM_DESC(fast_switch,
++		 "Let the scheduler change the frequency itself and vote for bandwidth afterwards (default: on)");
++
+ static int qcom_cpufreq_set_bw(struct cpufreq_policy *policy,
+ 			       unsigned long freq_khz)
+ {
+@@ -92,6 +116,87 @@ static int qcom_cpufreq_set_bw(struct cpufreq_policy *policy,
+ 	return ret;
+ }
+ 
++/* Tell whether the vote has to change for this frequency. */
++static bool qcom_cpufreq_bw_changes(struct qcom_cpufreq_data *data, unsigned int index)
++{
++	WRITE_ONCE(data->bw_index, index);
++	/*
++	 * Pairs with the barrier in qcom_cpufreq_vote_bw(). Either this sees
++	 * the vote that is being made, or that one sees the new index.
++	 */
++	smp_mb();
++	return data->bw_group[index] != READ_ONCE(data->bw_voted);
++}
++
++/* Vote until the vote belongs to the frequency that was asked for last. */
++static void qcom_cpufreq_vote_bw(struct cpufreq_policy *policy)
++{
++	struct qcom_cpufreq_data *data = policy->driver_data;
++	unsigned int index;
++	int ret;
++
++	guard(mutex)(&data->bw_lock);
++	for (;;) {
++		index = READ_ONCE(data->bw_index);
++		if (data->bw_group[index] == data->bw_voted)
++			return;
++
++		ret = qcom_cpufreq_set_bw(policy, policy->freq_table[index].frequency);
++		WRITE_ONCE(data->bw_voted, ret ? 0 : data->bw_group[index]);
++		if (ret)
++			return;
++		smp_mb(); /* see qcom_cpufreq_bw_changes() */
++	}
++}
++
++static void qcom_cpufreq_bw_work(struct work_struct *work)
++{
++	struct qcom_cpufreq_data *data = container_of(work, struct qcom_cpufreq_data, bw_work);
++
++	qcom_cpufreq_vote_bw(data->policy);
++}
++
++static void qcom_cpufreq_bw_irq_work(struct irq_work *work)
++{
++	struct qcom_cpufreq_data *data = container_of(work, struct qcom_cpufreq_data, bw_irq_work);
++
++	queue_work(system_highpri_wq, &data->bw_work);
++}
++
++/*
++ * Number the runs of neighbouring frequencies that ask for the same bandwidth,
++ * from 1. Zero stands for a vote that nobody has made yet.
++ */
++static void qcom_cpufreq_group_bw(struct device *cpu_dev, struct cpufreq_policy *policy)
++{
++	struct qcom_cpufreq_data *data = policy->driver_data;
++	struct cpufreq_frequency_table *pos;
++	struct dev_pm_opp *last = NULL;
++	u8 group = 0;
++	int i;
++
++	cpufreq_for_each_valid_entry(pos, policy->freq_table) {
++		struct dev_pm_opp *opp;
++
++		opp = dev_pm_opp_find_freq_exact(cpu_dev, pos->frequency * 1000UL, true);
++		if (IS_ERR(opp))
++			continue;
++		for (i = 0; last && i < MAX_BW_PATHS; i++)
++			if (dev_pm_opp_get_bw(opp, true, i) != dev_pm_opp_get_bw(last, true, i) ||
++			    dev_pm_opp_get_bw(opp, false, i) != dev_pm_opp_get_bw(last, false, i))
++				break;
++		if (!last || i < MAX_BW_PATHS)
++			group++;
++		data->bw_group[pos - policy->freq_table] = group;
++		if (last)
++			dev_pm_opp_put(last);
++		last = opp;
++	}
++	if (last)
++		dev_pm_opp_put(last);
++	data->bw_voted = 0;
++}
++
+ static int qcom_cpufreq_update_opp(struct device *cpu_dev,
+ 				   unsigned long freq_khz,
+ 				   unsigned long volt)
+@@ -117,7 +222,6 @@ static int qcom_cpufreq_hw_target_index(struct cpufreq_policy *policy,
+ {
+ 	struct qcom_cpufreq_data *data = policy->driver_data;
+ 	const struct qcom_cpufreq_soc_data *soc_data = qcom_cpufreq.soc_data;
+-	unsigned long freq = policy->freq_table[index].frequency;
+ 	unsigned int i;
+ 
+ 	writel_relaxed(index, data->base + soc_data->reg_perf_state);
+@@ -126,8 +230,8 @@ static int qcom_cpufreq_hw_target_index(struct cpufreq_policy *policy,
+ 		for (i = 1; i < cpumask_weight(policy->related_cpus); i++)
+ 			writel_relaxed(index, data->base + soc_data->reg_perf_state + i * 4);
+ 
+-	if (icc_scaling_enabled)
+-		qcom_cpufreq_set_bw(policy, freq);
++	if (icc_scaling_enabled && qcom_cpufreq_bw_changes(data, index))
++		qcom_cpufreq_vote_bw(policy);
+ 
+ 	return 0;
+ }
+@@ -198,6 +302,9 @@ static unsigned int qcom_cpufreq_hw_fast_switch(struct cpufreq_policy *policy,
+ 		for (i = 1; i < cpumask_weight(policy->related_cpus); i++)
+ 			writel_relaxed(index, data->base + soc_data->reg_perf_state + i * 4);
+ 
++	if (icc_scaling_enabled && qcom_cpufreq_bw_changes(data, index))
++		irq_work_queue(&data->bw_irq_work);
++
+ 	return policy->freq_table[index].frequency;
+ }
+ 
+@@ -234,9 +341,9 @@ static int qcom_cpufreq_hw_read_lut(struct device *cpu_dev,
+ 		kfree(table);
+ 		return ret;
+ 	} else {
+-		policy->fast_switch_possible = true;
+ 		icc_scaling_enabled = false;
+ 	}
++	policy->fast_switch_possible = !icc_scaling_enabled || fast_switch;
+ 
+ 	for (i = 0; i < soc_data->lut_max_entries; i++) {
+ 		data = readl_relaxed(drv_data->base + soc_data->reg_freq_lut +
+@@ -297,6 +404,8 @@ static int qcom_cpufreq_hw_read_lut(struct device *cpu_dev,
+ 
+ 	table[i].frequency = CPUFREQ_TABLE_END;
+ 	policy->freq_table = table;
++	if (icc_scaling_enabled)
++		qcom_cpufreq_group_bw(cpu_dev, policy);
+ 	dev_pm_opp_set_sharing_cpus(cpu_dev, policy->cpus);
+ 
+ 	return 0;
+@@ -594,6 +703,8 @@ static void qcom_cpufreq_hw_cpu_exit(struct cpufreq_policy *policy)
+ 	struct device *cpu_dev = get_cpu_device(policy->cpu);
+ 	struct qcom_cpufreq_data *data = policy->driver_data;
+ 
++	irq_work_sync(&data->bw_irq_work);
++	cancel_work_sync(&data->bw_work);
+ 	dev_pm_opp_remove_all_dynamic(cpu_dev);
+ 	dev_pm_opp_of_cpumask_remove_table(policy->related_cpus);
+ 	qcom_cpufreq_hw_lmh_exit(data);
+@@ -714,6 +825,9 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
+ 		}
+ 
+ 		data->base = base;
++		mutex_init(&data->bw_lock);
++		init_irq_work(&data->bw_irq_work, qcom_cpufreq_bw_irq_work);
++		INIT_WORK(&data->bw_work, qcom_cpufreq_bw_work);
+ 
+ 		/* Register CPU clock for each frequency domain */
+ 		clk_init.name = kasprintf(GFP_KERNEL, "qcom_cpufreq%d", i);
