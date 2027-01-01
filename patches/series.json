@@ -25,6 +25,10 @@
     "sched-balance": {
       "about": "Par do CachyOS para o balanceamento de carga do EEVDF. No r8q só o primeiro dos dois tem efeito.",
       "kernel": true
+    },
+    "sched-slice": {
+      "about": "sched_setattr sem trabalho repetido.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -245,6 +249,21 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, interface, jogo e trabalho longo ficam iguais ao controle, dentro do ruído. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
           "revert": "Volta a comparação pelo número total de tarefas. No r8q não muda nada.",
           "sha256": "8694f0b6d74aaee98780c248fee5a746b6dbfc3adcc685c87f2dc2b6a51af301"
+        },
+        {
+          "file": "0014-sched-fair-Avoid-redundant-updates-for-unchanged-def.patch",
+          "group": "sched-slice",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "f2b79b8927ab0d62f69fa6b9cd8d21193b892d01"
+            ]
+          },
+          "why": "O sched_setattr refazia a fatia e o peso da tarefa mesmo quando nada mudava. O Android repete essa chamada a cada troca de grupo e de prioridade.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Repetir o sched_setparam cai de 3256 para 1335 instruções. Falta saber quantas vezes por segundo o Android faz isso. No aparelho: conte as chamadas em um trace antes de promover.",
+          "revert": "Cada chamada repetida volta a tirar e a pôr a tarefa na fila.",
+          "sha256": "214b2941ab97fe1ade1752e6e562cf5b38509fd46476fd8e0ed9cf7f629e2fdf"
         }
       ]
     },
