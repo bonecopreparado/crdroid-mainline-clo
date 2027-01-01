@@ -163,6 +163,26 @@ static int by_value(const void *a, const void *b)
 
 /* ------------------------------------------------- políticas, domínios e EAS */
 
+/*
+ * Com as frequências novas o kernel refaz os domínios em uma thread dele. Ele libera o domínio antigo
+ * antes de apagar os arquivos que apontam para ele, então ler no meio da troca é ler memória liberada.
+ * É do v7.4, só existe com sched_verbose, e o KASAN pega. Espera os arquivos ficarem um segundo iguais.
+ */
+static void wait_domains(void)
+{
+	struct stat st;
+	ino_t last = 0;
+	int i, same = 0;
+
+	for (i = 0; i < 300 && same < 5; i++) {
+		usleep(200000);
+		if (stat("/sys/kernel/debug/sched/domains/cpu0/domain0/name", &st))
+			continue;
+		same = st.st_ino == last ? same + 1 : 0;
+		last = st.st_ino;
+	}
+}
+
 static void check_platform(void)
 {
 	static const struct { int cpu; long max; const char *cpus; } want[] = {
@@ -193,9 +213,7 @@ static void check_platform(void)
 	}
 	CHECK("cpu-capacidades", ok, "%s", detail);
 
-	/* Com as frequências novas o kernel refaz os domínios em uma thread dele. Em uma VM lenta isso demora. */
-	for (i = 0; i < 250 && !*get("/sys/kernel/debug/sched/domains/cpu0/domain0/name"); i++)
-		usleep(20000);
+	wait_domains();
 	snprintf(detail, sizeof(detail), "%s", get("/sys/kernel/debug/sched/domains/cpu0/domain0/name"));
 	ok = !strcmp(detail, "MC") && access("/sys/kernel/debug/sched/domains/cpu0/domain1", F_OK);
 	CHECK("dominio-unico", ok, "cpu0: domain0=%s%s", detail,
