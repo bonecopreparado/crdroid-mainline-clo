@@ -210,7 +210,7 @@ Cuidados:
 
 | O quê | Onde |
 |---|---|
-| Imagens e ZIP | `~/android-r8q/out-<variante>-<perfil>-<id>/target/product/r8q` |
+| Imagens e ZIP | `~/android-r8q/out/target/product/r8q`. Os dos outros perfis ficam em `out-<variante>-<perfil>-<id>` |
 | Relatório que pode sair da máquina | `~/android-r8q/relatorios/<build>-<variante>-<perfil>/publico` |
 | Símbolos e logs, que não podem | a mesma pasta, em `privado` |
 
@@ -219,7 +219,7 @@ Cuidados:
 Depois de ter os dois com o **mesmo perfil e o mesmo Clang**:
 
 ```bash
-tools/compare_builds.py ~/r8q-kernel/out-kernel/<id> ~/android-r8q/out-<variante>-<perfil>-<id>/target/product/r8q/obj/KERNEL_OBJ
+tools/compare_builds.py ~/r8q-kernel/out-kernel/<id> ~/android-r8q/out/target/product/r8q/obj/KERNEL_OBJ
 ```
 
 Com Clang diferente, use o `kernel_report.py`, que mostra a diferença sem reprovar. Esta comparação nunca foi feita: é a primeira coisa que a sua máquina pode provar e a minha não.
@@ -240,7 +240,7 @@ Só em aparelho de laboratório, sem dados pessoais: a partição de dados fica 
 | Série na árvore | `tools/patches.py revert --workspace ~/android-r8q` |
 | Kernel de um perfil | reinstale o ZIP do controle, inteiro |
 | Não liga | o recovery do controle, e depois [recovery.md](recovery.md) |
-| Uma pasta de saída | apague `out-<variante>-<perfil>-<id>`. As outras não dependem dela |
+| Uma pasta de saída | apague `out`, se for a do último perfil, ou `out-<variante>-<perfil>-<id>`. As outras não dependem dela |
 
 ## Se falhar
 

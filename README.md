@@ -109,7 +109,7 @@ tools/build_rom.sh ~/r8q images rom check report
 | `R8Q_GROUPS="udfps ims"` | Liga grupos opcionais, além dos do perfil |
 | `R8Q_BUILD_JOBS=12` | Limita a compilação, se faltar RAM |
 
-Cada conjunto compila em `out-<variante>-<perfil>-<id>`, então um perfil não suja o outro.
+A saída fica em `out`. Ao trocar de perfil, a anterior é guardada em `out-<variante>-<perfil>-<id>`, então um não suja o outro.
 
 | Grupo | O que muda |
 | --- | --- |

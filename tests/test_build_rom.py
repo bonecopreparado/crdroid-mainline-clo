@@ -44,10 +44,9 @@ sync)
     ;;
 esac
 '''
-ENVSETUP = '''[[ $OUT_DIR = "$PWD"/out-* ]] || echo "OUT_DIR relativo" >>"$LOG"
-export OUT=$OUT_DIR/target/product/r8q
+ENVSETUP = '''export OUT=$PWD/$OUT_DIR/target/product/r8q
 false  # o envsetup de verdade tem comandos que falham
-breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=${OUT_DIR#"$PWD"/}" >>"$LOG"; BUILT=$2; }
+breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR set=$(cat "$OUT_DIR/.r8q")" >>"$LOG"; BUILT=$2; }
 get_build_var() {
     case $1 in
     TARGET_PRODUCT) echo "${PRODUCT:-lineage_r8q}" ;;
@@ -129,7 +128,7 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(log[1], "repo init -m recorte.xml")
         self.assertEqual(log[4], "repo sync -c -j4 --no-tags --no-clone-bundle --fail-fast")
         self.assertNotRegex(" ".join(log), "force|no-repo-verify")
-        self.assertRegex(log[9], r"breakfast r8q userdebug dryrun=true lab= number=r8q\.[0-9a-f]{12}\.0123456789ab user=r8q out=out-userdebug-reference-0123456789ab$")
+        self.assertRegex(log[9], r"breakfast r8q userdebug dryrun=true lab= number=r8q\.[0-9a-f]{12}\.0123456789ab user=r8q out=out set=userdebug-reference-0123456789ab$")
         self.assertTrue(log[10].endswith(" TARGET_RESTRICTS_ASHMEM_USAGE RELEASE_A RELEASE_B"))
         self.assertTrue(log[-3].endswith("-r8q-v13.2.zip"))
         modules = next(line for line in log if line.startswith("check_modules"))
@@ -198,12 +197,30 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
         log = " ".join(self.run_it("product", "rom", "check", R8Q_VARIANT="lab", R8Q_GROUPS="udfps")[2])
         self.assertIn("breakfast r8q userdebug dryrun=true lab=true", log)
-        self.assertIn("out=out-lab-avulso-0123456789ab", log)
+        self.assertIn("out=out set=lab-avulso-0123456789ab", log)
         self.assertRegex(log, r"kernel_config check --config \S+ --variant lab --group udfps .* check_boot .* --lab ")
         self.assertRegex(log, r"check_hals --out \S+ --group udfps ")
         log = self.run_it("patch", "product", R8Q_VARIANT="user", R8Q_GROUPS="udfps ims", R8Q_LAB_BUILD="true")[2]
         self.assertEqual(log[0], f"patches apply --workspace {self.ws} --switch --profile reference --group udfps --group ims")
         self.assertIn("breakfast r8q user dryrun=true lab= ", log[2])
+
+    def test_conjuntos_se_revezam_em_out(self):
+        self.assertEqual(self.run_it("host", "init", "sync", "product")[0], 0)
+        ref, perf = "userdebug-reference-0123456789ab", "userdebug-performance-0123456789ab"
+        out = self.ws / "out"
+        (out / "marca").write_text("reference")
+        self.assertEqual(self.run_it("product", R8Q_PROFILE="performance")[0], 0)
+        self.assertEqual((out / ".r8q").read_text().strip(), perf)
+        self.assertEqual((self.ws / f"out-{ref}/marca").read_text(), "reference")
+        self.assertEqual(self.run_it("product")[0], 0)
+        self.assertEqual((out / "marca").read_text(), "reference")
+        self.assertTrue((self.ws / f"out-{perf}").is_dir())
+        self.assertFalse((self.ws / f"out-{ref}").exists())
+        (self.ws / f"out-{perf}/.r8q").unlink()
+        self.refuse("versão antiga", "product", R8Q_PROFILE="performance")
+        self.assertEqual((out / "marca").read_text(), "reference")
+        (out / ".r8q").unlink()
+        self.refuse("não foi criada por este script", "product")
 
     def test_perfil(self):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
@@ -211,7 +228,7 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(log[0], f"patches apply --workspace {self.ws} --switch --profile performance")
         text = " ".join(log)
-        for part in ("out=out-userdebug-performance-0123456789ab", "m -j6 nothing", "m -j6 kernel dtboimage", "mka -j6 bacon", "check_hals --out"):
+        for part in ("out=out set=userdebug-performance-0123456789ab", "m -j6 nothing", "m -j6 kernel dtboimage", "mka -j6 bacon", "check_hals --out"):
             self.assertIn(part, text)
         self.assertRegex(text, r"kernel_config check --config \S+ --group udfps ")
         versions = next(self.ws.glob("relatorios/*-userdebug-performance/publico/versoes.txt")).read_text()

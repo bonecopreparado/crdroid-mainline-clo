@@ -21,7 +21,8 @@
 #   R8Q_MIN_RAM_GB   mínimo de RAM (padrão 64)
 #   R8Q_MIN_DISK_GB  mínimo de disco livre para começar (padrão 400)
 #
-# Cada conjunto compila em out-<variante>-<perfil>-<id>. O id muda com os grupos, os
+# A saída fica em out, e out/.r8q diz de que conjunto ela é: <variante>-<perfil>-<id>. Ao trocar de
+# conjunto, ela é guardada em out-<conjunto>, e a do novo volta para out. O id muda com os grupos, os
 # patches e o manifesto, que fixa também os compiladores. Nada é publicado, assinado com chave
 # própria nem instalado em aparelho, e nenhum arquivo local é sobrescrito.
 set -euo pipefail
@@ -83,6 +84,29 @@ stage_host() {
     fi
     rm -r "$dir"
     echo "OK    $ram GB de RAM, $disk GB livres"
+}
+
+# A pasta tem que se chamar out: o kernel.mk só completa o caminho com esse nome, e o siso recusa um
+# caminho completo. Por isso os conjuntos se revezam nela em vez de cada um ter a sua.
+open_out() {
+    local now=
+    cd "$WS"
+    if [ -e out ] || [ -L out ]; then
+        now=$(cat out/.r8q 2>/dev/null) || die "$WS/out não foi criada por este script. Mova ou apague antes"
+        [ "$now" != "$1" ] || return 0
+        [ ! -e "out-$now" ] || die "out é do conjunto $now, mas out-$now também existe"
+    fi
+    [ ! -e "out-$1" ] || [ "$(cat "out-$1/.r8q" 2>/dev/null)" = "$1" ] || die "$WS/out-$1 é de uma versão antiga deste script. Apague"
+    if [ -n "$now" ]; then
+        mv out "out-$now"
+        echo "OK    a saída de $now ficou guardada em out-$now"
+    fi
+    if [ -e "out-$1" ]; then
+        mv "out-$1" out
+    else
+        mkdir out
+        echo "$1" >out/.r8q
+    fi
 }
 
 stage_init() {
@@ -303,9 +327,7 @@ main() {
     BUILD_NUMBER=r8q.$(git -C "$KIT" rev-parse --short=12 HEAD).$SET$DIRTY
     BUILD_DATETIME=$(git -C "$KIT" log -1 --format=%ct)
     export BUILD_NUMBER BUILD_DATETIME BUILD_USERNAME=r8q BUILD_HOSTNAME=r8q
-    # Caminho completo: o kernel.mk só o completa sozinho quando a pasta se chama "out". Com outro nome
-    # relativo, o make do kernel escreve dentro das fontes e a configuração se perde.
-    export OUT_DIR=$WS/out-$VARIANT-$LABEL-$SET
+    export OUT_DIR=out
     REPORT=${R8Q_REPORT:-$WS/relatorios/$BUILD_NUMBER-$VARIANT-$LABEL}
     if [ -n "${R8Q_CCACHE:-}" ]; then
         # Um cache por conjunto de fontes: o manifesto fixa também os compiladores.
@@ -320,6 +342,7 @@ main() {
         [[ " ${chosen[*]} " == *" $stage "* ]] || continue
         printf '\n== %s\n' "$stage"
         started=$SECONDS
+        case $stage in product | images | rom | check | report) open_out "$VARIANT-$LABEL-$SET" ;; esac
         "stage_$stage"
         echo "== $stage pronta em $((SECONDS - started)) s"
     done

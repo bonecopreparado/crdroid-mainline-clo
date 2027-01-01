@@ -130,11 +130,11 @@ R8Q_PROFILE=oc-lab tools/build_rom.sh ~/android-r8q-oc
 ```
 
 ```bash
-cd ~/android-r8q-oc && source build/envsetup.sh && export OUT_DIR=$(ls -d out-*-oc-lab-*) && breakfast r8q userdebug && m r8q-gpu-check
+cd ~/android-r8q-oc && source build/envsetup.sh && breakfast r8q userdebug && m r8q-gpu-check
 ```
 
 ```bash
-tools/oc_lab.py --alias r8q-a --unit ~/r8q-a.json --source ~/android-r8q-oc/kernel/mainline/sm8250 --check ~/android-r8q-oc/out-*/target/product/r8q/system/bin/r8q-gpu-check --ambient 24 --minutes 2 --out ~/r8q-oc
+tools/oc_lab.py --alias r8q-a --unit ~/r8q-a.json --source ~/android-r8q-oc/kernel/mainline/sm8250 --check ~/android-r8q-oc/out/target/product/r8q/system/bin/r8q-gpu-check --ambient 24 --minutes 2 --out ~/r8q-oc
 ```
 
 Comece com dois minutos. Se o rótulo for `observado`, repita com `--minutes 10 --run 2`.

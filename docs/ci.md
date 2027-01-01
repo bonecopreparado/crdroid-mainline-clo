@@ -70,7 +70,7 @@ O workflow envia só `publico/`, por 14 dias. Leia antes de compartilhar.
 | --- | --- |
 | `publico/` | Manifesto exato, `.config`, série e hashes dos patches, SHA-256 das imagens, relatório das conferências, versões do compilador, avisos de licença e erro da build já sem dados pessoais |
 | `privado/` | `vmlinux`, `System.map` e onde estão os símbolos |
-| `out-<variante>-<perfil>-<id>/` | ZIP da ROM e imagens |
+| `out/` e `out-<variante>-<perfil>-<id>/` | ZIP da ROM e imagens |
 
 O ZIP não sai porque leva firmware da Samsung sem licença conhecida. Os símbolos ficam porque só servem com a build exata, e você vai precisar deles para ler um tombstone.
 
