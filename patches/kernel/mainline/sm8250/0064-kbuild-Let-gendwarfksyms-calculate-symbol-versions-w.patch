@@ -1,0 +1,96 @@
+From 1053d7cec181378e84cd1f7b39dd6c716b2d117a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:43:36 +0000
+Subject: [PATCH 64/64] kbuild: Let gendwarfksyms calculate symbol versions
+ with ThinLTO
+
+Rust needs MODVERSIONS with gendwarfksyms, and gendwarfksyms needs ELF
+objects with DWARF. With LTO the compiler writes bitcode. Kconfig resolves
+this silently: asking for ThinLTO turns RUST off, and with it the Rust
+Binder driver that Android boots with on this device. Android common kernels
+that ship Rust have LTO off for this reason.
+
+Assembly files have the same problem. There is no DWARF for their exported
+symbols, so Kbuild compiles a small C file on the side for the types. Do
+that with C files too. When an object is bitcode and exports something,
+compile its source once more without LTO, calculate the versions from that
+object and delete it. The types do not depend on LTO, so the versions must
+be the same as in a build without it. That is how this was tested.
+
+This costs compile time for each file that exports symbols. The Rust helpers
+stay out of LTO, since nothing could inline them into Rust objects anyway.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ kernel/module/Kconfig  |  4 ++--
+ rust/Makefile          |  4 +++-
+ scripts/Makefile.build | 17 ++++++++++++++++-
+ 3 files changed, 21 insertions(+), 4 deletions(-)
+
+diff --git a/kernel/module/Kconfig b/kernel/module/Kconfig
+index 43b1bb01f..5e91d0da3 100644
+--- a/kernel/module/Kconfig
++++ b/kernel/module/Kconfig
+@@ -191,8 +191,8 @@ config GENDWARFKSYMS
+ 	depends on DEBUG_INFO
+ 	# Requires full debugging information, split DWARF not supported.
+ 	depends on !DEBUG_INFO_REDUCED && !DEBUG_INFO_SPLIT
+-	# Requires ELF object files.
+-	depends on !LTO
++	# Requires ELF object files. With ThinLTO, Kbuild makes them on the side.
++	depends on !LTO || LTO_CLANG_THIN
+ 	# To avoid conflicts with the discarded __gendwarfksyms_ptr symbols on
+ 	# X86, requires pahole before commit 47dcb534e253 ("btf_encoder: Stop
+ 	# indexing symbols for VARs") or after commit 9810758003ce ("btf_encoder:
+diff --git a/rust/Makefile b/rust/Makefile
+index 6dceabbf0..b4200161c 100644
+--- a/rust/Makefile
++++ b/rust/Makefile
+@@ -731,7 +731,9 @@ define rule_rust_cc_library
+ endef
+ 
+ # helpers.o uses the same export mechanism as Rust libraries, so ensure symbol
+-# versions are calculated for the helpers too.
++# versions are calculated for the helpers too. That needs an ELF object, and
++# LTO would gain nothing: Rust objects are ELF too, so nothing inlines a helper.
++CFLAGS_REMOVE_helpers/helpers.o += $(CC_FLAGS_LTO)
+ $(obj)/helpers/helpers.o: $(src)/helpers/helpers.c $(recordmcount_source) FORCE
+ 	+$(call if_changed_rule,rust_cc_library)
+ 
+diff --git a/scripts/Makefile.build b/scripts/Makefile.build
+index 6127feb97..e257c9b12 100644
+--- a/scripts/Makefile.build
++++ b/scripts/Makefile.build
+@@ -203,8 +203,22 @@ genksyms = $(objtree)/scripts/genksyms/genksyms		\
+ 
+ # These mirror gensymtypes_S and co below, keep them in synch.
+ ifdef CONFIG_GENDWARFKSYMS
++ifdef CONFIG_LTO_CLANG
++# With LTO the object is LLVM bitcode, and its DWARF only comes with the link.
++# Compile the source once more without LTO, only for the types. An object that
++# opted out of LTO is ELF already.
++no_lto_c_flags = $(filter-out -Wp$(comma)-MMD$(comma)% $(CC_FLAGS_LTO),$(c_flags))
++cmd_gensymtypes_c = $(if $(skip_gendwarfksyms),,				\
++	$(if $(filter $(CC_FLAGS_LTO),$(c_flags)),				\
++	( $(CC) $(no_lto_c_flags) -c -o $(@:.o=.gendwarfksyms.o) $< &&		\
++	  $(call getexportsymbols,\1) |						\
++	  $(gendwarfksyms) $(@:.o=.gendwarfksyms.o); ret=$$?;			\
++	  rm -f $(@:.o=.gendwarfksyms.o); exit $$ret ),				\
++	$(call getexportsymbols,\1) | $(gendwarfksyms) $@))
++else
+ cmd_gensymtypes_c = $(if $(skip_gendwarfksyms),,	\
+ 	$(call getexportsymbols,\1) | $(gendwarfksyms) $@)
++endif # CONFIG_LTO_CLANG
+ else
+ cmd_gensymtypes_c = $(CPP) -D__GENKSYMS__ $(c_flags) $< | $(genksyms)
+ endif # CONFIG_GENDWARFKSYMS
+@@ -430,7 +444,8 @@ getasmexports =								\
+ ifdef CONFIG_GENDWARFKSYMS
+ cmd_gensymtypes_S =							\
+ 	$(getasmexports) |						\
+-	$(CC) $(c_flags) -c -o $(@:.o=.gendwarfksyms.o) -xc -;		\
++	$(CC) $(filter-out $(CC_FLAGS_LTO),$(c_flags)) -c		\
++		-o $(@:.o=.gendwarfksyms.o) -xc -;			\
+ 	$(call getexportsymbols,\1) |					\
+ 	$(gendwarfksyms) $(@:.o=.gendwarfksyms.o)
+ else

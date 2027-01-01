@@ -80,6 +80,10 @@
       "requires": [
         "gpu-acd"
       ]
+    },
+    "thinlto": {
+      "about": "Kernel com ThinLTO sem perder Rust, Binder, CFI nem a versão dos símbolos.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -1047,6 +1051,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Sem o ponto turbo o atributo não existe e nada muda. No aparelho: só com tools/gpu_opp.py check aprovado para a sua unidade e com o plano de docs/OC-R8Q.md.",
           "revert": "O ponto some da tabela.",
           "sha256": "288dabd7c4f98b60d09403d999b2dbfbc600276981ca1700c0fbe0fd6ce87999"
+        },
+        {
+          "file": "0064-kbuild-Let-gendwarfksyms-calculate-symbol-versions-w.patch",
+          "group": "thinlto",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O kernel recusa ThinLTO junto com GENDWARFKSYMS, porque o objeto que ele lê vira bitcode. Sem GENDWARFKSYMS caem o Rust e o Binder, sem aviso. O patch compila de novo em ELF só os arquivos que exportam símbolos e calcula a versão a partir dali. Os 17.024 símbolos saem com o mesmo CRC de antes.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Com a configuração do aparelho, os 17.024 símbolos saem com o mesmo CRC do controle, e Rust, Binder, CFI e a recusa de módulo estranho continuam. A Image cresce 3,8% e a folga antes do DTB cai 1 MiB. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
+          "revert": "ThinLTO volta a desligar Rust e Binder em silêncio. O fragmento do device tem que sair junto.",
+          "sha256": "75d4b2d2e81a762a5f018d35d71d63eba3a953c69b2e90ae7e62827904d4d22d"
         }
       ]
     },
@@ -1440,6 +1457,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Sem o ponto turbo o atributo não existe e nada muda. No aparelho: só com tools/gpu_opp.py check aprovado para a sua unidade e com o plano de docs/OC-R8Q.md.",
           "revert": "O laboratório perde a prova, e o tools/oc_lab.py deixa de rodar.",
           "sha256": "c17e050b5fce50ca8b38c477b57076eccd5ca87c75aac2f5b1ace54b7842f835"
+        },
+        {
+          "file": "0027-r8q-kernel-Build-with-ThinLTO.patch",
+          "group": "thinlto",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Pede ThinLTO no build da ROM e no build só do kernel. Só funciona com o patch do kernel do mesmo grupo.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Com a configuração do aparelho, os 17.024 símbolos saem com o mesmo CRC do controle, e Rust, Binder, CFI e a recusa de módulo estranho continuam. A Image cresce 3,8% e a folga antes do DTB cai 1 MiB. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
+          "revert": "O kernel volta a sair sem LTO.",
+          "sha256": "65e153628df447a0296a4cddf1517e848b85d8403e238c635b3f60d214441156"
         }
       ]
     },

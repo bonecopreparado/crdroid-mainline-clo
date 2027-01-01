@@ -1,0 +1,41 @@
+From 6b0f50c3cab54d1adf76d2d33a86cd24cf6743a5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 22:08:33 +0000
+Subject: [PATCH 27/30] r8q: kernel: Build with ThinLTO
+
+Let Clang optimize across the files of the kernel. Expect an Image that is
+3.8% larger and a longer link. Whether the phone gets faster is an open
+question, so this stays in a group of its own.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfig.mk                | 3 +++
+ configs/kernel/thinlto.config | 5 +++++
+ 2 files changed, 8 insertions(+)
+ create mode 100644 configs/kernel/thinlto.config
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 2b5f592..36f9256 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -80,6 +80,9 @@ ifeq ($(R8Q_LAB_BUILD),true)
+ TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/lab.config
+ endif
+ 
++# Optimize across the files of the kernel
++TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/thinlto.config
++
+ # Use the date of the last commit. With the time of the build, no two images are the same.
+ TARGET_KERNEL_ADDITIONAL_FLAGS += \
+     KBUILD_BUILD_TIMESTAMP="$(shell TZ=UTC git -C $(TARGET_KERNEL_SOURCE) log -1 --date=format-local:'%a %b %d %H:%M:%S UTC %Y' --format=%cd)"
+diff --git a/configs/kernel/thinlto.config b/configs/kernel/thinlto.config
+new file mode 100644
+index 0000000..c5a1070
+--- /dev/null
++++ b/configs/kernel/thinlto.config
+@@ -0,0 +1,5 @@
++# Only for the thinlto group, applied after crdroid.config. It needs the kernel
++# patch of the same group. Without it Kconfig turns off GENDWARFKSYMS, then Rust
++# and with it Binder, and says nothing.
++CONFIG_LTO_CLANG_THIN=y
++# CONFIG_LTO_NONE is not set
