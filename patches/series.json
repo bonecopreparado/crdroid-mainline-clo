@@ -37,6 +37,10 @@
     "sched-bore": {
       "about": "BORE 7.0.6 no lugar do EEVDF puro. Ajuda interface e jogo que disputam a CPU com threads do próprio app, e tira tempo do trabalho longo.",
       "kernel": true
+    },
+    "sched-hz1000": {
+      "about": "Tick de 1000 Hz em vez de 300. Para medir com e sem BORE.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -643,6 +647,19 @@
           "test": "testado no host: o produto resolvido passa a declarar supports_background_blur=1. O Android já sai com a opção ligada. No aparelho: tools/measure.py --option window-blur compara os dois sem outra build.",
           "revert": "O desfoque volta a ficar indisponível, e a opção do desenvolvedor deixa de ter efeito.",
           "sha256": "f1a6e78ecd366b8d5fa0b552c11f17a28dd5e50b5e2a02135f8ef546eaab9740"
+        },
+        {
+          "file": "0023-r8q-kernel-Tick-at-1000-Hz.patch",
+          "group": "sched-hz1000",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Em 300 Hz a fatia do escalonador só termina de 3,3 em 3,3 ms, 40% de um quadro a 120 Hz, e o BORE arredonda a fatia dele para isso. Em 1000 Hz ela fica em 2 ms. Custa 700 interrupções a mais por segundo em cada núcleo ocupado.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada o jogo disputado atrasa 100% dos quadros, contra 79 do controle. Com o BORE são 26%, contra 5 a 300 Hz. No aparelho: só vale medir para confirmar a recusa, com a build do grupo e tools/bench_sustained.py.",
+          "revert": "O tick volta a 300 Hz.",
+          "sha256": "e74969dd828ce9e72f981789cfae443d47907f1b7fcd6544dd559c4c696814c8"
         }
       ]
     },
