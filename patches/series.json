@@ -57,6 +57,10 @@
     "mglru-fg": {
       "about": "MGLRU-FG do CachyOS: páginas usadas com frequência ficam na memória. Mexe em 22 arquivos do gerenciador de memória.",
       "kernel": true
+    },
+    "mm-prefetch": {
+      "about": "Um prefetch na varredura do MGLRU.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -936,6 +940,21 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
           "revert": "Sai junto com a série.",
           "sha256": "16b29f0638d34831b6eeb02b913e6ff19ed795ed1ddb0bd8660d66059f090842"
+        },
+        {
+          "file": "0058-mm-mglru-prefetch-the-previous-folio-in-scan_folios.patch",
+          "group": "mm-prefetch",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "c55440da2fe72a7bc7963967ff37226ff25f3a40"
+            ]
+          },
+          "why": "Busca a próxima página antes de precisar dela na varredura do MGLRU, com a trava da LRU na mão. O ganho relatado aparece com muitas threads recuperando memória ao mesmo tempo.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O compilador emite prfm pstl1keep na varredura. A VM não tem cache, então nem o custo nem o ganho aparecem nela. No aparelho: contadores de ciclos do kswapd com a memória cheia.",
+          "revert": "A varredura volta a esperar cada página.",
+          "sha256": "3a11f6b96e96e33bc53dd886fa1f2a69e1fc946c88e936c968cc47b118a63dca"
         }
       ]
     },
