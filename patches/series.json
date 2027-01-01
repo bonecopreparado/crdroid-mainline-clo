@@ -102,6 +102,10 @@
       "requires": [
         "sched-proxy"
       ]
+    },
+    "afdo-collect": {
+      "about": "Laboratório: grava os desvios do kernel para o AutoFDO. Não acelera nada e pode não ligar em aparelho de loja.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -1576,6 +1580,19 @@
           "test": "testado em VM com os grupos do Android na CPU simulada: a interface a 120 Hz que divide o núcleo com duas threads de fundo passa de 11,9% de quadros atrasados para zero. Sem o sched-proxy, a maior espera por um mutex do kernel sobe de 12 para 203 ms. Com ele fica em 14. A política SELinux compilada deixa o vendor_init gravar ali. No aparelho: tools/measure.py --option cpu-shares compara 51 e 1024 em qualquer build, com uma atualização de apps em andamento.",
           "revert": "Os grupos voltam a ter o mesmo peso. Sem outra build: escreva 1024 nos três cpu.shares.",
           "sha256": "f5f55fbb8eec470e8cc34c754e9f1e012f7fef0267131ba76af20578d57d1212"
+        },
+        {
+          "file": "0031-r8q-kernel-Record-branch-profiles-for-AutoFDO-in-the.patch",
+          "group": "afdo-collect",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Kernel de laboratório que grava os desvios que toma, para uma build futura ser otimizada com AutoFDO. Liga as oito unidades de rastreio da CPU, que o DTS já descreve e o port deixa sem driver. Não é mais rápido. Se a Samsung queimou o fusível de depuração, o primeiro acesso pode travar o boot.",
+          "test": "testado no host: a configuração resolve, com CoreSight e AutoFDO, e os arquivos do ETM e do escalonador compilam sem aviso. O coletor tem teste com um aparelho de mentira. No aparelho: só em unidade de laboratório, com a boot.img anterior pronta: o ETM pode estar trancado por fusível.",
+          "revert": "As unidades de rastreio voltam a ficar sem driver, e não há como colher perfil.",
+          "sha256": "d1fb34436b9e05b5bff3a94ac2c3f488408e78d5de06285634248b0a8a79a4a7"
         }
       ]
     },

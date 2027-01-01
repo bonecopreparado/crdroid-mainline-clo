@@ -22,6 +22,12 @@
     "thinlto": {
       "LTO_CLANG_THIN": {"allowed": ["y"], "why": "é o que o grupo mede"},
       "LTO_NONE": {"allowed": ["n"], "why": "o pedido de ThinLTO pode ser recusado sem aviso"}
+    },
+    "afdo-collect": {
+      "AUTOFDO_CLANG": {"allowed": ["y"], "why": "sem ele o rastreio não volta à linha do código"},
+      "CORESIGHT": {"allowed": ["y"], "why": "unidades de rastreio da CPU"},
+      "CORESIGHT_SOURCE_ETM4X": {"allowed": ["y"], "why": "é quem grava os desvios"},
+      "CORESIGHT_LINK_AND_SINK_TMC": {"allowed": ["y"], "why": "é onde o rastreio fica na RAM"}
     }
   },
   "symbols": {
