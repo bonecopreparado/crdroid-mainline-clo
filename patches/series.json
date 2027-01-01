@@ -29,6 +29,10 @@
     "sched-slice": {
       "about": "sched_setattr sem trabalho repetido.",
       "kernel": true
+    },
+    "sched-pelt": {
+      "about": "Memória do PELT ajustável em execução. Resultado negativo na simulação, fica fora de todos os perfis.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -264,6 +268,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Repetir o sched_setparam cai de 3256 para 1335 instruções. Falta saber quantas vezes por segundo o Android faz isso. No aparelho: conte as chamadas em um trace antes de promover.",
           "revert": "Cada chamada repetida volta a tirar e a pôr a tarefa na fila.",
           "sha256": "214b2941ab97fe1ade1752e6e562cf5b38509fd46476fd8e0ed9cf7f629e2fdf"
+        },
+        {
+          "file": "0015-sched-pelt-Let-the-half-life-be-shortened-at-run-tim.patch",
+          "group": "sched-pelt",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Encurta a memória do PELT de 32 para 16 ou 8 ms, por sysctl. A ideia é de Vincent Donnefort e viveu no kernel do Android até o 6.12. A simulação deu resultado negativo: o toque fica mais rápido, mas a rolagem passa a perder quadros, porque a thread da interface é esquecida enquanto a de desenho roda.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, com 16 ms o toque cai de 44 para 25 ms e os quadros de 4 ms atrasam 50%, contra 0 no controle. Com 8 ms, 100%. No aparelho: tools/measure.py --option cpu-pelt compara os três sem outra build.",
+          "revert": "O sysctl some. O valor padrão já era o de sempre.",
+          "sha256": "5f733f214f70ddb987fe8230e7cf568de33de2771f8f393685a9866fe4c31ba1"
         }
       ]
     },

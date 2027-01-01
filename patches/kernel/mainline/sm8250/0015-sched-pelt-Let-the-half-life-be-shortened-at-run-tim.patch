@@ -1,0 +1,227 @@
+From 33196397f1a3ad5f641e6cc9b0d32eb05554df18 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:05:24 +0000
+Subject: [PATCH 15/64] sched/pelt: Let the half-life be shortened at run time
+
+A task that turns CPU bound on an idle SM8250 takes about 120 ms to bring
+the prime CPU to its highest frequency, 14 frames of a 120 Hz screen. The
+time comes from PELT, which forgets by half every 32 ms, and from frequency
+invariance, which slows it down further while the CPU is still slow.
+
+Run the clock of PELT two or four times as fast as the task clock when
+kernel.sched_pelt_multiplier asks for it. That gives a half-life of 16 or
+8 ms without new decay tables. The default of 1 changes nothing.
+
+The idea and most of the code come from "sched/pelt: Introduce PELT
+multiplier" by Vincent Donnefort, posted by Dietmar Eggemann in 2022, in the
+form that the Android common kernel carries up to android16-6.12. Two
+differences: the time a CPU has been idle is multiplied too when the load of
+a sleeping task is caught up during a migration, and a rejected value never
+becomes visible.
+
+Link: https://lore.kernel.org/lkml/20220829055450.1703092-2-dietmar.eggemann@arm.com/
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ Documentation/admin-guide/sysctl/kernel.rst |  9 +++++
+ kernel/sched/core.c                         |  2 +-
+ kernel/sched/fair.c                         |  5 ++-
+ kernel/sched/pelt.c                         | 45 +++++++++++++++++++++
+ kernel/sched/pelt.h                         | 32 +++++++++++++--
+ kernel/sched/sched.h                        |  1 +
+ 6 files changed, 88 insertions(+), 6 deletions(-)
+
+diff --git a/Documentation/admin-guide/sysctl/kernel.rst b/Documentation/admin-guide/sysctl/kernel.rst
+index 608055d7c..1b7d5450f 100644
+--- a/Documentation/admin-guide/sysctl/kernel.rst
++++ b/Documentation/admin-guide/sysctl/kernel.rst
+@@ -1259,6 +1259,15 @@ requirements for EAS but you do not want to use it, change
+ this value to 0. On Non-EAS platforms, write operation fails and
+ read doesn't return anything.
+ 
++sched_pelt_multiplier
++=====================
++
++How fast the load tracking of the scheduler (PELT) reacts. It forgets by half
++every 32 ms with a value of 1, 16 ms with 2 and 8 ms with 4. A higher value
++raises the CPU frequency and moves a task to a bigger CPU sooner when its load
++grows, and lets go of both sooner too. Periodic tasks then look busier than
++they are, which costs energy. The default is 1.
++
+ task_delayacct
+ ===============
+ 
+diff --git a/kernel/sched/core.c b/kernel/sched/core.c
+index 4fa1c4b37..81aee293d 100644
+--- a/kernel/sched/core.c
++++ b/kernel/sched/core.c
+@@ -892,7 +892,7 @@ static void update_rq_clock_task(struct rq *rq, s64 delta)
+ 	if ((irq_delta + steal) && sched_feat(NONTASK_CAPACITY))
+ 		update_irq_load_avg(rq, irq_delta + steal);
+ #endif
+-	update_rq_clock_pelt(rq, delta);
++	update_rq_clock_task_mult(rq, delta);
+ }
+ 
+ void update_rq_clock(struct rq *rq)
+diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
+index 850583896..26eb4e43e 100644
+--- a/kernel/sched/fair.c
++++ b/kernel/sched/fair.c
+@@ -5751,7 +5751,7 @@ static inline void migrate_se_pelt_lag(struct sched_entity *se)
+ 	 * We can then write:
+ 	 *
+ 	 *    now = rq_clock_pelt()@rq_idle - cfs->throttled_clock_pelt_time +
+-	 *          sched_clock_cpu() - rq_clock()@rq_idle
++	 *          (sched_clock_cpu() - rq_clock()@rq_idle) * multiplier
+ 	 * Where:
+ 	 *      rq_clock_pelt()@rq_idle is rq->clock_pelt_idle
+ 	 *      rq_clock()@rq_idle      is rq->clock_idle
+@@ -5783,7 +5783,8 @@ static inline void migrate_se_pelt_lag(struct sched_entity *se)
+ 		 */
+ 		now = lut;
+ 	else
+-		now += sched_clock_cpu(cpu_of(rq)) - u64_u32_load(rq->clock_idle);
++		now += (sched_clock_cpu(cpu_of(rq)) - u64_u32_load(rq->clock_idle))
++			<< READ_ONCE(sched_pelt_lshift);
+ 
+ 	__update_load_avg_blocked_se(now, se);
+ }
+diff --git a/kernel/sched/pelt.c b/kernel/sched/pelt.c
+index 1df3b0ccb..8007ae6e4 100644
+--- a/kernel/sched/pelt.c
++++ b/kernel/sched/pelt.c
+@@ -25,6 +25,8 @@
+  */
+ #include "pelt.h"
+ 
++__read_mostly unsigned int sched_pelt_lshift;
++
+ /*
+  * Approximate:
+  *   val * y^n,    where y^32 ~= 0.5 (~1 scheduling period)
+@@ -488,3 +490,46 @@ bool update_other_load_avgs(struct rq *rq)
+ 		update_hw_load_avg(rq_clock_task(rq), rq, hw_pressure) |
+ 		update_irq_load_avg(rq, 0);
+ }
++
++#ifdef CONFIG_SYSCTL
++static unsigned int sysctl_sched_pelt_multiplier = 1;
++
++static int sched_pelt_multiplier_handler(const struct ctl_table *table, int write,
++					 void *buffer, size_t *lenp, loff_t *ppos)
++{
++	static DEFINE_MUTEX(lock);
++	unsigned int value;
++	struct ctl_table tmp = *table;
++	int ret;
++
++	guard(mutex)(&lock);
++	value = sysctl_sched_pelt_multiplier;
++	tmp.data = &value;
++	ret = proc_douintvec(&tmp, write, buffer, lenp, ppos);
++	if (ret || !write)
++		return ret;
++	if (value != 1 && value != 2 && value != 4)
++		return -EINVAL;
++
++	sysctl_sched_pelt_multiplier = value;
++	WRITE_ONCE(sched_pelt_lshift, ilog2(value));
++	return 0;
++}
++
++static const struct ctl_table sched_pelt_sysctls[] = {
++	{
++		.procname	= "sched_pelt_multiplier",
++		.data		= &sysctl_sched_pelt_multiplier,
++		.maxlen		= sizeof(unsigned int),
++		.mode		= 0644,
++		.proc_handler	= sched_pelt_multiplier_handler,
++	},
++};
++
++static int __init sched_pelt_sysctl_init(void)
++{
++	register_sysctl_init("kernel", sched_pelt_sysctls);
++	return 0;
++}
++late_initcall(sched_pelt_sysctl_init);
++#endif /* CONFIG_SYSCTL */
+diff --git a/kernel/sched/pelt.h b/kernel/sched/pelt.h
+index f921302dc..4546e6c42 100644
+--- a/kernel/sched/pelt.h
++++ b/kernel/sched/pelt.h
+@@ -66,6 +66,17 @@ static inline void cfs_se_util_change(struct sched_avg *avg)
+ 	WRITE_ONCE(avg->util_est, enqueued);
+ }
+ 
++/* 0, 1 or 2 for a half-life of 32, 16 or 8 ms */
++extern unsigned int sched_pelt_lshift;
++
++static inline u64 rq_clock_task_mult(struct rq *rq)
++{
++	lockdep_assert_rq_held(rq);
++	assert_clock_updated(rq);
++
++	return rq->clock_task_mult;
++}
++
+ static inline u64 rq_clock_pelt(struct rq *rq)
+ {
+ 	lockdep_assert_rq_held(rq);
+@@ -74,10 +85,10 @@ static inline u64 rq_clock_pelt(struct rq *rq)
+ 	return rq->clock_pelt - rq->lost_idle_time;
+ }
+ 
+-/* The rq is idle, we can sync to clock_task */
++/* The rq is idle, we can sync to clock_task_mult */
+ static inline void _update_idle_rq_clock_pelt(struct rq *rq)
+ {
+-	rq->clock_pelt  = rq_clock_task(rq);
++	rq->clock_pelt  = rq_clock_task_mult(rq);
+ 
+ 	u64_u32_store(rq->clock_idle, rq_clock(rq));
+ 	/* Paired with smp_rmb in migrate_se_pelt_lag() */
+@@ -126,6 +137,21 @@ static inline void update_rq_clock_pelt(struct rq *rq, s64 delta)
+ 	rq->clock_pelt += delta;
+ }
+ 
++/*
++ * PELT forgets by half every 32 ms of its clock. Running that clock faster
++ * than the task clock shortens the half-life without new decay tables. Only
++ * the signals of the fair, RT and deadline classes use it: IRQ time and
++ * hardware pressure keep their own clocks.
++ */
++static inline void update_rq_clock_task_mult(struct rq *rq, s64 delta)
++{
++	delta <<= READ_ONCE(sched_pelt_lshift);
++
++	rq->clock_task_mult += delta;
++
++	update_rq_clock_pelt(rq, delta);
++}
++
+ /*
+  * When rq becomes idle, we have to check if it has lost idle time
+  * because it was fully busy. A rq is fully used when the /Sum util_sum
+@@ -152,7 +178,7 @@ static inline void update_idle_rq_clock_pelt(struct rq *rq)
+ 	 * rq's clock_task.
+ 	 */
+ 	if (util_sum >= divider)
+-		rq->lost_idle_time += rq_clock_task(rq) - rq->clock_pelt;
++		rq->lost_idle_time += rq_clock_task_mult(rq) - rq->clock_pelt;
+ 
+ 	_update_idle_rq_clock_pelt(rq);
+ }
+diff --git a/kernel/sched/sched.h b/kernel/sched/sched.h
+index 804c70317..dc7053ad0 100644
+--- a/kernel/sched/sched.h
++++ b/kernel/sched/sched.h
+@@ -1285,6 +1285,7 @@ struct rq {
+ 	 * and updated together, and should go on their own cache line.
+ 	 */
+ 	u64			clock_task ____cacheline_aligned;
++	u64			clock_task_mult;
+ 	u64			clock_pelt;
+ 	u64			clock;
+ 	unsigned long		lost_idle_time;
