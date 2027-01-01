@@ -2,7 +2,7 @@
 
 **Situação em 2026-12-31**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 95 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 117 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
 **O que não existe:** uma build da ROM e um telefone em que ela tenha iniciado.
 
@@ -90,7 +90,7 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 
 | Projeto | Branch | Commit | Patches |
 | --- | --- | --- | --- |
-| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 35 |
+| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 57 |
 | `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
 | `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
 | `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 24 |

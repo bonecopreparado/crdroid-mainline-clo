@@ -53,6 +53,10 @@
     "zram-lz4": {
       "about": "Série zram do CachyOS. Ler da zram deixa de esperar quem está comprimindo.",
       "kernel": true
+    },
+    "mglru-fg": {
+      "about": "MGLRU-FG do CachyOS: páginas usadas com frequência ficam na memória. Mexe em 22 arquivos do gerenciador de memória.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -602,6 +606,336 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
           "revert": "Nada muda no r8q.",
           "sha256": "d3715e540bda7b914a298033428776f4dbef3f09259c4c6ccfad2436668fbfad"
+        },
+        {
+          "file": "0036-mm-memcontrol-allow-update-of-LRU-statistic-without-.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "a6b3ff8d6567d841c19e0f4991a8d4ebdf8315b4"
+            ]
+          },
+          "why": "Abre a série de Kairui Song. Deixa somar estatísticas sem segurar a trava da LRU, que os próximos usam.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "00dd64c99ef2e5670234f854ba88769e94e9b9904425a679721e2eacfc5faa32"
+        },
+        {
+          "file": "0037-mm-memcontrol-avoid-potential-counter-leak-when-repa.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "7ed828d8f01b56424e64572d87defe1594a5ebb5"
+            ]
+          },
+          "why": "Um cgroup que morre pode ter contador negativo por um instante. Sem isto o valor era descartado e a conta do pai ficava errada. No Android os apps morrem o tempo todo.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "189da34a878e3091e4ae786737370269d7a3f086acdb49c6de8b0b965fbc24ba"
+        },
+        {
+          "file": "0038-mm-memcg-add-folio-based-lruvec-live-helper.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "abd19fe80296f9c8fb4dccfe6cada48ab0c6928e"
+            ]
+          },
+          "why": "Acha a LRU viva de uma página sem trava. É usado pelo patch da promoção sem trava.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "69b45ade72cc4fcad5a5a75756402554cd6832891bef148b01406d39489e5598"
+        },
+        {
+          "file": "0039-mm-mglru-rename-the-generation-offset-in-lru_gen_fol.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "6ca3a685a90461d4f23709d97d871ad6498b532c"
+            ]
+          },
+          "why": "Só troca o nome de uma variável.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "ed240a528a393afe3282e8335de38a893145fc2c4bf88dc262fd5f731b66cbd1"
+        },
+        {
+          "file": "0040-mm-mglru-make-generation-page-counters-atomic.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "072f05fa9bef9de82a5d37b73d09f43ed43e4c2d"
+            ]
+          },
+          "why": "Contadores por geração passam a ser atômicos.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "51c3405cfd614d320437f2943876da0b9017d53bd38e404f7caefaa26b0450df"
+        },
+        {
+          "file": "0041-mm-mglru-skip-the-flags-cmpxchg-when-nothing-changes.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "9ce1bebd0828c1543d0fa0bef8b97f778f20c5dd"
+            ]
+          },
+          "why": "Não reescreve os bits da página quando nada muda. Páginas de biblioteca, mapeadas em muitos apps, eram reescritas a cada volta.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "3272fb77a926737b707c1ca91c0f68d06cba429c74cf2ddd3dffbc162e5e5140"
+        },
+        {
+          "file": "0042-mm-mglru-frequency-guided-workingset-promotion-MGLRU.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "98f68ecdd08998699b6d8f32041a315c6c7fd214"
+            ]
+          },
+          "why": "É o MGLRU-FG. Conta quantas vezes cada página foi usada e promove as frequentes na hora do acesso, não só na hora de recuperar memória. O autor relata de 10 a 50% menos E/S conforme a carga, com teste em um Android.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Volta a promoção só pela geração.",
+          "sha256": "01831e22db019ca5fb713ae9c1bf171f081fa70d20ed33584acf176020c8a0de"
+        },
+        {
+          "file": "0043-mm-mglru-make-folio-lru-referenced-times-count-a-gen.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "e224f5128fb34e54515bbd03570f225b2e7ecfe3"
+            ]
+          },
+          "why": "Muda código de lugar, sem efeito.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "beb4602165ce370a49fab23fe317591fc4e5373594f74cd3270234c1774f8487"
+        },
+        {
+          "file": "0044-mm-mglru-move-add-del-LRU-size-accounting-out-of-lru.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "22a7b196b16ac3f2abed8e69499113c227f6a832"
+            ]
+          },
+          "why": "Muda código de lugar, sem efeito.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "8677d14b0810d90845e9d747040d10eaf3a9002e6491529c0d8a473e5a24c492"
+        },
+        {
+          "file": "0045-mm-mglru-gup-mark-folios-referenced-via-a-fast-helpe.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "066e0430e24461471266e27161a324479d551a48"
+            ]
+          },
+          "why": "A contagem passa a valer também para páginas fixadas por um driver.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "38cc762ef8a198162f3809d43ab5173a0c1b40bf6a5696b67a438e1b4472be37"
+        },
+        {
+          "file": "0046-mm-mglru-smaps-convert-to-LRU-refs-based-operations-.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "d42b50a8bb78651a2c44a618f84d95cd5a652a8e"
+            ]
+          },
+          "why": "O smaps lê a contagem nova. Sem isto o valor de Referenced oscila.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "90c0f6ce2a957bc610fbe3c9b3d36c250912d2c0a7157553aeb5e9f7e8aedb8a"
+        },
+        {
+          "file": "0047-mm-damon-convert-to-LRU-refs-based-operations-for-MG.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "8b58da7152bff125e27435623ff2dd8d06701130"
+            ]
+          },
+          "why": "O DAMON apagava um bit que agora faz parte da contagem. O r8q não liga o DAMON.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "4c939945599e5d5158d161356262412d8ab798c31726ac8ea59f1ca9bc93692c"
+        },
+        {
+          "file": "0048-mm-khugepaged-convert-to-LRU-refs-based-operations-f.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "486a4c3a7871ba798c29698a3e626cc5cc7b8caf"
+            ]
+          },
+          "why": "O khugepaged lê a contagem nova.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "f8e7b1dbd0a63d01bb0e1bf8cca72b920a0392fc52efe6b79ff10e0bd1203027"
+        },
+        {
+          "file": "0049-mm-madvise-adapt-for-LRU-refs-based-operations-for-M.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "709968d60eecd6aa62136cabb8dcdfacc63a22f6"
+            ]
+          },
+          "why": "MADV_COLD e MADV_PAGEOUT acertam a contagem. O Android usa os dois ao congelar apps em cache.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "fa486b80d9647a8547ed6c1e3d2c68bc7fcbd8a0d48bffc2e05f14cf1a21c7d2"
+        },
+        {
+          "file": "0050-mm-factor-out-folio_mark_accessed_vma.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "a8abe52ba5886c7a82148466731c8b99d00f4f3e"
+            ]
+          },
+          "why": "Muda código de lugar, sem efeito.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "9f659c58f6f20d9acce34cbc01391d12eb171a22632d5901cb9c8e54520879fa"
+        },
+        {
+          "file": "0051-mm-huge_memory-mark-folio-as-accessed-more-accuratel.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "54ceb4b534d2cd1647c70a13c357f352c3067188"
+            ]
+          },
+          "why": "Dividir uma página grande deixa de perder o registro de uso.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "e541985a8c8e7cbbfbc660303b8aef3b51558d94e85a7068ddacdfcce00b6f75"
+        },
+        {
+          "file": "0052-mm-mglru-make-PG_workingset-helpers-work-based-on-fo.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "20c2e8df9774783c6aded4e13d8f4e4d060db46d"
+            ]
+          },
+          "why": "O teste de conjunto de trabalho lê a contagem nova.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "c71bf9fef5c2b49698efaa4880ffcc26e9b77db3aee9959f6a1b9c9c4f177f72"
+        },
+        {
+          "file": "0053-mm-mglru-folio-LRU-refs-based-active-inactive-number.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "780f3f72488541eef7761d3832ad3ca7e15fe38e"
+            ]
+          },
+          "why": "Ativas e inativas do vmstat passam a sair da contagem. O lmkd do Android 17 decide por PSI, mas ferramentas que leem esses números verão valores diferentes.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "509aa7fbae49a2ca70eab664e126eea4e99502c65c6fd1f24d706d37f94833de"
+        },
+        {
+          "file": "0054-mm-mglru-make-folio_inc_lru_refs-lruvec-lockless.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "09e7e1f2052548a2cb338885b17a5e70757b5b8c"
+            ]
+          },
+          "why": "Promover uma página deixa de pegar a trava da LRU.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "9a1785cea0c5e2b89a0c566a35ef4acc0fe1f8621639f0d81d5afd4315764d70"
+        },
+        {
+          "file": "0055-mm-memcg-always-move-nr_pages-on-reparenting-for-all.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "177900d2eb549da95434490ad682e66b580aaff0"
+            ]
+          },
+          "why": "Leva os contadores inteiros para o pai quando um cgroup morre com o MGLRU desligado no meio.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "f20653f24fc6f6099638c5ac2cc8f57bfe2ca18102aadd3d1fd6163280f705e6"
+        },
+        {
+          "file": "0056-mm-mglru-pass-a-seq-range-to-lru_gen_add_folio.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "700e460c46c0ea0550d8413165ec561259d93030"
+            ]
+          },
+          "why": "Prepara o patch seguinte.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "992d8e30712e2b69bbc8355b71b1776d6d682a9202b67f5b2e80f4949726f61b"
+        },
+        {
+          "file": "0057-mm-mglru-deactivate-anon-folios-into-the-oldest-gene.patch",
+          "group": "mglru-fg",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "b4cab1674154ed46b84dfbdae080a8c18f85a6fd"
+            ]
+          },
+          "why": "MADV_COLD punha uma página fria na segunda geração mais nova, longe de sair. Agora vai para a mais velha. É o que o Android espera ao marcar um app em cache.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. Em oito sequências de apps, as páginas relidas mudam -1,5%, com quatro para cada lado: nada que se distinga do ruído. No aparelho: volta a apps abertos há tempo, com a memória cheia, e tools/soc_map.py para conferir o MGLRU.",
+          "revert": "Sai junto com a série.",
+          "sha256": "16b29f0638d34831b6eeb02b913e6ff19ed795ed1ddb0bd8660d66059f090842"
         }
       ]
     },
