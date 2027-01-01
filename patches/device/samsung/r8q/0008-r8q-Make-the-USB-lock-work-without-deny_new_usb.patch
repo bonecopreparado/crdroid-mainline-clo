@@ -1,0 +1,52 @@
+From 155032751c7e1829a1efc70e2c5c10ea8b242a32 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 04:50:30 +0000
+Subject: [PATCH] r8q: Make the USB lock work without deny_new_usb
+
+The USB HAL of LineageOS disables the USB data of a port by writing to
+/proc/sys/kernel/deny_new_usb. The file belongs to an out-of-tree patch
+that this kernel does not have, so enableUsbData() always returns ERROR.
+The framework ignores that answer: "Restrict USB" in the Trust settings of
+crDroid can be selected and nothing is blocked.
+
+Point the HAL to usbcore.authorized_default. A host that is created while it
+is 0 enumerates new devices, but does not configure them, so no interface
+driver binds. dwc3 creates a new xHCI each time the port becomes a host.
+
+Limits: a host that already exists keeps its old value, and a refused device
+needs to be plugged again after the lock is released.
+
+Allow the HAL to write to sysfs_usbcore, the label that crDroid's policy
+already gives to this file.
+---
+ device.mk                          | 8 ++++++++
+ sepolicy/vendor/hal_usb_default.te | 2 ++
+ 2 files changed, 10 insertions(+)
+ create mode 100644 sepolicy/vendor/hal_usb_default.te
+
+diff --git a/device.mk b/device.mk
+index 87f14a8d9149c8c4b82d37b6607913286571266e..b10f95ebf080d0bf63183e7cdf72962b9364723e 100644
+--- a/device.mk
++++ b/device.mk
+@@ -275,5 +275,13 @@ PRODUCT_SOONG_NAMESPACES += \
+ # stay with the init script, the only one that was used on this device so far.
+ TARGET_USB_GADGET_HAL :=
+ 
++# The USB HAL blocks new devices through /proc/sys/kernel/deny_new_usb, which
++# only exists in kernels with that out-of-tree patch. Use the switch of the USB
++# core: dwc3 creates a new xHCI each time the port becomes a host, and the xHCI
++# takes this value when it is created. 1 is the default of the kernel.
++$(call soong_config_set,lineage_usb,usb_control_path,/sys/module/usbcore/parameters/authorized_default)
++$(call soong_config_set,lineage_usb,usb_control_enabled,0)
++$(call soong_config_set,lineage_usb,usb_control_disabled,1)
++
+ # VINTF
+ TARGET_FOLLOWS_LATEST_VINTF_TARGET_LEVEL := true
+diff --git a/sepolicy/vendor/hal_usb_default.te b/sepolicy/vendor/hal_usb_default.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..15b949f0b0a8a86333e81a7aad48126d8476f9a6
+--- /dev/null
++++ b/sepolicy/vendor/hal_usb_default.te
+@@ -0,0 +1,2 @@
++# Block or allow new USB devices, see usb_control_path in device.mk
++allow hal_usb_default sysfs_usbcore:file rw_file_perms;

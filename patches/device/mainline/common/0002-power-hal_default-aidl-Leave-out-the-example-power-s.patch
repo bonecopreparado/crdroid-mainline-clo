@@ -1,0 +1,30 @@
+From cbf1c0b6d3c0231de73e90059d0348d0b81cd952 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:48:51 +0000
+Subject: [PATCH] power-hal_default-aidl: Leave out the example power stats
+
+com.android.hardware.power also carries power.stats-service.example, which
+makes its numbers up: the energy of the modem and of the GPU grows by a
+random amount at each read. Android trusts them and scales its estimate of
+the modem to match.
+
+Install only the power HAL. Without power stats, Android uses the power
+profile of the device.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ optional/power-hal_default-aidl/product.mk | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/optional/power-hal_default-aidl/product.mk b/optional/power-hal_default-aidl/product.mk
+index 6b54735db14a8484ccc56fc4ba3b47b3c0d6cc94..3f8c146340b105e97d8bfe343e6d105b8c743643 100644
+--- a/optional/power-hal_default-aidl/product.mk
++++ b/optional/power-hal_default-aidl/product.mk
+@@ -6,6 +6,6 @@
+ ifeq ($(TARGET_POWER_HAL),default-aidl)
+ 
+ PRODUCT_PACKAGES += \
+-    com.android.hardware.power
++    android.hardware.power-service.example
+ 
+ endif # TARGET_POWER_HAL

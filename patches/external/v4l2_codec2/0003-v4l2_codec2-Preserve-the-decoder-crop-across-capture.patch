@@ -1,0 +1,68 @@
+From cd3dcf00a6853080e4cd8de88dff2b1f295c2272 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Sat, 12 Dec 2026 18:38:48 -0300
+Subject: [PATCH] v4l2_codec2: Preserve the decoder crop across capture format
+ changes
+
+Change-Id: I40458d6ab3eb52a7fe150eb661c5b1f22a6a5bb9
+---
+ v4l2/V4L2Decoder.cpp | 16 ++++++++++------
+ 1 file changed, 10 insertions(+), 6 deletions(-)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 2254d164e49156c37c3d093018a37300329fc265..5f9903a89a3aaf685f68331826eedc3f929c1f63 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -307,6 +307,8 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
+     }
+ 
+     const ui::Size codedSize(format->fmt.pix_mp.width, format->fmt.pix_mp.height);
++    // Iris resets the stream crop to the coded dimensions on CAPTURE S_FMT.
++    const Rect streamCrop = getVisibleRect(codedSize);
+     if (!setupOutputFormat(codedSize, format->fmt.pix_mp.pixelformat)) {
+         return false;
+     }
+@@ -316,7 +318,9 @@ bool V4L2Decoder::startOutputQueue(size_t minOutputBuffersCount, enum v4l2_memor
+         return false;
+     }
+     mCodedSize.set(adjustedFormat->fmt.pix_mp.width, adjustedFormat->fmt.pix_mp.height);
+-    mVisibleRect = getVisibleRect(mCodedSize);
++    mVisibleRect = contains(Rect(mCodedSize.width, mCodedSize.height), streamCrop)
++                           ? streamCrop
++                           : getVisibleRect(mCodedSize);
+ 
+     ALOGI("Need %zu output buffers. coded size: %s, visible rect: %s", *numOutputBuffers,
+           toString(mCodedSize).c_str(), toString(mVisibleRect).c_str());
+@@ -949,7 +953,7 @@ Rect V4L2Decoder::getVisibleRect(const ui::Size& codedSize) {
+     ALOGV("%s()", __func__);
+     ALOG_ASSERT(mTaskRunner->RunsTasksInCurrentSequence());
+ 
+-    struct v4l2_rect* visible_rect = nullptr;
++    struct v4l2_rect visible_rect;
+     struct v4l2_selection selection_arg;
+     memset(&selection_arg, 0, sizeof(selection_arg));
+     selection_arg.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+@@ -957,7 +961,7 @@ Rect V4L2Decoder::getVisibleRect(const ui::Size& codedSize) {
+ 
+     if (mDevice->ioctl(VIDIOC_G_SELECTION, &selection_arg) == 0) {
+         ALOGV("VIDIOC_G_SELECTION is supported");
+-        visible_rect = &selection_arg.r;
++        visible_rect = selection_arg.r;
+     } else {
+         ALOGV("Fallback to VIDIOC_G_CROP");
+         struct v4l2_crop crop_arg;
+@@ -968,11 +972,11 @@ Rect V4L2Decoder::getVisibleRect(const ui::Size& codedSize) {
+             ALOGW("ioctl() VIDIOC_G_CROP failed");
+             return Rect(codedSize.width, codedSize.height);
+         }
+-        visible_rect = &crop_arg.c;
++        visible_rect = crop_arg.c;
+     }
+ 
+-    Rect rect(visible_rect->left, visible_rect->top, visible_rect->left + visible_rect->width,
+-              visible_rect->top + visible_rect->height);
++    Rect rect(visible_rect.left, visible_rect.top, visible_rect.left + visible_rect.width,
++              visible_rect.top + visible_rect.height);
+     ALOGV("visible rectangle is %s", toString(rect).c_str());
+     if (!contains(Rect(codedSize.width, codedSize.height), rect)) {
+         ALOGW("visible rectangle %s is not inside coded size %s", toString(rect).c_str(),

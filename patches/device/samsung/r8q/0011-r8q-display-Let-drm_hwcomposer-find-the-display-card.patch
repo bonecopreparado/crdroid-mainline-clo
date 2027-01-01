@@ -1,0 +1,36 @@
+From 0fa5379ef0e4ae10d380fb0d004c07a3a898abbe Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 05:40:02 +0000
+Subject: [PATCH] r8q: display: Let drm_hwcomposer find the display card
+
+The number of the card is not fixed. simpledrm takes card0 and msm gets
+card1, but msm_drm_kms_init() removes simpledrm before the steps that can
+still fail. When one of them does and the probe runs again, msm becomes
+card0. The same happens when simpledrm does not register. The composer
+does not look for another card, so the screen stays black while ADB works.
+
+Without the path the composer opens every card that has a CRTC, a
+connector and an encoder. Only msm has them once it is up.
+
+The index of the card is part of the port number, which identifies the
+display. Set the port of the panel to the current value, so that a
+different card number does not make Android forget the screen settings.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/properties/vendor.prop | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
+index e3c4c3b545ecb6770164d07a0717359e9086b5e6..9ccb2d4347888d07e7b7b9cb946ad8f16b340334 100644
+--- a/configs/properties/vendor.prop
++++ b/configs/properties/vendor.prop
+@@ -42,7 +42,7 @@ vendor.camera.device.imx616.physical_width_mm=5.25
+ vendor.camera.device.imx616.physical_height_mm=3.94
+ 
+ # Display
+-vendor.hwc.drm.device=/dev/dri/card1
++vendor.hwc.drm.DSI-1.port_num=0
+ vendor.hwc.drm.udfps_illumination_path=/sys/class/backlight/ae94000.dsi.0/local_hbm_mode
+ 
+ ro.vendor.fingerprint.type=udfps_optical

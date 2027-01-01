@@ -1,0 +1,147 @@
+From 615fccb9af27844074e73eee0de1dbda317fbce3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 02:56:59 +0000
+Subject: [PATCH] arm64: dts: qcom: sm8250: Restore the fused GPU operating
+ points
+
+A local change replaced the GPU table with one that reaches 680 MHz on
+every SM8250, at the SVS_L2_0 corner, and runs 348 MHz and below at the
+RETENTION corner. It also stopped reading the speed bin fuse.
+
+The vendor device tree for this device (kona-v2-gpu.dtsi) limits speed
+bin 0, the plain Snapdragon 865, to 587 MHz and needs the NOM corner for
+that. 305 MHz needs LOW_SVS. The local table is therefore both an
+overclock and an undervolt of parts that were not binned for it. The
+result can be GPU hangs or wrong rendering that depend on the unit.
+
+Go back to the v7.4 table, which has the same frequencies and corners as
+the vendor, and select the points by the fuse again. Keep the bandwidth
+votes that were added later. They use the LPDDR5 levels that the vendor
+assigns to each frequency: 2736 MHz for 670 and 587 MHz, 1555 MHz from
+525 to 400 MHz and 451 MHz for 305 MHz.
+
+This reverts commit f2a772e557413921c198681a501197773de87efb.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250.dtsi | 72 +++++++++++++++++-----------
+ 1 file changed, 43 insertions(+), 29 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250.dtsi b/arch/arm64/boot/dts/qcom/sm8250.dtsi
+index efff846108695058333d19a2f30d5da3b7cc4602..4faae84144019a4386a2d0807845f1b72fc00ee0 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8250.dtsi
+@@ -982,6 +982,18 @@ ipcc: mailbox@408000 {
+ 			#mbox-cells = <2>;
+ 		};
+ 
++		qfprom: efuse@784000 {
++			compatible = "qcom,sm8250-qfprom", "qcom,qfprom";
++			reg = <0 0x00784000 0 0x8ff>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			gpu_speed_bin: gpu-speed-bin@19b {
++				reg = <0x19b 0x1>;
++				bits = <5 3>;
++			};
++		};
++
+ 		rng: rng@793000 {
+ 			compatible = "qcom,prng-ee";
+ 			reg = <0 0x00793000 0 0x1000>;
+@@ -3055,6 +3067,8 @@ gpu: gpu@3d00000 {
+ 
+ 			qcom,gmu = <&gmu>;
+ 
++			nvmem-cells = <&gpu_speed_bin>;
++			nvmem-cell-names = "speed_bin";
+ 			#cooling-cells = <2>;
+ 
+ 			interconnects = <&gem_noc MASTER_GRAPHICS_3D 0
+@@ -3067,56 +3081,56 @@ gpu_zap_shader: zap-shader {
+ 				memory-region = <&gpu_mem>;
+ 			};
+ 
+-			/* note: downstream checks gpu binning for 670 Mhz */
+ 			gpu_opp_table: opp-table {
+ 				compatible = "operating-points-v2";
+ 
+-				opp-680000000 {
+-					opp-hz = /bits/ 64 <680000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L2_0>;
++				opp-670000000 {
++					opp-hz = /bits/ 64 <670000000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_NOM_L1>;
+ 					opp-peak-kBps = <10944000>;
++					opp-supported-hw = <0xa>;
+ 				};
+ 
+-				opp-615000000 {
+-					opp-hz = /bits/ 64 <615000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L2>;
++				opp-587000000 {
++					opp-hz = /bits/ 64 <587000000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_NOM>;
+ 					opp-peak-kBps = <10944000>;
++					opp-supported-hw = <0xb>;
+ 				};
+ 
+-				opp-550000000 {
+-					opp-hz = /bits/ 64 <550000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L1>;
++				opp-525000000 {
++					opp-hz = /bits/ 64 <525000000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L2>;
+ 					opp-peak-kBps = <6220000>;
++					opp-supported-hw = <0xf>;
+ 				};
+ 
+-				opp-475000000 {
+-					opp-hz = /bits/ 64 <475000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS_L1>;
++				opp-490000000 {
++					opp-hz = /bits/ 64 <490000000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L1>;
+ 					opp-peak-kBps = <6220000>;
++					opp-supported-hw = <0xf>;
+ 				};
+ 
+-				opp-401000000 {
+-					opp-hz = /bits/ 64 <401000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS_D1>;
++				opp-441600000 {
++					opp-hz = /bits/ 64 <441600000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_SVS_L0>;
+ 					opp-peak-kBps = <6220000>;
++					opp-supported-hw = <0xf>;
+ 				};
+ 
+-				opp-348000000 {
+-					opp-hz = /bits/ 64 <348000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_RETENTION>;
+-					opp-peak-kBps = <4068000>;
+-				};
+-
+-				opp-295000000 {
+-					opp-hz = /bits/ 64 <295000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_RETENTION>;
+-					opp-peak-kBps = <1804000>;
++				opp-400000000 {
++					opp-hz = /bits/ 64 <400000000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_SVS>;
++					opp-peak-kBps = <6220000>;
++					opp-supported-hw = <0xf>;
+ 				};
+ 
+-				opp-220000000 {
+-					opp-hz = /bits/ 64 <220000000>;
+-					opp-level = <RPMH_REGULATOR_LEVEL_RETENTION>;
++				opp-305000000 {
++					opp-hz = /bits/ 64 <305000000>;
++					opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS>;
+ 					opp-peak-kBps = <1804000>;
++					opp-supported-hw = <0xf>;
+ 				};
+ 			};
+ 		};

@@ -1,0 +1,29 @@
+From e33e8f49a24e3de8571440fa0c86066d6d88ee68 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 04:07:12 +0000
+Subject: [PATCH] r8q: kernel: Use the commit date as the build timestamp
+
+The kernel banner had the time of the build, so two builds of the same
+source always differed. Exporting KBUILD_BUILD_TIMESTAMP does not help:
+soong_ui removes it from the environment.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfig.mk | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index e64fecde64b61d95af02e97fbc5d4ef8043cbad5..ce6e688e37cce4c8479209aad2d14839a30660e3 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -78,6 +78,10 @@ ifeq ($(R8Q_LAB_BUILD),true)
+ TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/lab.config
+ endif
+ 
++# Use the date of the last commit. With the time of the build, no two images are the same.
++TARGET_KERNEL_ADDITIONAL_FLAGS += \
++    KBUILD_BUILD_TIMESTAMP="$(shell TZ=UTC git -C $(TARGET_KERNEL_SOURCE) log -1 --date=format-local:'%a %b %d %H:%M:%S UTC %Y' --format=%cd)"
++
+ # Kernel modules
+ BOARD_VENDOR_KERNEL_MODULES_LOAD := \
+     $(strip $(shell cat $(DEVICE_PATH)/configs/modprobe/modules.load.basic)) \

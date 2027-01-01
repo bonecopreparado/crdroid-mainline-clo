@@ -1,0 +1,58 @@
+From 2eb758043c8df4c3f7a2038b60586d00d634fa2e Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Mon, 28 Dec 2026 00:22:37 -0300
+Subject: [PATCH] v4l2_codec2: do not lock each input frame of the encoder
+
+The encoder locked and unlocked every input buffer that software may write
+to, for ARCVM, where the host has to be told about new contents. On real
+hardware this only cleans the CPU cache for the whole frame, which the
+writer did already when it unlocked the buffer. For 2160p at 60 fps it took
+half a CPU core and made the encoder miss frames.
+
+Test: SM8250, 2160p at 60 fps went from 36-48 to 58-60 fps with the main
+camera; done by patching out the branch in the binary, not with a build
+
+Assisted-by: LLM
+Assisted-by: Claude Opus 5.6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+---
+ components/EncodeComponent.cpp | 26 --------------------------
+ 1 file changed, 26 deletions(-)
+
+diff --git a/components/EncodeComponent.cpp b/components/EncodeComponent.cpp
+index 65de28375b7b7e9fe49cf14f1fabc55aae1c497a..5afa6c7099490c76648a2d0233c027db6a4ebbc3 100644
+--- a/components/EncodeComponent.cpp
++++ b/components/EncodeComponent.cpp
+@@ -505,32 +505,6 @@ void EncodeComponent::queueTask(std::unique_ptr<C2Work> work) {
+                 reportError(status);
+                 return;
+             }
+-        } else {
+-            // Android encoder framework reuses the same gpu buffers as
+-            // inputs and doesn't call lock/unlock explicitly between writes.
+-            // If there is format conversion, this is fine since we will
+-            // read back what we've written first and then put it in another
+-            // buffer. Whenever there is no format conversion, this causes
+-            // sync issue on ARCVM since host side buffers never get updated.
+-            // Fix this by explicitly calling lock/unlock before sending buffer
+-            // to encoder.
+-            const C2Handle* handle = inputBlock.handle();
+-            uint32_t width, height, format, stride, generation, igbpSlot;
+-            uint64_t usage, igbpId;
+-            _UnwrapNativeCodec2GrallocMetadata(handle, &width, &height, &format, &usage, &stride,
+-                                               &generation, &igbpId, &igbpSlot);
+-            do {
+-                if (!(usage & GRALLOC_USAGE_SW_WRITE_MASK)) break;
+-                native_handle_t* gralloc_handle = UnwrapNativeCodec2GrallocHandle(handle);
+-                if (nullptr == gralloc_handle) break;
+-                sp<GraphicBuffer> buffer =
+-                        new GraphicBuffer(gralloc_handle, GraphicBuffer::CLONE_HANDLE, width,
+-                                          height, format, 1, usage, stride);
+-                native_handle_delete(gralloc_handle);
+-                void* pixels;
+-                if (buffer->lock(GRALLOC_USAGE_SW_WRITE_OFTEN, &pixels)) break;
+-                buffer->unlock();
+-            } while (0);
+         }
+         if (!encode(inputBlock, index, timestamp)) {
+             return;

@@ -1,0 +1,33 @@
+From 4eba491fea2eba34d18f70ab0487557f900760e5 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Mon, 28 Dec 2026 13:29:24 -0300
+Subject: [PATCH] bluetooth: recover from a stale session and a failed open
+
+Change-Id: I087795a7f1382bd31adf2d2ce7f2415739777a75
+(cherry picked from commit b18c8fff96df1f3af2b7b81f58f464affad549b8)
+---
+ bluetooth/aidl/default/BluetoothHci.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/bluetooth/aidl/default/BluetoothHci.cpp b/bluetooth/aidl/default/BluetoothHci.cpp
+index f64438068f6ce9d75689c2f42857280b6e2d2ed1..c6d92f432bc890859793e17f2b3d414d26d34aa7 100644
+--- a/bluetooth/aidl/default/BluetoothHci.cpp
++++ b/bluetooth/aidl/default/BluetoothHci.cpp
+@@ -155,7 +155,8 @@ void BluetoothHci::initialize(const std::shared_ptr<hal::IBluetoothHciCallbacks>
+     if (old_state != HalState::READY) {
+         ALOGE("initialize: Unexpected State %d", static_cast<int>(old_state));
+         close();
+-        cb->initializationComplete(Status::ALREADY_INITIALIZED);
++        std::lock_guard<std::mutex> guard(mStateMutex);
++        mState = HalState::INITIALIZING;
+     }
+ 
+     mCb = cb;
+@@ -169,6 +170,7 @@ void BluetoothHci::initialize(const std::shared_ptr<hal::IBluetoothHciCallbacks>
+         if (mFd < 0) {
+             mState = HalState::READY;
+             cb->initializationComplete(Status::UNABLE_TO_OPEN_INTERFACE);
++            return;
+         }
+     }
+ 

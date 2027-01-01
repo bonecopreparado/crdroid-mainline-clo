@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Galaxy S20 FE Snapdragon (r8q) com Linux mainline sobre o crDroid 17.0.
+
+  Só acrescenta projetos. O manifesto de origem também troca dez projetos da
+  plataforma por forks; aqui eles continuam os do crDroid e o que falta deles
+  vai como patch (patches/series.json).
+
+  Origem: vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/local_manifests, r8q.xml,
+  revisão b36fe011de06695d48c4f78eddf21505b8a207f3.
+  Ao mudar um SHA, mude também research/r8q-sources.json.
+-->
+<manifest>
+  <remote name="Mainline" fetch="https://github.com/me-cafebabe-aosp-mainline" />
+  <remote name="vlw" fetch="https://github.com/vlw" />
+  <remote name="vanadium-gitlab" fetch="https://gitlab.com/" />
+  <remote name="samsung-sm8250" fetch="https://github.com/samsung-sm8250-aosp-mainline" />
+
+  <!-- Base mainline -->
+  <project path="device/mainline/common" name="android_device_mainline_common" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="67bd25b128842fa8b17640ba759ece77cd6d9f39" />
+  <project path="hardware/mainline/common" name="android_hardware_mainline_common" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="2aa088a4f4bc5859758ef2a48a8fcd39f8146d0f" />
+  <project path="hardware/mainline/samsung-common" name="android_hardware_mainline_samsung-common" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="d8311c5502f6159444863f25b1386703eb9460f2" />
+  <project path="hardware/mainline/qcom" name="android_hardware_mainline_qcom" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="330c45d11d330183dad8ade0d3bd0e26f4f8083f" />
+  <project path="kernel/mainline/configs" name="android_kernel_mainline_configs" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="a40e3dd306ce62db794caaff5989f52c231e589f" />
+  <project path="vendor/mainline" name="android_vendor_mainline" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="a2bb7ae7afe5bdecd8df90af08c51fd1899d39bc" />
+
+  <!-- Gerenciador de boot (só a ferramenta do host; o r8q usa o bootloader Samsung) -->
+  <project path="prebuilts/bootmgr" name="android_prebuilts_bootmgr" remote="Mainline" groups="mainline"
+           upstream="master" revision="b706f82844a89cc31c78f8cfe625eca11166c719" />
+
+  <!-- Gráficos e tela -->
+  <project path="external/drm_hwcomposer-upstream" name="android_external_drm_hwcomposer-upstream" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="9a91f7aedb5561d873a8b742a7d219cb0c94b948" />
+  <project path="external/libdisplay-info-upstream" name="android_external_libdisplay-info-upstream" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="dffa9dee319f956c94a2cb4a853f9d55ff84a560" />
+  <project path="external/libdrm-upstream" name="android_external_libdrm-upstream" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="ca4ff94745464b20de7144845ceacf19ff7f63d2" />
+  <project path="external/mesa" name="android_external_mesa" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="f3ac9f68abcfa64688280c68c38faaa4cb2fccee" />
+  <project path="external/minigbm-upstream" name="android_external_minigbm-upstream" remote="samsung-sm8250" groups="mainline"
+           upstream="lineage-24.0" revision="1d9b420627dcfbec364d5d836a0c67709777d903" />
+  <project path="prebuilts/mesa-build-dep" name="android_prebuilts_mesa-build-dep" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="d68b27515a9298010c945f44353d5aec6c53eedd" />
+  <project path="packages/apps/DisplayModes" name="android_packages_apps_DisplayModes" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="512bf1c7cb102d5d65d3ac5eb4274e0d07be2946" />
+
+  <!-- Dependências -->
+  <project path="external/linux-firmware-mainline" name="android_external_linux-firmware-mainline" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="c0dcca3ad25e261abfbd1c0d42219c81a1f48496" />
+  <project path="external/libqrencode" name="android_external_libqrencode" remote="Mainline" groups="mainline"
+           upstream="master" revision="a0a28f767079db84884a711f7d6218e509b6247f" />
+  <project path="external/mainline-hw-deps/alsa-lib" name="android_external_alsa-lib" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="533b21f75eb2bd3fe46e9259dccf1628e318f859" />
+  <project path="external/mainline-hw-deps/alsa-ucm-conf" name="android_external_alsa-ucm-conf" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="080f196d495941cc880b0e48651e1fca3efe2fce" />
+  <project path="external/mainline-hw-deps/glib" name="android_external_glib" remote="samsung-sm8250" groups="mainline"
+           upstream="main" revision="d971a9ccff46a819a3d8343793d53b6522b4ba76" />
+  <project path="external/mainline-hw-deps/libqmi" name="android_external_libqmi" remote="samsung-sm8250" groups="mainline"
+           upstream="main" revision="0cf31b364292e68570b8852ca4a285ceb5c29e66" />
+  <project path="external/mainline-hw-deps/libqrtr-glib" name="android_external_libqrtr-glib" remote="Mainline" groups="mainline"
+           upstream="main" revision="be40d2d222fcdf2581a4e947db8b09984d7d4deb" />
+  <project path="external/mainline-hw-deps/libssc" name="android_external_libssc" remote="samsung-sm8250" groups="mainline"
+           upstream="main" revision="663fe0d471670785e79f7d89d5b5d1b9583d4741" />
+  <project path="external/mainline-hw-deps/protobuf-c" name="android_external_protobuf-c" remote="Mainline" groups="mainline"
+           upstream="master" revision="63cc7555bca33e85b97e7f71ba3eb83b2ca39995" />
+  <project path="tools/selogger" name="android_tools_selogger" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="a82a5f07166bada60bbe17f817a2422bce4d81be" />
+  <project path="hardware/sony/timekeep" name="android_hardware_sony_timekeep" remote="Mainline" groups="mainline"
+           upstream="lineage-24.0" revision="e35ba1a1a9446f3792bf3121af7cd78b92db7e1c" />
+
+  <!-- Telefonia -->
+  <project path="external/dbus" name="android_external_dbus" remote="vlw"
+           upstream="lineage-24.0" revision="326cf2294bcdb50244339a1cf6f96ae1cb4def47" />
+  <project path="external/ModemManager" name="android_external_ModemManager" remote="samsung-sm8250"
+           upstream="lineage-24.0" revision="6784a28be0ed5a857201b66470fa2fc1ecd57ec1" />
+  <project path="hardware/mainline/mm-radio" name="android_hardware_mainline_mm-radio_samsung" remote="samsung-sm8250"
+           upstream="lineage-24.0" revision="a687e89d60dde924d90a772db9b258e5566089b1" />
+
+  <!-- Térmica -->
+  <project path="hardware/linaro/libpm" name="android_hardware_linaro_libpm" remote="samsung-sm8250"
+           upstream="lineage-24.0" revision="af3a33c2dd59bf1323f1f0107bb2e0ea06556a9d" />
+
+  <!-- Aparelho -->
+  <project path="device/mainline/qcom-common" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_mainline_qcom-common" remote="vanadium-gitlab"
+           upstream="lineage-24.0" revision="963c7463be1bb7dd5dfd62c5d1b5d7ae06681a2a" />
+  <project path="device/samsung/r8q" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_samsung_r8q" remote="vanadium-gitlab"
+           upstream="lineage-24.0" revision="2f296a475d8556aced57437f4b10a800562c9d46" />
+  <project path="kernel/mainline/sm8250" name="vanadium-oss/sm8250/mainline/linux" remote="vanadium-gitlab"
+           upstream="vanadium/mainline" revision="a7ffdddc4caa1807386d6582ad9260d5d7a9231f" />
+  <project path="vendor/samsung/r8q-firmware" name="vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware" remote="vanadium-gitlab"
+           upstream="lineage-24.0" revision="649a30788f4d1bf8d190f722ce0b42d9702133bc" />
+</manifest>

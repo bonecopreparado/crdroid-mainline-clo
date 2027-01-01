@@ -1,0 +1,578 @@
+{
+  "schema": 1,
+  "snapshot": "2026-12-31",
+  "checked_with": "git ls-remote",
+  "device": {
+    "codename": "r8q",
+    "soc": "SM8250",
+    "gpu": "Adreno 650",
+    "models": [
+      "SM-G780G",
+      "SM-G781"
+    ],
+    "incompatible": [
+      "r8s"
+    ]
+  },
+  "rom": {
+    "name": "crDroid",
+    "version": "13.2",
+    "android": "17",
+    "release_config": "cp2a",
+    "build_type": "UNOFFICIAL",
+    "manifest": {
+      "url": "https://github.com/crdroidandroid/android",
+      "branch": "17.0",
+      "revision": "3d547d96cac179746510ac716647d36768190341",
+      "projects": 1251
+    },
+    "vendor": {
+      "path": "vendor/lineage",
+      "name": "crdroidandroid/android_vendor_crdroid",
+      "remote": "crdroid",
+      "branch": "17.0",
+      "revision": "22883d9e967ba0d669e1e392df926ba3e9391b7b"
+    }
+  },
+  "expect": {
+    "TARGET_PRODUCT": "lineage_r8q",
+    "TARGET_DEVICE": "r8q",
+    "TARGET_KERNEL_SOURCE": "kernel/mainline/sm8250",
+    "BOARD_BOOT_HEADER_VERSION": "2"
+  },
+  "origin_manifest": {
+    "url": "https://gitlab.com/vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/local_manifests",
+    "file": "r8q.xml",
+    "branch": "lineage-24.0",
+    "revision": "b36fe011de06695d48c4f78eddf21505b8a207f3",
+    "projects": 43
+  },
+  "remotes": {
+    "Mainline": "https://github.com/me-cafebabe-aosp-mainline",
+    "vlw": "https://github.com/vlw",
+    "vanadium-gitlab": "https://gitlab.com/",
+    "samsung-sm8250": "https://github.com/samsung-sm8250-aosp-mainline"
+  },
+  "additions": [
+    {
+      "path": "device/mainline/common",
+      "name": "android_device_mainline_common",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "67bd25b128842fa8b17640ba759ece77cd6d9f39",
+      "groups": "mainline"
+    },
+    {
+      "path": "hardware/mainline/common",
+      "name": "android_hardware_mainline_common",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "2aa088a4f4bc5859758ef2a48a8fcd39f8146d0f",
+      "groups": "mainline"
+    },
+    {
+      "path": "hardware/mainline/samsung-common",
+      "name": "android_hardware_mainline_samsung-common",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "d8311c5502f6159444863f25b1386703eb9460f2",
+      "groups": "mainline"
+    },
+    {
+      "path": "hardware/mainline/qcom",
+      "name": "android_hardware_mainline_qcom",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "330c45d11d330183dad8ade0d3bd0e26f4f8083f",
+      "groups": "mainline"
+    },
+    {
+      "path": "kernel/mainline/configs",
+      "name": "android_kernel_mainline_configs",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "a40e3dd306ce62db794caaff5989f52c231e589f",
+      "groups": "mainline"
+    },
+    {
+      "path": "vendor/mainline",
+      "name": "android_vendor_mainline",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "a2bb7ae7afe5bdecd8df90af08c51fd1899d39bc",
+      "groups": "mainline"
+    },
+    {
+      "path": "prebuilts/bootmgr",
+      "name": "android_prebuilts_bootmgr",
+      "remote": "Mainline",
+      "upstream": "master",
+      "revision": "b706f82844a89cc31c78f8cfe625eca11166c719",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/drm_hwcomposer-upstream",
+      "name": "android_external_drm_hwcomposer-upstream",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "9a91f7aedb5561d873a8b742a7d219cb0c94b948",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/libdisplay-info-upstream",
+      "name": "android_external_libdisplay-info-upstream",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "dffa9dee319f956c94a2cb4a853f9d55ff84a560",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/libdrm-upstream",
+      "name": "android_external_libdrm-upstream",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "ca4ff94745464b20de7144845ceacf19ff7f63d2",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mesa",
+      "name": "android_external_mesa",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "f3ac9f68abcfa64688280c68c38faaa4cb2fccee",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/minigbm-upstream",
+      "name": "android_external_minigbm-upstream",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "1d9b420627dcfbec364d5d836a0c67709777d903",
+      "groups": "mainline"
+    },
+    {
+      "path": "prebuilts/mesa-build-dep",
+      "name": "android_prebuilts_mesa-build-dep",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "d68b27515a9298010c945f44353d5aec6c53eedd",
+      "groups": "mainline"
+    },
+    {
+      "path": "packages/apps/DisplayModes",
+      "name": "android_packages_apps_DisplayModes",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "512bf1c7cb102d5d65d3ac5eb4274e0d07be2946",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/linux-firmware-mainline",
+      "name": "android_external_linux-firmware-mainline",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "c0dcca3ad25e261abfbd1c0d42219c81a1f48496",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/libqrencode",
+      "name": "android_external_libqrencode",
+      "remote": "Mainline",
+      "upstream": "master",
+      "revision": "a0a28f767079db84884a711f7d6218e509b6247f",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/alsa-lib",
+      "name": "android_external_alsa-lib",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "533b21f75eb2bd3fe46e9259dccf1628e318f859",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/alsa-ucm-conf",
+      "name": "android_external_alsa-ucm-conf",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "080f196d495941cc880b0e48651e1fca3efe2fce",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/glib",
+      "name": "android_external_glib",
+      "remote": "samsung-sm8250",
+      "upstream": "main",
+      "revision": "d971a9ccff46a819a3d8343793d53b6522b4ba76",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/libqmi",
+      "name": "android_external_libqmi",
+      "remote": "samsung-sm8250",
+      "upstream": "main",
+      "revision": "0cf31b364292e68570b8852ca4a285ceb5c29e66",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/libqrtr-glib",
+      "name": "android_external_libqrtr-glib",
+      "remote": "Mainline",
+      "upstream": "main",
+      "revision": "be40d2d222fcdf2581a4e947db8b09984d7d4deb",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/libssc",
+      "name": "android_external_libssc",
+      "remote": "samsung-sm8250",
+      "upstream": "main",
+      "revision": "663fe0d471670785e79f7d89d5b5d1b9583d4741",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/mainline-hw-deps/protobuf-c",
+      "name": "android_external_protobuf-c",
+      "remote": "Mainline",
+      "upstream": "master",
+      "revision": "63cc7555bca33e85b97e7f71ba3eb83b2ca39995",
+      "groups": "mainline"
+    },
+    {
+      "path": "tools/selogger",
+      "name": "android_tools_selogger",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "a82a5f07166bada60bbe17f817a2422bce4d81be",
+      "groups": "mainline"
+    },
+    {
+      "path": "hardware/sony/timekeep",
+      "name": "android_hardware_sony_timekeep",
+      "remote": "Mainline",
+      "upstream": "lineage-24.0",
+      "revision": "e35ba1a1a9446f3792bf3121af7cd78b92db7e1c",
+      "groups": "mainline"
+    },
+    {
+      "path": "external/dbus",
+      "name": "android_external_dbus",
+      "remote": "vlw",
+      "upstream": "lineage-24.0",
+      "revision": "326cf2294bcdb50244339a1cf6f96ae1cb4def47"
+    },
+    {
+      "path": "external/ModemManager",
+      "name": "android_external_ModemManager",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "6784a28be0ed5a857201b66470fa2fc1ecd57ec1"
+    },
+    {
+      "path": "hardware/mainline/mm-radio",
+      "name": "android_hardware_mainline_mm-radio_samsung",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "a687e89d60dde924d90a772db9b258e5566089b1"
+    },
+    {
+      "path": "hardware/linaro/libpm",
+      "name": "android_hardware_linaro_libpm",
+      "remote": "samsung-sm8250",
+      "upstream": "lineage-24.0",
+      "revision": "af3a33c2dd59bf1323f1f0107bb2e0ea06556a9d"
+    },
+    {
+      "path": "device/mainline/qcom-common",
+      "name": "vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_mainline_qcom-common",
+      "remote": "vanadium-gitlab",
+      "upstream": "lineage-24.0",
+      "revision": "963c7463be1bb7dd5dfd62c5d1b5d7ae06681a2a"
+    },
+    {
+      "path": "device/samsung/r8q",
+      "name": "vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_device_samsung_r8q",
+      "remote": "vanadium-gitlab",
+      "upstream": "lineage-24.0",
+      "revision": "2f296a475d8556aced57437f4b10a800562c9d46"
+    },
+    {
+      "path": "kernel/mainline/sm8250",
+      "name": "vanadium-oss/sm8250/mainline/linux",
+      "remote": "vanadium-gitlab",
+      "upstream": "vanadium/mainline",
+      "revision": "a7ffdddc4caa1807386d6582ad9260d5d7a9231f"
+    },
+    {
+      "path": "vendor/samsung/r8q-firmware",
+      "name": "vanadium-oss/sm8250/samsung/r8q/Mainline/AOSP/android_vendor_samsung_r8q-firmware",
+      "remote": "vanadium-gitlab",
+      "upstream": "lineage-24.0",
+      "revision": "649a30788f4d1bf8d190f722ce0b42d9702133bc"
+    }
+  ],
+  "platform": [
+    {
+      "path": "external/v4l2_codec2",
+      "crdroid": {
+        "name": "LineageOS/android_external_v4l2_codec2",
+        "remote": "github",
+        "branch": "lineage-24.0",
+        "revision": "6685af1c65467d0b550d7b904418f65059bc3cbb"
+      },
+      "fork": {
+        "name": "android_external_v4l2_codec2",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "7ea1e5bca9cfb604d5455797f9b30c15d5d97683"
+      }
+    },
+    {
+      "path": "frameworks/base",
+      "crdroid": {
+        "name": "crdroidandroid/android_frameworks_base",
+        "remote": "crdroid",
+        "branch": "17.0",
+        "revision": "f900f4b55106e88a044d8a2175906db0f28ddd17"
+      },
+      "lineage": {
+        "name": "LineageOS/android_frameworks_base",
+        "branch": "lineage-24.0",
+        "revision": "a13cf5bff16adc794aabde96c1855f2851fcbd4f"
+      },
+      "fork": {
+        "name": "android_frameworks_base",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "848771567cd129199b9ee3b6526e414c97b1a5cc"
+      }
+    },
+    {
+      "path": "frameworks/native",
+      "crdroid": {
+        "name": "crdroidandroid/android_frameworks_native",
+        "remote": "crdroid",
+        "branch": "17.0",
+        "revision": "f69b270f8e7953ce831f75769a42c917dc72e12a"
+      },
+      "lineage": {
+        "name": "LineageOS/android_frameworks_native",
+        "branch": "lineage-24.0",
+        "revision": "2366c0f273df2d37a667e96c1c267d3459bf4568"
+      },
+      "fork": {
+        "name": "android_frameworks_native",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "69aee73679fe29fe97eb512eb0405a5c5d38fd8e"
+      }
+    },
+    {
+      "path": "hardware/interfaces",
+      "crdroid": {
+        "name": "crdroidandroid/android_hardware_interfaces",
+        "remote": "crdroid",
+        "branch": "17.0",
+        "revision": "a10a565d478b24e483d495cb2736f77f72756c56"
+      },
+      "lineage": {
+        "name": "LineageOS/android_hardware_interfaces",
+        "branch": "lineage-24.0",
+        "revision": "a0221f11248a924532444fc7de85d41998b9fe1e"
+      },
+      "fork": {
+        "name": "android_hardware_interfaces",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "b18c8fff96df1f3af2b7b81f58f464affad549b8"
+      }
+    },
+    {
+      "path": "packages/apps/Aperture",
+      "crdroid": {
+        "name": "LineageOS/android_packages_apps_Aperture",
+        "remote": "github",
+        "branch": "lineage-24.0",
+        "revision": "5d239ebf9b60cf9d00be4fdbbebbe987e82f8335"
+      },
+      "fork": {
+        "name": "android_packages_apps_Aperture",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "ed1e42c328290da99a2e0465414436a6435bbec3"
+      }
+    },
+    {
+      "path": "packages/modules/Connectivity",
+      "crdroid": {
+        "name": "crdroidandroid/android_packages_modules_Connectivity",
+        "remote": "crdroid",
+        "branch": "17.0",
+        "revision": "67ba40de1bf03a714c6cf0afc1d5c8e244ad6ed9"
+      },
+      "lineage": {
+        "name": "LineageOS/android_packages_modules_Connectivity",
+        "branch": "lineage-24.0",
+        "revision": "7c04d866538e6f689823b769fb5c1e614ca0e295"
+      },
+      "fork": {
+        "name": "android_packages_modules_Connectivity",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "ad350889a790325346ccf5455b3553cd90b34432"
+      }
+    },
+    {
+      "path": "packages/modules/ImsMedia",
+      "crdroid": {
+        "name": "LineageOS/android_packages_modules_ImsMedia",
+        "remote": "github",
+        "branch": "lineage-24.0",
+        "revision": "aa3e6c5f070238cae1ec05d9997e6ac021a1e22e"
+      },
+      "fork": {
+        "name": "android_packages_modules_ImsMedia",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "e54c9e095fe50b19922515fdd557c2379565a222"
+      }
+    },
+    {
+      "path": "packages/modules/ImsStack",
+      "crdroid": {
+        "name": "LineageOS/android_packages_modules_ImsStack",
+        "remote": "github",
+        "branch": "lineage-24.0",
+        "revision": "473390b941c68e47feada8f0f59a52fe874b00a5"
+      },
+      "fork": {
+        "name": "android_packages_modules_ImsStack",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "6593c29c5d9ef202dcc479f8885d2d0929c7f350"
+      }
+    },
+    {
+      "path": "packages/services/Telecomm",
+      "crdroid": {
+        "name": "crdroidandroid/android_packages_services_Telecomm",
+        "remote": "crdroid",
+        "branch": "17.0",
+        "revision": "1d2ddee18a85938b9a6762062b4043a82e9f54fd"
+      },
+      "lineage": {
+        "name": "LineageOS/android_packages_services_Telecomm",
+        "branch": "lineage-24.0",
+        "revision": "d75099ec2298dff41dd7607c667344990c52e044"
+      },
+      "fork": {
+        "name": "android_packages_services_Telecomm",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "760811fc7d5cb78fb73b9a3a809750bd49b9511a"
+      }
+    },
+    {
+      "path": "system/core",
+      "crdroid": {
+        "name": "crdroidandroid/android_system_core",
+        "remote": "crdroid",
+        "branch": "17.0",
+        "revision": "0fdeb7fa0751da34ba766671bb653d99c282bc65"
+      },
+      "lineage": {
+        "name": "LineageOS/android_system_core",
+        "branch": "lineage-24.0",
+        "revision": "65d661b1a536701e8b118be4e9728d7b5ca727c9"
+      },
+      "fork": {
+        "name": "android_system_core",
+        "remote": "samsung-sm8250",
+        "branch": "lineage-24.0",
+        "revision": "467bd4fbeebcae6165a228d36541158b60adc243"
+      }
+    }
+  ],
+  "forbidden_paths": {
+    "device/samsung/sm8250-common": "árvore comum downstream",
+    "device/samsung/r8q-common": "árvore comum downstream",
+    "kernel/samsung/sm8250": "kernel downstream",
+    "vendor/samsung/sm8250-common": "blobs downstream",
+    "vendor/samsung/r8q": "blobs downstream",
+    "device/samsung/r8s": "variante Exynos"
+  },
+  "kernel": {
+    "path": "kernel/mainline/sm8250",
+    "base": {
+      "url": "https://github.com/torvalds/linux",
+      "tag": "v7.4",
+      "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88"
+    },
+    "tip": "a7ffdddc4caa1807386d6582ad9260d5d7a9231f",
+    "commits": 385
+  },
+  "references": [
+    {
+      "role": "downstream, só comparação",
+      "url": "https://github.com/LineageOS/android_device_samsung_r8q",
+      "branch": "lineage-24.0",
+      "revision": "7ef03ed1197a932ecb0c11924ceae2766552d137"
+    },
+    {
+      "role": "downstream, só comparação",
+      "url": "https://github.com/LineageOS/android_device_samsung_sm8250-common",
+      "branch": "lineage-24.0",
+      "revision": "54e65dd2285e7135e9f26782f902eb7d27dd992a"
+    },
+    {
+      "role": "downstream, só comparação",
+      "url": "https://github.com/LineageOS/android_kernel_samsung_sm8250",
+      "branch": "lineage-24.0",
+      "revision": "9ac73d6d2540da4708564b26e6e8a800136523e4"
+    },
+    {
+      "role": "manifestos gerais, não instalar junto",
+      "url": "https://gitlab.com/vanadium-oss/local_manifests",
+      "revision": "f9f359c9fee83e78fc9a08c44cb5f0d3110a5d9e"
+    }
+  ],
+  "partitions": {
+    "boot": 67108864,
+    "recovery": 82694144,
+    "dtbo": 10485760,
+    "dtbo_downstream": 8388608,
+    "cache": 629145600,
+    "super": 10292822016,
+    "group": 10288627712,
+    "logical": [
+      "odm",
+      "product",
+      "system",
+      "system_dlkm",
+      "system_ext",
+      "vendor",
+      "vendor_dlkm"
+    ],
+    "note": "Valores declarados pelas árvores mainline e downstream. A tabela física de cada variante ainda precisa ser medida no aparelho."
+  },
+  "installer": {
+    "note": "Scripts que o recovery executa como root, lidos linha a linha. O instalador formata cache, confere super, boot e dtbo e não toca em mais nada. O backuptool do crDroid roda o que houver em /system/addon.d.",
+    "files": {
+      "r8q-install.sh": {
+        "path": "device/samsung/r8q/misc/r8q-install.sh",
+        "revision": "2f296a475d8556aced57437f4b10a800562c9d46",
+        "sha256": "834b371525e3834dc6fd3ccd2d66cbdc7a2d6e0dbadcaee2ccba4e035943f857"
+      },
+      "install/bin/backuptool.sh": {
+        "path": "vendor/lineage/prebuilt/common/bin/backuptool.sh",
+        "revision": "22883d9e967ba0d669e1e392df926ba3e9391b7b",
+        "sha256": "9baf56d2783f9014bc44adff401d7508b98ca7e6d16455519a97f3a046202036"
+      },
+      "install/bin/backuptool.functions": {
+        "path": "vendor/lineage/prebuilt/common/bin/backuptool.functions",
+        "revision": "22883d9e967ba0d669e1e392df926ba3e9391b7b",
+        "sha256": "6da4f6a3173786019dce0ecdf658c1806539787ba35271200da647de0b49a879"
+      }
+    }
+  }
+}

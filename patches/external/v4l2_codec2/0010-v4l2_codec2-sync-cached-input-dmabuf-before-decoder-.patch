@@ -1,0 +1,57 @@
+From f0c0ef5a8fb454867351523c51cfb4b7e35d8de9 Mon Sep 17 00:00:00 2001
+From: Huber <jerszjerszjersz@proton.me>
+Date: Tue, 15 Dec 2026 15:27:15 -0300
+Subject: [PATCH] v4l2_codec2: sync cached input dmabuf before decoder QBUF
+
+Change-Id: If754cabd655e00bfe298c53c15263e2fb351bee4
+---
+ v4l2/V4L2Decoder.cpp | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 6ae108416bcb4caf0f2c52f3b1c007e1ba315c48..22cdb8d85616d9deeba9817a4d09c8882e2b805f 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -8,7 +8,9 @@
+ 
+ #include <v4l2_codec2/v4l2/V4L2Decoder.h>
+ 
++#include <linux/dma-buf.h>
+ #include <stdint.h>
++#include <sys/ioctl.h>
+ 
+ #include <algorithm>
+ #include <vector>
+@@ -26,8 +28,24 @@
+ #include <v4l2_codec2/plugin_store/DmabufHelpers.h>
+ 
+ namespace android {
++
+ namespace {
+ 
++// Input buffers come from a cached dmabuf heap and Codec2 fills them through a plain mmap, with no
++// DMA_BUF_IOCTL_SYNC. A decoder that does not snoop CPU caches and keeps the buffer mapped between
++// QBUFs then reads stale data. Write the CPU caches back before handing the buffer to the device.
++void syncDmaBufForDevice(int fd) {
++    struct dma_buf_sync sync = {.flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_WRITE};
++    if (ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync) != 0) {
++        ALOGW("DMA_BUF_IOCTL_SYNC start failed: %d", errno);
++        return;
++    }
++    sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_WRITE;
++    if (ioctl(fd, DMA_BUF_IOCTL_SYNC, &sync) != 0) {
++        ALOGW("DMA_BUF_IOCTL_SYNC end failed: %d", errno);
++    }
++}
++
+ // Extra buffers for transmitting in the whole video pipeline.
+ constexpr size_t kNumExtraOutputBuffers = 4;
+ 
+@@ -537,6 +555,7 @@ void V4L2Decoder::pumpDecodeRequest() {
+               request.buffer->offset);
+         inputBuffer->setPlaneDataOffset(0, request.buffer->offset);
+         inputBuffer->setPlaneBytesUsed(0, request.buffer->offset + request.buffer->size);
++        syncDmaBufForDevice(request.buffer->dmabuf.handle()->data[0]);
+         std::vector<int> fds;
+         fds.push_back(std::move(request.buffer->dmabuf.handle()->data[0]));
+         if (!std::move(*inputBuffer).queueDMABuf(fds)) {

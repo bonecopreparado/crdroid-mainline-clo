@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+# Build completo, só por pedido manual e só de uma branch ou tag protegida.
+#
+# Precisa de uma máquina própria com o rótulo r8q-build, Linux x86-64, 64 GB de RAM
+# e 400 GB livres, usada só para isto. Ela define no próprio ambiente:
+#   R8Q_WORKSPACE  diretório do Android, fora do diretório de trabalho do runner
+#   R8Q_CCACHE     opcional, cache do compilador
+# O environment r8q-build deve exigir aprovação. Veja docs/ci.md.
+#
+# Só sai da máquina o relatório público. A ROM e os símbolos ficam nela.
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Variante
+        type: choice
+        options: [userdebug, user, lab]
+      source:
+        description: Manifesto congelado ou ponta da branch do crDroid
+        type: choice
+        options: [lock, branch]
+      udfps:
+        description: Grupo udfps
+        type: boolean
+      camera_labels:
+        description: Grupo camera-labels
+        type: boolean
+      ims:
+        description: Grupo ims
+        type: boolean
+      shader_cache:
+        description: Grupo shader-cache
+        type: boolean
+      power_hints:
+        description: Grupo power-hints
+        type: boolean
+      blur:
+        description: Grupo blur
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_protected && github.event.repository.fork == false
+    runs-on: [self-hosted, linux, x64, r8q-build]
+    environment: r8q-build
+    timeout-minutes: 1440
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verificações leves
+        run: python3 tests/run.py
+
+      - name: Compila e confere
+        env:
+          R8Q_VARIANT: ${{ inputs.variant }}
+          R8Q_SOURCE: ${{ inputs.source }}
+          UDFPS: ${{ inputs.udfps }}
+          CAMERA_LABELS: ${{ inputs.camera_labels }}
+          IMS: ${{ inputs.ims }}
+          SHADER_CACHE: ${{ inputs.shader_cache }}
+          POWER_HINTS: ${{ inputs.power_hints }}
+          BLUR: ${{ inputs.blur }}
+        run: |
+          groups=()
+          [ "$UDFPS" != true ] || groups+=(udfps)
+          [ "$CAMERA_LABELS" != true ] || groups+=(camera-labels)
+          [ "$IMS" != true ] || groups+=(ims)
+          [ "$SHADER_CACHE" != true ] || groups+=(shader-cache)
+          [ "$POWER_HINTS" != true ] || groups+=(power-hints)
+          [ "$BLUR" != true ] || groups+=(blur)
+          export R8Q_GROUPS="${groups[*]}"
+          export R8Q_REPORT="${R8Q_WORKSPACE:?defina R8Q_WORKSPACE no runner}/relatorios/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tools/build_rom.sh "$R8Q_WORKSPACE"
+
+      # Também depois de uma falha: é quando o relatório mais serve.
+      - name: Separa o relatório público
+        if: ${{ !cancelled() }}
+        run: |
+          public="$R8Q_WORKSPACE/relatorios/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/publico"
+          mkdir -p "$RUNNER_TEMP/relatorio"
+          [ ! -d "$public" ] || cp -R "$public/." "$RUNNER_TEMP/relatorio/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: relatorio-${{ inputs.variant }}
+          path: ${{ runner.temp }}/relatorio
+          retention-days: 14
+          if-no-files-found: warn

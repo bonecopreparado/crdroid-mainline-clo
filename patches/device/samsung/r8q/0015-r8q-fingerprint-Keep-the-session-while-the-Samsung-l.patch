@@ -1,0 +1,119 @@
+From ae6f0c710d621cbdab5b6463b23989d007a79ad4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:28:34 +0000
+Subject: [PATCH] r8q: fingerprint: Keep the session while the Samsung library
+ reports
+
+The library calls back from its own threads. They read the shared pointer to
+the session while createSession() replaces it, which happens on every user
+switch, so a report could reach a session that was already freed.
+
+Take a reference to it under a lock.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ fingerprint/Fingerprint.cpp | 30 ++++++++++++++++++++----------
+ fingerprint/Fingerprint.h   |  6 ++++++
+ 2 files changed, 26 insertions(+), 10 deletions(-)
+
+diff --git a/fingerprint/Fingerprint.cpp b/fingerprint/Fingerprint.cpp
+index 3019078d4e2952a31ebac27e8b5b899cc2fbedb3..c5b9616e9acdcd741d67cfb69b43e88bb4ff575c 100644
+--- a/fingerprint/Fingerprint.cpp
++++ b/fingerprint/Fingerprint.cpp
+@@ -151,23 +151,32 @@ ndk::ScopedAStatus Fingerprint::getSensorProps(std::vector<SensorProps>* out) {
+ ndk::ScopedAStatus Fingerprint::createSession(int32_t /*sensorId*/, int32_t userId,
+                                               const std::shared_ptr<ISessionCallback>& cb,
+                                               std::shared_ptr<ISession>* out) {
+-    if (mSession && !mSession->isClosed()) {
++    if (const auto current = currentSession(); current && !current->isClosed()) {
+         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+     }
+ 
+-    mSession = SharedRefBase::make<Session>(mHal, userId, cb, mLockoutTracker);
+-    if (mSession->isClosed()) {
++    const auto session = SharedRefBase::make<Session>(mHal, userId, cb, mLockoutTracker);
++    {
++        std::lock_guard<std::mutex> guard(mSessionLock);
++        mSession = session;
++    }
++    if (session->isClosed()) {
+         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+     }
+-    if (mSession->linkToDeath(cb->asBinder().get()) != STATUS_OK) {
+-        mSession->close();
++    if (session->linkToDeath(cb->asBinder().get()) != STATUS_OK) {
++        session->close();
+         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+     }
+-    *out = mSession;
++    *out = session;
+ 
+     return ndk::ScopedAStatus::ok();
+ }
+ 
++std::shared_ptr<Session> Fingerprint::currentSession() {
++    std::lock_guard<std::mutex> guard(mSessionLock);
++    return mSession;
++}
++
+ void Fingerprint::notify(const fingerprint_msg_t* msg) {
+     Fingerprint* thisPtr = sInstance;
+     if (msg->type == FINGERPRINT_ACQUIRED) {
+@@ -180,12 +189,13 @@ void Fingerprint::notify(const fingerprint_msg_t* msg) {
+         }
+     }
+ 
+-    if (thisPtr->mSession == nullptr || thisPtr->mSession->isClosed()) {
++    const auto session = thisPtr->currentSession();
++    if (session == nullptr || session->isClosed()) {
+         LOG(ERROR) << "Receiving callbacks before a session is opened.";
+         return;
+     }
+ 
+-    thisPtr->mSession->notify(msg);
++    session->notify(msg);
+ }
+ 
+ void Fingerprint::handleEvent(int eventCode) {
+@@ -234,8 +244,8 @@ void Fingerprint::handleEvent(int eventCode) {
+             }
+         } break;
+         case SEM_FINGERPRINT_EVENT_CAPTURE_READY: {
+-            if (mSession != nullptr && !mSession->isClosed()) {
+-                mSession->onCaptureReady();
++            if (const auto session = currentSession(); session && !session->isClosed()) {
++                session->onCaptureReady();
+             }
+         } break;
+     }
+diff --git a/fingerprint/Fingerprint.h b/fingerprint/Fingerprint.h
+index a04d6559c7ba5f629be5fbbb62bd8aa5d9a317a2..6544bef0d2f046e2f4e1ef331f8b9d0e6070846b 100644
+--- a/fingerprint/Fingerprint.h
++++ b/fingerprint/Fingerprint.h
+@@ -12,6 +12,9 @@
+ #include "LockoutTracker.h"
+ #include "Session.h"
+ 
++#include <memory>
++#include <mutex>
++
+ using ::aidl::android::hardware::biometrics::fingerprint::ISession;
+ using ::aidl::android::hardware::biometrics::fingerprint::ISessionCallback;
+ using ::aidl::android::hardware::biometrics::fingerprint::SensorProps;
+@@ -35,6 +38,7 @@ class Fingerprint : public BnFingerprint {
+     static void notify(
+             const fingerprint_msg_t* msg); /* Static callback for legacy HAL implementation */
+     void handleEvent(int eventCode);
++    std::shared_ptr<Session> currentSession();
+ 
+     bool mAvailable = false;
+     LegacyHAL mHal{};
+@@ -44,6 +48,8 @@ class Fingerprint : public BnFingerprint {
+     bool mSupportsGestures;
+     int uinputFd;
+ 
++    // The Samsung library reports from its own threads while a binder call replaces the session.
++    std::mutex mSessionLock;
+     std::shared_ptr<Session> mSession;
+ };
+ 

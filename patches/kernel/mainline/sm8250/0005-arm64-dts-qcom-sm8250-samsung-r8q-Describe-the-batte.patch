@@ -1,0 +1,39 @@
+From 4780ab23be8ad2685594f3c9b56a28e7e01bd875 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 06:02:22 +0000
+Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Describe the battery
+ temperature limits
+
+Use the limits of battery-data-r8q-common.dtsi, from Samsung's kernel for
+this phone: it stops charging at 0 and at 50 C, and lowers the current
+below 15 C and above 42 C. The charger driver follows them, and the fuel
+gauge reports the health of the battery as cold or overheated.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index b1145389e1eca52af33d29ed0482a2aacfcf211f..09149b24e7ec6682dffe94a306163a5ca9c03523 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -187,6 +187,9 @@ battery: battery {
+ 		charge-full-design-microamp-hours = <4500000>;
+ 		constant-charge-voltage-max-microvolt = <4350000>;
+ 		constant-charge-current-max-microamp = <3000000>;
++		/* Samsung only charges in this range, and slower outside 15 to 42 C */
++		operating-range-celsius = <0 50>;
++		alert-celsius = <15 42>;
+ 	};
+ 
+ 	vib_pwm: pwm {
+@@ -440,6 +443,8 @@ fuel_gauge: fuel-gauge@36 {
+ 		interrupt-parent = <&max77705>;
+ 		interrupts = <2>;
+ 		maxim,rsns-microohm = <5000>;
++		maxim,cold-temp = <0>;
++		maxim,over-heat-temp = <500>;
+ 	};
+ };
+ 

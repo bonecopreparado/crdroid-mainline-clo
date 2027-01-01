@@ -1,0 +1,326 @@
+From e48fbf287c081b6f49ac7d11ba2b91ab599a8fe8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 15:28:34 +0000
+Subject: [PATCH] r8q: fingerprint: Count failed attempts per user
+
+The framework leaves the lockout to an AIDL HAL and opens another session
+whenever the user changes. Every session started with its own copy of the
+counter, so going to another user and back on the lock screen gave an
+unlimited number of attempts.
+
+Keep one counter per user for as long as the service runs. The thread that
+waits for the end of a lockout used the session after a user switch freed it.
+It now holds on to the counter only, and the next session of that user reports
+a lockout that ended in the meantime.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ fingerprint/Fingerprint.cpp    |  6 ++++-
+ fingerprint/Fingerprint.h      |  3 ++-
+ fingerprint/LockoutTracker.cpp | 42 +++++++++++++++++++++----------
+ fingerprint/LockoutTracker.h   | 13 ++++++++--
+ fingerprint/Session.cpp        | 46 ++++++++++++++++------------------
+ fingerprint/Session.h          | 12 ++++-----
+ 6 files changed, 75 insertions(+), 47 deletions(-)
+
+diff --git a/fingerprint/Fingerprint.cpp b/fingerprint/Fingerprint.cpp
+index c5b9616e9acdcd741d67cfb69b43e88bb4ff575c..b128a4d46eb35289fa261afb6464b08bde5b2878 100644
+--- a/fingerprint/Fingerprint.cpp
++++ b/fingerprint/Fingerprint.cpp
+@@ -155,7 +155,10 @@ ndk::ScopedAStatus Fingerprint::createSession(int32_t /*sensorId*/, int32_t user
+         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+     }
+ 
+-    const auto session = SharedRefBase::make<Session>(mHal, userId, cb, mLockoutTracker);
++    auto& lockoutTracker = mLockoutTrackers[userId];
++    if (!lockoutTracker) lockoutTracker = std::make_shared<LockoutTracker>();
++
++    const auto session = SharedRefBase::make<Session>(mHal, userId, cb, lockoutTracker);
+     {
+         std::lock_guard<std::mutex> guard(mSessionLock);
+         mSession = session;
+@@ -167,6 +170,7 @@ ndk::ScopedAStatus Fingerprint::createSession(int32_t /*sensorId*/, int32_t user
+         session->close();
+         return ndk::ScopedAStatus::fromExceptionCode(EX_ILLEGAL_STATE);
+     }
++    session->resumeLockout();
+     *out = session;
+ 
+     return ndk::ScopedAStatus::ok();
+diff --git a/fingerprint/Fingerprint.h b/fingerprint/Fingerprint.h
+index 6544bef0d2f046e2f4e1ef331f8b9d0e6070846b..ed04f1eae63b22442d230e7c6099ddf58acae1e1 100644
+--- a/fingerprint/Fingerprint.h
++++ b/fingerprint/Fingerprint.h
+@@ -12,6 +12,7 @@
+ #include "LockoutTracker.h"
+ #include "Session.h"
+ 
++#include <map>
+ #include <memory>
+ #include <mutex>
+ 
+@@ -42,7 +43,7 @@ class Fingerprint : public BnFingerprint {
+ 
+     bool mAvailable = false;
+     LegacyHAL mHal{};
+-    LockoutTracker mLockoutTracker;
++    std::map<int32_t, std::shared_ptr<LockoutTracker>> mLockoutTrackers;
+     FingerprintSensorType mSensorType;
+     int mMaxEnrollmentsPerUser;
+     bool mSupportsGestures;
+diff --git a/fingerprint/LockoutTracker.cpp b/fingerprint/LockoutTracker.cpp
+index 1587d82d6f1916897ca49644f9c7e391241b22ed..95e802a7870d42ba6d5b8ead43b1651248829199 100644
+--- a/fingerprint/LockoutTracker.cpp
++++ b/fingerprint/LockoutTracker.cpp
+@@ -16,6 +16,7 @@ namespace biometrics {
+ namespace fingerprint {
+ 
+ void LockoutTracker::reset(bool clearAttemptCounter) {
++    std::lock_guard<std::mutex> guard(mLock);
+     if (clearAttemptCounter) {
+         mFailedCount = 0;
+     }
+@@ -24,6 +25,7 @@ void LockoutTracker::reset(bool clearAttemptCounter) {
+ }
+ 
+ void LockoutTracker::addFailedAttempt() {
++    std::lock_guard<std::mutex> guard(mLock);
+     mFailedCount++;
+ 
+     if (mFailedCount >= LOCKOUT_PERMANENT_THRESHOLD) {
+@@ -35,26 +37,40 @@ void LockoutTracker::addFailedAttempt() {
+ }
+ 
+ LockoutMode LockoutTracker::getMode() {
+-    if (mCurrentMode == LockoutMode::TIMED) {
+-        if (Util::hasElapsed(mLockoutTimedStart, LOCKOUT_TIMED_DURATION)) {
+-            mCurrentMode = LockoutMode::NONE;
+-            mLockoutTimedStart = 0;
+-        }
++    std::lock_guard<std::mutex> guard(mLock);
++    // Only expire() leaves the timed lockout, so that the framework always hears about it.
++    if (mCurrentMode == LockoutMode::TIMED && timeLeft() == 0) {
++        return LockoutMode::NONE;
+     }
+-
+     return mCurrentMode;
+ }
+ 
+-int64_t LockoutTracker::getLockoutTimeLeft() {
+-    int64_t res = 0;
++bool LockoutTracker::hasTimedLockout() {
++    std::lock_guard<std::mutex> guard(mLock);
++    return mCurrentMode == LockoutMode::TIMED;
++}
+ 
+-    if (mLockoutTimedStart > 0) {
+-        auto now = Util::getSystemNanoTime();
+-        auto elapsed = (now - mLockoutTimedStart) / 1000000LL;
+-        res = LOCKOUT_TIMED_DURATION - elapsed;
++bool LockoutTracker::expire() {
++    std::lock_guard<std::mutex> guard(mLock);
++    if (mCurrentMode != LockoutMode::TIMED || timeLeft() != 0) {
++        return false;
+     }
++    mCurrentMode = LockoutMode::NONE;
++    mLockoutTimedStart = 0;
++    return true;
++}
+ 
+-    return res;
++int64_t LockoutTracker::getLockoutTimeLeft() {
++    std::lock_guard<std::mutex> guard(mLock);
++    return timeLeft();
++}
++
++int64_t LockoutTracker::timeLeft() const {
++    if (mCurrentMode != LockoutMode::TIMED) {
++        return 0;
++    }
++    const int64_t elapsed = (Util::getSystemNanoTime() - mLockoutTimedStart) / 1000000LL;
++    return elapsed < LOCKOUT_TIMED_DURATION ? LOCKOUT_TIMED_DURATION - elapsed : 0;
+ }
+ 
+ }  // namespace fingerprint
+diff --git a/fingerprint/LockoutTracker.h b/fingerprint/LockoutTracker.h
+index 8f2f45d5edf1b755cbdda78a58915e777f613eb2..6829c333be6825d33b63929a1b41826bce4f1430 100644
+--- a/fingerprint/LockoutTracker.h
++++ b/fingerprint/LockoutTracker.h
+@@ -7,6 +7,7 @@
+ #pragma once
+ 
+ #include <cstdint>
++#include <mutex>
+ 
+ namespace aidl {
+ namespace android {
+@@ -20,17 +21,25 @@ namespace fingerprint {
+ 
+ enum class LockoutMode { NONE, TIMED, PERMANENT };
+ 
++// Failed attempts belong to the user. The framework opens another session whenever the user
++// changes, so this outlives the sessions, which reach it from several threads.
+ class LockoutTracker {
+   public:
+     void reset(bool clearAttemptCounter);
+     LockoutMode getMode();
+     void addFailedAttempt();
+     int64_t getLockoutTimeLeft();
++    bool hasTimedLockout();
++    // Ends a timed lockout whose time is over. The caller has to tell the framework if it did.
++    bool expire();
+ 
+   private:
++    int64_t timeLeft() const;
++
++    std::mutex mLock;
+     int32_t mFailedCount = 0;
+-    int64_t mLockoutTimedStart;
+-    LockoutMode mCurrentMode;
++    int64_t mLockoutTimedStart = 0;
++    LockoutMode mCurrentMode = LockoutMode::NONE;
+ };
+ 
+ }  // namespace fingerprint
+diff --git a/fingerprint/Session.cpp b/fingerprint/Session.cpp
+index 7446d03da1aaa05c1e65bfde0d26ed40307f0902..63e6e5d3afd703f466e54e53ea92cc5f6caba965 100644
+--- a/fingerprint/Session.cpp
++++ b/fingerprint/Session.cpp
+@@ -78,8 +78,8 @@ void onClientDeath(void* cookie) {
+ }
+ 
+ Session::Session(LegacyHAL hal, int userId, std::shared_ptr<ISessionCallback> cb,
+-                 LockoutTracker lockoutTracker)
+-    : mHal(hal), mLockoutTracker(lockoutTracker), mUserId(userId), mCb(cb) {
++                 std::shared_ptr<LockoutTracker> lockoutTracker)
++    : mHal(hal), mLockoutTracker(std::move(lockoutTracker)), mUserId(userId), mCb(cb) {
+     char filename[64];
+     snprintf(filename, sizeof(filename), FINGERPRINT_DATA_DIR, userId);
+     if (mkdir(filename, 0700) != 0 && errno != EEXIST) {
+@@ -253,7 +253,6 @@ ndk::ScopedAStatus Session::resetLockout(const HardwareAuthToken& hat) {
+     }
+ 
+     clearLockout(true);
+-    mIsLockoutTimerAborted = true;
+ 
+     return ndk::ScopedAStatus::ok();
+ }
+@@ -453,45 +452,44 @@ AcquiredInfo Session::VendorAcquiredFilter(int32_t info, int32_t* vendorCode) {
+ }
+ 
+ bool Session::checkSensorLockout() {
+-    LockoutMode lockoutMode = mLockoutTracker.getMode();
++    LockoutMode lockoutMode = mLockoutTracker->getMode();
+     if (lockoutMode == LockoutMode::PERMANENT) {
+         LOG(ERROR) << "Fail: lockout permanent";
+         mCb->onLockoutPermanent();
+-        mIsLockoutTimerAborted = true;
+         return true;
+     } else if (lockoutMode == LockoutMode::TIMED) {
+-        int64_t timeLeft = mLockoutTracker.getLockoutTimeLeft();
++        int64_t timeLeft = mLockoutTracker->getLockoutTimeLeft();
+         LOG(ERROR) << "Fail: lockout timed " << timeLeft;
+         mCb->onLockoutTimed(timeLeft);
+-        if (!mIsLockoutTimerStarted) startLockoutTimer(timeLeft);
++        startLockoutTimer();
+         return true;
+     }
+     return false;
+ }
+ 
+ void Session::clearLockout(bool clearAttemptCounter) {
+-    mLockoutTracker.reset(clearAttemptCounter);
++    mLockoutTracker->reset(clearAttemptCounter);
+     mCb->onLockoutCleared();
+ }
+ 
+-void Session::startLockoutTimer(int64_t timeout) {
+-    mIsLockoutTimerAborted = false;
+-    std::function<void()> action = std::bind(&Session::lockoutTimerExpired, this);
+-    std::thread([timeout, action]() {
+-        std::this_thread::sleep_for(std::chrono::milliseconds(timeout));
+-        action();
+-    }).detach();
++void Session::resumeLockout() {
++    if (mLockoutTracker->hasTimedLockout()) startLockoutTimer();
++}
+ 
+-    mIsLockoutTimerStarted = true;
++void Session::startLockoutTimer() {
++    if (mLockoutTimerRunning.exchange(true)) return;
++    // The session may be gone when the time is over. The next one of this user takes over then.
++    std::thread([session = std::weak_ptr<Session>(ref<Session>()), tracker = mLockoutTracker] {
++        while (const int64_t timeLeft = tracker->getLockoutTimeLeft()) {
++            std::this_thread::sleep_for(std::chrono::milliseconds(timeLeft));
++        }
++        if (const auto current = session.lock()) current->lockoutTimerExpired();
++    }).detach();
+ }
+ 
+ void Session::lockoutTimerExpired() {
+-    if (!mIsLockoutTimerAborted) {
+-        clearLockout(false);
+-    }
+-
+-    mIsLockoutTimerStarted = false;
+-    mIsLockoutTimerAborted = false;
++    mLockoutTimerRunning = false;
++    if (mLockoutTracker->expire()) mCb->onLockoutCleared();
+ }
+ 
+ void Session::notify(const fingerprint_msg_t* msg) {
+@@ -550,10 +548,10 @@ void Session::notify(const fingerprint_msg_t* msg) {
+                 }
+ 
+                 mCb->onAuthenticationSucceeded(msg->data.authenticated.finger.fid, authToken);
+-                mLockoutTracker.reset(true);
++                mLockoutTracker->reset(true);
+             } else {
+                 mCb->onAuthenticationFailed();
+-                mLockoutTracker.addFailedAttempt();
++                mLockoutTracker->addFailedAttempt();
+                 checkSensorLockout();
+             }
+         } break;
+diff --git a/fingerprint/Session.h b/fingerprint/Session.h
+index 6f2b463a702353269ed2cfd8c62e0851e311a4c8..5af87f7302aca6fdc1ff59b07fe07cc6deabeba1 100644
+--- a/fingerprint/Session.h
++++ b/fingerprint/Session.h
+@@ -34,7 +34,7 @@ void onClientDeath(void* cookie);
+ class Session : public BnSession {
+   public:
+     Session(LegacyHAL hal, int userId, std::shared_ptr<ISessionCallback> cb,
+-            LockoutTracker lockoutTracker);
++            std::shared_ptr<LockoutTracker> lockoutTracker);
+     ndk::ScopedAStatus generateChallenge() override;
+     ndk::ScopedAStatus revokeChallenge(int64_t challenge) override;
+     ndk::ScopedAStatus enroll(const HardwareAuthToken& hat,
+@@ -70,10 +70,12 @@ class Session : public BnSession {
+     bool isClosed();
+     void notify(const fingerprint_msg_t* msg);
+     void onCaptureReady();
++    // Goes on with a timed lockout that started in an earlier session of the same user.
++    void resumeLockout();
+ 
+   private:
+     LegacyHAL mHal;
+-    LockoutTracker mLockoutTracker;
++    std::shared_ptr<LockoutTracker> mLockoutTracker;
+     std::atomic_bool mClosed{false};
+     std::atomic_bool mAwaitingUi{false};
+     std::atomic_bool mTouchActive{false};
+@@ -88,12 +90,10 @@ class Session : public BnSession {
+     AcquiredInfo VendorAcquiredFilter(int32_t info, int32_t* vendorCode);
+     bool checkSensorLockout();
+     void clearLockout(bool clearAttemptCounter);
+-    void startLockoutTimer(int64_t timeout);
++    void startLockoutTimer();
+     void lockoutTimerExpired();
+ 
+-    // lockout timer
+-    bool mIsLockoutTimerStarted = false;
+-    bool mIsLockoutTimerAborted = false;
++    std::atomic_bool mLockoutTimerRunning{false};
+ 
+     // The user ID for which this session was created.
+     int32_t mUserId;

@@ -1,0 +1,122 @@
+assert(getprop("ro.product.device") == "r8q" || getprop("ro.build.product") == "r8q" || abort("E3004: This package is for device: r8q; this device is " + getprop("ro.product.device") + "."););
+assert(package_extract_file("r8q-install.sh", "/tmp/r8q-install.sh"));
+ui_print("r8q: checking partitions before formatting cache as ext4...");
+assert(ifelse(run_program("/system/bin/sh", "-c", "exit 0") == "0", run_program("/system/bin/sh", "/tmp/r8q-install.sh", "prepare", "67108864", "4096"), run_program("/sbin/sh", "/tmp/r8q-install.sh", "prepare", "67108864", "4096")) == "0");
+ui_print("Target: samsung/lineage_r8q/r8q:17/TESTE/1:userdebug/test-keys");
+ui_print("                                         ");
+ui_print("            _____            _     _     ");
+ui_print("           |  __ \          (_)   | |    ");
+ui_print("   ___ _ __| |  | |_ __ ___  _  __| |    ");
+ui_print("  / __| '__| |  | | '__/ _ \| |/ _\`|    ");
+ui_print(" | (__| |  | |__| | | | (_) | | (_| |    ");
+ui_print("  \___|_|  |_____/|_|_ \___/|_|\__,_|  _ ");
+ui_print("     /\             | |         (_)   | |");
+ui_print("    /  \   _ __   __| |_ __ ___  _  __| |");
+ui_print("   / /\ \ | '_ \ / _\`| '__/ _ \| |/ _\`|");
+ui_print("  / ____ \| | | | (_| | | | (_) | | (_| |");
+ui_print(" /_/    \_\_| |_|\__,_|_|  \___/|_|\__,_|");
+ui_print("                                         ");
+ui_print("***********************************************");
+ui_print(" ROM version      : 13.2");
+ui_print(" Android version  : 17");
+ui_print(" Security patch   : 2026-12-01");
+ui_print(" Build date       : TESTE");
+ui_print("***********************************************");
+ui_print(" Device           : lineage_r8q");
+ui_print(" Manufacturer     : samsung");
+ui_print("***********************************************");
+ui_print("                                         ");
+package_extract_dir("install", "/tmp/install");
+set_metadata_recursive("/tmp/install", "uid", 0, "gid", 0, "dmode", 0755, "fmode", 0644);
+set_metadata_recursive("/tmp/install/bin", "uid", 0, "gid", 0, "dmode", 0755, "fmode", 0755);
+map_partition("vendor");
+map_partition("product");
+map_partition("system_ext");
+run_program("/tmp/install/bin/backuptool.sh", "backup", map_partition("system"), "ext4");
+
+# --- Start patching dynamic partitions ---
+
+
+# Update dynamic partition metadata
+
+assert(update_dynamic_partitions(package_extract_file("dynamic_partitions_op_list"), package_extract_file("unsparse_super_empty.img")));
+
+# Patch partition system
+
+ui_print("Patching system image unconditionally...");
+show_progress(0.300000, 0);
+block_image_update(map_partition("system"), package_extract_file("system.transfer.list"), "system.new.dat.br", "system.patch.dat") ||
+  abort("E1001: Failed to update system image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# Patch partition vendor
+
+ui_print("Patching vendor image unconditionally...");
+show_progress(0.100000, 0);
+block_image_update(map_partition("vendor"), package_extract_file("vendor.transfer.list"), "vendor.new.dat.br", "vendor.patch.dat") ||
+  abort("E2001: Failed to update vendor image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# Patch partition product
+
+ui_print("Patching product image unconditionally...");
+show_progress(0.100000, 0);
+block_image_update(map_partition("product"), package_extract_file("product.transfer.list"), "product.new.dat.br", "product.patch.dat") ||
+  abort("E2001: Failed to update product image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# Patch partition odm
+
+ui_print("Patching odm image unconditionally...");
+show_progress(0.100000, 0);
+block_image_update(map_partition("odm"), package_extract_file("odm.transfer.list"), "odm.new.dat.br", "odm.patch.dat") ||
+  abort("E2001: Failed to update odm image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# Patch partition system_ext
+
+ui_print("Patching system_ext image unconditionally...");
+show_progress(0.100000, 0);
+block_image_update(map_partition("system_ext"), package_extract_file("system_ext.transfer.list"), "system_ext.new.dat.br", "system_ext.patch.dat") ||
+  abort("E2001: Failed to update system_ext image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# Patch partition vendor_dlkm
+
+ui_print("Patching vendor_dlkm image unconditionally...");
+show_progress(0.100000, 0);
+block_image_update(map_partition("vendor_dlkm"), package_extract_file("vendor_dlkm.transfer.list"), "vendor_dlkm.new.dat.br", "vendor_dlkm.patch.dat") ||
+  abort("E2001: Failed to update vendor_dlkm image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# Patch partition system_dlkm
+
+ui_print("Patching system_dlkm image unconditionally...");
+show_progress(0.100000, 0);
+block_image_update(map_partition("system_dlkm"), package_extract_file("system_dlkm.transfer.list"), "system_dlkm.new.dat.br", "system_dlkm.patch.dat") ||
+  abort("E2001: Failed to update system_dlkm image.");
+delete_recursive("/data/system/package_cache");
+delete_recursive("/data/resource-cache");
+
+# --- End patching dynamic partitions ---
+
+show_progress(0.020000, 10);
+map_partition("vendor");
+map_partition("product");
+map_partition("system_ext");
+run_program("/tmp/install/bin/backuptool.sh", "restore", map_partition("system"), "ext4");
+ui_print("r8q: installing dtbo.img...");
+assert(ifelse(run_program("/system/bin/sh", "-c", "exit 0") == "0", run_program("/system/bin/sh", "/tmp/r8q-install.sh", "ready", "dtbo", "4096"), run_program("/sbin/sh", "/tmp/r8q-install.sh", "ready", "dtbo", "4096")) == "0");
+assert(package_extract_file("dtbo.img", "/dev/block/by-name/dtbo"));
+assert(ifelse(run_program("/system/bin/sh", "-c", "exit 0") == "0", run_program("/system/bin/sh", "/tmp/r8q-install.sh", "verify", "dtbo", "1", "10c1c531905ae60c74bfe35cea3dedf5d3b258fa0df590c228f604cd7f189e66"), run_program("/sbin/sh", "/tmp/r8q-install.sh", "verify", "dtbo", "1", "10c1c531905ae60c74bfe35cea3dedf5d3b258fa0df590c228f604cd7f189e66")) == "0");
+package_extract_file("boot.img", "/dev/block/by-name/boot");
+show_progress(0.100000, 10);
+assert(ifelse(run_program("/system/bin/sh", "-c", "exit 0") == "0", run_program("/system/bin/sh", "/tmp/r8q-install.sh", "verify", "boot", "4", "195465771e647f3b83388f5ffee691f4c096bf094cb0850603cb9d5afee0210a"), run_program("/sbin/sh", "/tmp/r8q-install.sh", "verify", "boot", "4", "195465771e647f3b83388f5ffee691f4c096bf094cb0850603cb9d5afee0210a")) == "0");
+assert(ifelse(run_program("/system/bin/sh", "-c", "exit 0") == "0", run_program("/system/bin/sh", "/tmp/r8q-install.sh", "unmount"), run_program("/sbin/sh", "/tmp/r8q-install.sh", "unmount")) == "0");
+set_progress(1.000000);

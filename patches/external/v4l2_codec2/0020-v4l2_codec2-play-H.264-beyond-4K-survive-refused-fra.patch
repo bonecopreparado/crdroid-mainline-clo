@@ -1,0 +1,85 @@
+From 0188834a30c6c426fa9d7102d3b4dbb6171ed65f Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Mon, 28 Dec 2026 00:53:19 -0300
+Subject: [PATCH] v4l2_codec2: play H.264 beyond 4K, survive refused frame
+ rates
+
+- Allow output of up to 8192x4320 instead of 4096x4096.
+- Use 16 MB input buffers beyond 4K. The 64 MB ones for 4K are all mapped at
+  once and leave too little address space for larger frames.
+- Do not abort encoding when the device refuses another frame rate, as it does
+  while a second session is using the codec.
+
+Assisted-by: LLM
+Assisted-by: Claude Opus 5.6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+---
+ components/DecodeComponent.cpp |  4 ++--
+ components/DecodeInterface.cpp | 10 +++++-----
+ components/EncodeComponent.cpp |  6 +++---
+ 3 files changed, 10 insertions(+), 10 deletions(-)
+
+diff --git a/components/DecodeComponent.cpp b/components/DecodeComponent.cpp
+index 2867ea7a061a42e81ddce0159c5f8851af926c9e..6b20fdef829f5804bdb6fa4eaa6b72a4c4235de5 100644
+--- a/components/DecodeComponent.cpp
++++ b/components/DecodeComponent.cpp
+@@ -188,9 +188,9 @@ std::unique_ptr<VideoFramePool> DecodeComponent::getVideoFramePool(const ui::Siz
+     }
+ 
+     // (b/157113946): Prevent malicious dynamic resolution change exhausts system memory.
+-    constexpr int kMaximumSupportedArea = 4096 * 4096;
++    constexpr int kMaximumSupportedArea = 8192 * 4320;
+     if (getArea(size).value_or(INT_MAX) > kMaximumSupportedArea) {
+-        ALOGE("The output size (%dx%d) is larger than supported size (4096x4096)", size.width,
++        ALOGE("The output size (%dx%d) is larger than supported size (8192x4320)", size.width,
+               size.height);
+         reportError(C2_BAD_VALUE);
+         return nullptr;
+diff --git a/components/DecodeInterface.cpp b/components/DecodeInterface.cpp
+index eb98ce7209abd59b07b9c7e3bff732541bbfb06b..18917736bbe8883b4deee1b34c8affe4baf7a7f4 100644
+--- a/components/DecodeInterface.cpp
++++ b/components/DecodeInterface.cpp
+@@ -29,12 +29,12 @@ constexpr size_t k4KArea = 3840 * 2160;
+ constexpr size_t kInputBufferSizeFor1080p = 16 * 1024 * 1024;  // 16MB
+ // Input bitstream buffer size for up to 4k streams.
+ constexpr size_t kInputBufferSizeFor4K = 4 * kInputBufferSizeFor1080p;
++// Input bitstream buffer size for larger streams. All the input buffers are mapped to the decoder
++// at once, and must leave address space for the frames, which are 36 MB each at 6528x3672.
++constexpr size_t kInputBufferSizeAbove4K = 16 * 1024 * 1024;  // 16MB
+ 
+ size_t calculateInputBufferSize(size_t area) {
+-    if (area > k4KArea) {
+-        ALOGW("Input buffer size for video size (%zu) larger than 4K (%zu) might be too small.",
+-              area, k4KArea);
+-    }
++    if (area > k4KArea) return kInputBufferSizeAbove4K;
+ 
+     // Enlarge the input buffer for 4k video
+     if (area > k1080pArea) return kInputBufferSizeFor4K;
+@@ -133,7 +133,7 @@ DecodeInterface::DecodeInterface(const std::string& name,
+     }
+ 
+     // In case of no supported profile or uninitialized device maxSize is set to default
+-    if (maxSize == ui::Size(1, 1)) maxSize = ui::Size(4096, 4096);
++    if (maxSize == ui::Size(1, 1)) maxSize = ui::Size(8192, 8192);
+ 
+     if (profiles.empty()) {
+         ALOGW("No supported profiles for H264 codec");
+diff --git a/components/EncodeComponent.cpp b/components/EncodeComponent.cpp
+index 5afa6c7099490c76648a2d0233c027db6a4ebbc3..a6718def144e1ee5b2c19d5c50c304707651ced6 100644
+--- a/components/EncodeComponent.cpp
++++ b/components/EncodeComponent.cpp
+@@ -640,10 +640,10 @@ bool EncodeComponent::updateEncodingParameters() {
+     if (mFramerate != framerate) {
+         ALOG_ASSERT(framerate > 0u);
+         ALOGV("Setting framerate to %u", framerate);
++        // The framerate only guides rate control and resource votes, and the device may refuse it
++        // while others use it as well. That is no reason to abort: go on with the current one.
+         if (!mEncoder->setFramerate(framerate)) {
+-            ALOGE("Requesting framerate change failed");
+-            reportError(C2_CORRUPTED);
+-            return false;
++            ALOGW("Requesting framerate change failed");
+         }
+         mFramerate = framerate;
+     }

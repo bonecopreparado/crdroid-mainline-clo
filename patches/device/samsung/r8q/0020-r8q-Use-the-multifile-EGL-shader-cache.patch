@@ -1,0 +1,36 @@
+From 41f2768210242cfe8c857b47999054ac0d3165f4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 03:59:44 +0000
+Subject: [PATCH] r8q: Use the multifile EGL shader cache
+
+The monolithic cache keeps 2 MiB per app and drops every shader above
+64 KiB. The multifile cache keeps 32 MiB in separate files.
+
+Do not take this change without the fixes to blob_get_compressed() in
+external/mesa and to MultifileBlobCache::get() in frameworks/native.
+With neither, the cache never hits. With only the second, Mesa gets a
+different shader for the entries above 64 KiB.
+
+To compare both modes on the same build, set
+debug.egl.blobcache.multifile to false and restart the app.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/properties/vendor.prop | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/configs/properties/vendor.prop b/configs/properties/vendor.prop
+index 98ab1efc156960e6e856902f74696b9f90ab48d1..e9bffc4d759a5d26dbb1e388b531637699720905 100644
+--- a/configs/properties/vendor.prop
++++ b/configs/properties/vendor.prop
+@@ -56,6 +56,10 @@ ro.surface_flinger.supports_background_blur=0
+ # HWUI
+ debug.hwui.renderer=skiagl
+ 
++# EGL shader cache: up to 32 MiB per app instead of 2 MiB, and no 64 KiB limit per shader.
++# Needs the blob cache fixes in external/mesa and frameworks/native.
++ro.egl.blobcache.multifile=true
++
+ # Remoteproc
+ vendor.remoteproc.cdsp.ignore=1
+ vendor.remoteproc.mpss.ignore=1

@@ -1,0 +1,25 @@
+From 2647d40db96df8457f00ec16176346068e7dd962 Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Sat, 12 Dec 2026 18:37:15 -0300
+Subject: [PATCH] v4l2_codec2: Pass zero dimensions for an unparsed bitstream
+
+Change-Id: I3cf8d78481bb315aa010e332fdae02b3f9d12c7a
+---
+ v4l2/V4L2Decoder.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/v4l2/V4L2Decoder.cpp b/v4l2/V4L2Decoder.cpp
+index 52b63b1c896861d09ecc6581fa4de7cca9c8d1d8..2254d164e49156c37c3d093018a37300329fc265 100644
+--- a/v4l2/V4L2Decoder.cpp
++++ b/v4l2/V4L2Decoder.cpp
+@@ -201,8 +201,8 @@ bool V4L2Decoder::setupInputFormat(const uint32_t inputPixelFormat, const size_t
+         return false;
+     }
+ 
+-    // Setup the input format.
+-    auto format = mInputQueue->setFormat(inputPixelFormat, ui::Size(), inputBufferSize, 0);
++    // Zero dimensions let the driver derive the resolution from the bitstream.
++    auto format = mInputQueue->setFormat(inputPixelFormat, ui::Size(0, 0), inputBufferSize, 0);
+     if (!format) {
+         ALOGE("Failed to call IOCTL to set input format.");
+         return false;

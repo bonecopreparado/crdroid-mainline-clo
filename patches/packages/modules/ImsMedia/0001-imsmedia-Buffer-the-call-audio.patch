@@ -1,0 +1,220 @@
+From 3b65804b69aefe3673dae4ff60d07f4973660a2b Mon Sep 17 00:00:00 2001
+From: fwlta <monkeyfwlta@protonmail.com>
+Date: Tue, 29 Dec 2026 00:13:09 -0300
+Subject: [PATCH] imsmedia: Buffer the call audio
+
+(cherry picked from commit e54c9e095fe50b19922515fdd557c2379565a222)
+---
+ .../audio/android/ImsMediaAudioPlayer.cpp     | 51 +++++++++++++++++--
+ .../audio/android/ImsMediaAudioSource.cpp     | 14 ++---
+ .../android/include/ImsMediaAudioDefine.h     |  2 +
+ .../android/include/ImsMediaAudioPlayer.h     |  2 +
+ 4 files changed, 59 insertions(+), 10 deletions(-)
+
+diff --git a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp
+index a9539d5d40bc74b548248013427d55379874c838..68b87eff99849b73929ba727a690f7fcfd573a03 100644
+--- a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp
++++ b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioPlayer.cpp
+@@ -29,10 +29,13 @@
+ #include <ImsMediaAudioUtil.h>
+ #include <ImsMediaAudioPlayer.h>
+ #include <utils/Errors.h>
++#include <algorithm>
+ 
+ #define AAUDIO_STATE_TIMEOUT_NANO (100 * 1000000L)
+ #define DEFAULT_SAMPLING_RATE     (8000)
+ #define CODEC_TIMEOUT_NANO        (100000)
++#define AUDIO_WRITE_TIMEOUT_NANO  (20 * 1000000L)
++#define AUDIO_PRIME_FRAMES        2
+ 
+ using namespace android;
+ 
+@@ -44,6 +47,7 @@ ImsMediaAudioPlayer::ImsMediaAudioPlayer()
+     mCodecType = 0;
+     mCodecMode = 0;
+     mSamplingRate = DEFAULT_SAMPLING_RATE;
++    mXRunCount = -1;
+     mEvsChAwOffset = 0;
+     mEvsBandwidth = kEvsBandwidthNone;
+     memset(mBuffer, 0, sizeof(mBuffer));
+@@ -281,12 +285,20 @@ bool ImsMediaAudioPlayer::onDataFrame(uint8_t* buffer, uint32_t size, FrameType
+ {
+     ImsMediaMutex::Autolock lock(mMutex);
+ 
+-    if (size == 0 || buffer == nullptr || mAudioStream == nullptr ||
++    if (mAudioStream == nullptr ||
+             AAudioStream_getState(mAudioStream) != AAUDIO_STREAM_STATE_STARTED)
+     {
+         return false;
+     }
+ 
++    if (size == 0 || buffer == nullptr)
++    {
++        memset(mBuffer, 0, sizeof(mBuffer));
++        writeAudio(mBuffer,
++                std::min<int32_t>(mSamplingRate / AUDIO_FRAMES_PER_SEC, PCM_BUFFER_SIZE));
++        return false;
++    }
++
+     if (mCodecType == kAudioCodecAmr || mCodecType == kAudioCodecAmrWb)
+     {
+         if (mCodec == nullptr)
+@@ -307,11 +319,38 @@ bool ImsMediaAudioPlayer::onDataFrame(uint8_t* buffer, uint32_t size, FrameType
+     {
+         memcpy(mBuffer, buffer, (MAX_PCM_SIZE * 2));
+         // call audio write
+-        AAudioStream_write(mAudioStream, mBuffer, MAX_PCM_SIZE, 0);
++        writeAudio(mBuffer, MAX_PCM_SIZE);
+     }
+     return false;
+ }
+ 
++void ImsMediaAudioPlayer::writeAudio(const uint16_t* buffer, int32_t frames)
++{
++    const int32_t xRunCount = AAudioStream_getXRunCount(mAudioStream);
++
++    if (xRunCount != mXRunCount)
++    {
++        const uint16_t silence[PCM_BUFFER_SIZE] = {};
++        const int32_t silenceFrames =
++                std::min<int32_t>(mSamplingRate / AUDIO_FRAMES_PER_SEC, PCM_BUFFER_SIZE);
++
++        for (int32_t i = 0; i < AUDIO_PRIME_FRAMES; i++)
++        {
++            AAudioStream_write(mAudioStream, silence, silenceFrames, 0);
++        }
++
++        mXRunCount = xRunCount;
++    }
++
++    const aaudio_result_t written =
++            AAudioStream_write(mAudioStream, buffer, frames, AUDIO_WRITE_TIMEOUT_NANO);
++
++    if (written < frames)
++    {
++        IMLOGW2("[writeAudio] frames[%d], written[%d]", frames, written);
++    }
++}
++
+ bool ImsMediaAudioPlayer::decodeAmr(uint8_t* buffer, uint32_t size)
+ {
+     auto index = AMediaCodec_dequeueInputBuffer(mCodec, CODEC_TIMEOUT_NANO);
+@@ -356,7 +395,7 @@ bool ImsMediaAudioPlayer::decodeAmr(uint8_t* buffer, uint32_t size)
+             {
+                 memcpy(mBuffer, buf, info.size);
+                 // call audio write
+-                AAudioStream_write(mAudioStream, mBuffer, info.size / 2, 0);
++                writeAudio(mBuffer, info.size / 2);
+             }
+         }
+ 
+@@ -410,7 +449,7 @@ bool ImsMediaAudioPlayer::decodeEvs(uint8_t* buffer, uint32_t size)
+         mIsFirstFrame = true;
+     }
+ 
+-    AAudioStream_write(mAudioStream, output, (decodeSize / 2), 0);
++    writeAudio(output, decodeSize / 2);
+     memset(output, 0, PCM_BUFFER_SIZE);
+ 
+     return true;
+@@ -437,8 +476,12 @@ void ImsMediaAudioPlayer::openAudioStream()
+     AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_EXCLUSIVE);
+     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+     AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_VOICE_COMMUNICATION);
++    AAudioStreamBuilder_setBufferCapacityInFrames(
++            builder, mSamplingRate / AUDIO_FRAMES_PER_SEC * AUDIO_BUFFER_FRAMES);
+     AAudioStreamBuilder_setErrorCallback(builder, audioErrorCallback, this);
+ 
++    mXRunCount = -1;
++
+     // open stream
+     result = AAudioStreamBuilder_openStream(builder, &mAudioStream);
+     AAudioStreamBuilder_delete(builder);
+diff --git a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioSource.cpp b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioSource.cpp
+index ca8fb446619048aef9fe98462cf01740a210d0f5..1097f6540edf73f03bf14106053f90a728401fbf 100644
+--- a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioSource.cpp
++++ b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/ImsMediaAudioSource.cpp
+@@ -25,12 +25,14 @@
+ #include <ImsMediaAudioUtil.h>
+ #include <ImsMediaAudioSource.h>
+ #include <utils/Errors.h>
++#include <algorithm>
+ #include <thread>
+ 
+ #define AAUDIO_STATE_TIMEOUT_NANO (100 * 1000000L)
+ #define NUM_FRAMES_PER_SEC        (50)
+ #define DEFAULT_SAMPLING_RATE     (8000)
+ #define CODEC_TIMEOUT_NANO        (100000)
++#define AUDIO_READ_TIMEOUT_NANO   (40 * 1000000L)
+ 
+ using namespace android;
+ 
+@@ -273,7 +275,8 @@ void* ImsMediaAudioSource::run()
+         if (mAudioStream != nullptr &&
+                 AAudioStream_getState(mAudioStream) == AAUDIO_STREAM_STATE_STARTED)
+         {
+-            aaudio_result_t readSize = AAudioStream_read(mAudioStream, buffer, mBufferSize, 0);
++            aaudio_result_t readSize = AAudioStream_read(
++                    mAudioStream, buffer, mBufferSize, AUDIO_READ_TIMEOUT_NANO);
+ 
+             if (readSize > 0)
+             {
+@@ -356,6 +359,8 @@ void ImsMediaAudioSource::openAudioStream()
+     AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_EXCLUSIVE);
+     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+     AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_VOICE_COMMUNICATION);
++    AAudioStreamBuilder_setBufferCapacityInFrames(
++            builder, mSamplingRate / NUM_FRAMES_PER_SEC * AUDIO_BUFFER_FRAMES);
+     AAudioStreamBuilder_setErrorCallback(builder, audioErrorCallback, this);
+     AAudioStreamBuilder_setPrivacySensitive(builder, true);
+ 
+@@ -365,14 +370,11 @@ void ImsMediaAudioSource::openAudioStream()
+ 
+     if (result == AAUDIO_OK && mAudioStream != nullptr)
+     {
+-        mBufferSize = AAudioStream_getFramesPerBurst(mAudioStream);
+-        IMLOGD3("[openAudioStream] samplingRate[%d], framesPerBurst[%d], "
++        mBufferSize = std::min<int32_t>(mSamplingRate / NUM_FRAMES_PER_SEC, PCM_BUFFER_SIZE);
++        IMLOGD3("[openAudioStream] samplingRate[%d], bufferSize[%d], "
+                 "performanceMode[%d]",
+                 AAudioStream_getSampleRate(mAudioStream), mBufferSize,
+                 AAudioStream_getPerformanceMode(mAudioStream));
+-        // Set the buffer size to the burst size - this will give us the minimum
+-        // possible latency
+-        AAudioStream_setBufferSizeInFrames(mAudioStream, mBufferSize);
+     }
+     else
+     {
+diff --git a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioDefine.h b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioDefine.h
+index d7a1c596e865a0c17e66096b0960cbe2f69247b3..a95962a150ffb6a62141f2286a2310d395bca0da 100644
+--- a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioDefine.h
++++ b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioDefine.h
+@@ -19,6 +19,8 @@
+ 
+ #define VOIP_MAX_VOC_PKT_SIZE 4096
+ #define PCM_BUFFER_SIZE       640
++#define AUDIO_FRAMES_PER_SEC  50
++#define AUDIO_BUFFER_FRAMES   4
+ // #define PCM_BUFFER_SIZE 1600
+ 
+ struct voip_frame_hdr
+diff --git a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioPlayer.h b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioPlayer.h
+index cfdf2d3cdd759de1a9732ad6c9cc7285a3b42a82..f6c89931f5253f040a5efb8aee9377764342c4eb 100644
+--- a/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioPlayer.h
++++ b/service/src/com/android/telephony/imsmedia/lib/libimsmedia/core/audio/android/include/ImsMediaAudioPlayer.h
+@@ -155,6 +155,7 @@ private:
+     void openAudioStream();
+     void restartAudioStream();
+     static void audioErrorCallback(AAudioStream* stream, void* userData, aaudio_result_t error);
++    void writeAudio(const uint16_t* buffer, int32_t frames);
+     bool decodeAmr(uint8_t* buffer, uint32_t size);
+     bool decodeEvs(uint8_t* buffer, uint32_t size);
+ 
+@@ -164,6 +165,7 @@ private:
+     int32_t mCodecType;
+     uint32_t mCodecMode;
+     int32_t mSamplingRate;
++    int32_t mXRunCount;
+     int32_t mEvsChAwOffset;
+     kEvsBandwidth mEvsBandwidth;
+     uint16_t mBuffer[PCM_BUFFER_SIZE];

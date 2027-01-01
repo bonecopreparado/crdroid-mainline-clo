@@ -1,0 +1,32 @@
+From 88608e8bd68d4fea0765b085f68e6fab34ca2e82 Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Fri, 18 Dec 2026 12:03:24 -0300
+Subject: [PATCH] Aperture: Prefer the configured 1x rear camera
+
+Put the rear camera labelled 1x first for both initial selection
+and switching back from the front camera. Preserve provider order
+for the remaining cameras and devices without a ratio override.
+
+Assisted-by: LLM
+Assisted-by: Codex:GPT-6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+(cherry picked from commit 251f0871d8bcd4774815f6dd4b067b46038d1031)
+---
+ .../org/lineageos/aperture/repositories/CameraRepository.kt   | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt
+index e47ac484c2c8d9ef4e3ddf8c1751872a77d53743..c1e1249d3adb1620c50a932c8407c00cb90be074 100644
+--- a/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt
++++ b/app/src/main/java/org/lineageos/aperture/repositories/CameraRepository.kt
+@@ -60,6 +60,10 @@ class CameraRepository(
+                         && cameraXCameraInfo.isInternalCameraAllowed()
+             }
+             .mapToCamera()
++            .sortedByDescending { camera ->
++                camera.cameraFacing == CameraFacing.BACK &&
++                    overlaysRepository.intrinsicZoomRatios[camera.cameraId] == 1f
++            }
+     }
+ 
+     val mainBackCamera by lazy {

@@ -1,0 +1,109 @@
+From 36fd6d925b443fc6af10f8b0f778a3f8fdf2e22d Mon Sep 17 00:00:00 2001
+From: "s-k-y.e" <doubledashdot@gmail.com>
+Date: Fri, 18 Dec 2026 08:38:28 -0300
+Subject: [PATCH] Aperture: Allow intrinsic zoom ratios for independent cameras
+
+Use overlay ratios for sorting and labelling physical cameras when
+the provider lacks calibrated focal lengths. Keep the CameraX ratio
+as the fallback and preserve logical camera zoom switching.
+
+Assisted-by: LLM
+Assisted-by: Codex:GPT-6
+Signed-off-by: s-k-y.e <doubledashdot@gmail.com>
+(cherry picked from commit add7a736413251d698b3d19c60d3a62e046deede)
+---
+ .../main/java/org/lineageos/aperture/models/Camera.kt  |  4 ++--
+ .../aperture/repositories/OverlaysRepository.kt        |  7 +++++++
+ .../lineageos/aperture/ui/views/LensSelectorLayout.kt  | 10 ++++++++--
+ app/src/main/res/values/config.xml                     |  3 +++
+ 4 files changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/app/src/main/java/org/lineageos/aperture/models/Camera.kt b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+index 0847e6fd0c324d502037861064150c946fb6f8f2..6b626dd0bfb59350ed6c4d5637b69aef013f39fa 100644
+--- a/app/src/main/java/org/lineageos/aperture/models/Camera.kt
++++ b/app/src/main/java/org/lineageos/aperture/models/Camera.kt
+@@ -37,6 +37,7 @@ import kotlin.reflect.safeCast
+ )
+ class Camera private constructor(
+     cameraInfo: CameraInfo,
++    val intrinsicZoomRatio: Float,
+     val logicalZoomRatios: SortedMap<Float, Float>,
+     additionalVideoFrameRates: Map<Quality, Map<FrameRate, Boolean>>,
+     val supportedExtensionModes: Set<Int>,
+@@ -70,8 +71,6 @@ class Camera private constructor(
+     val exposureCompensationRange =
+         cameraInfo.exposureState.exposureCompensationRange.toClosedRange<Int>()
+ 
+-    val intrinsicZoomRatio = cameraInfo.intrinsicZoomRatio
+-
+     private val imageCaptureCapabilities = ImageCapture.getImageCaptureCapabilities(cameraInfo)
+ 
+     val supportedPhotoOutputFormats = imageCaptureCapabilities.supportedOutputFormats.map {
+@@ -298,6 +297,7 @@ class Camera private constructor(
+ 
+             return Camera(
+                 cameraXCameraInfo,
++                overlaysRepository.intrinsicZoomRatios[cameraId] ?: cameraXCameraInfo.intrinsicZoomRatio,
+                 logicalZoomRatios,
+                 additionalVideoFrameRates,
+                 supportedExtensionModes,
+diff --git a/app/src/main/java/org/lineageos/aperture/repositories/OverlaysRepository.kt b/app/src/main/java/org/lineageos/aperture/repositories/OverlaysRepository.kt
+index 78d39a2ccccbdc00953e67e37f9e83ce6d430856..715b97026a1fedd7fba175092320f111cbae4af8 100644
+--- a/app/src/main/java/org/lineageos/aperture/repositories/OverlaysRepository.kt
++++ b/app/src/main/java/org/lineageos/aperture/repositories/OverlaysRepository.kt
+@@ -102,6 +102,13 @@ class OverlaysRepository(private val context: Context) {
+             }.toMap()
+         }.toMap()
+ 
++    val intrinsicZoomRatios = buildMap<String, Float> {
++        getStringArray(R.array.config_intrinsicZoomRatios).asList().chunked(2).forEach { pair ->
++            val ratio = pair.getOrNull(1)?.toFloatOrNull() ?: return@forEach
++            if (ratio.isFinite() && ratio > 0f) put(pair[0], ratio)
++        }
++    }
++
+     /**
+      * @see R.array.config_logicalZoomRatios
+      */
+diff --git a/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt b/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
+index c15c0b3c19c82c85a2d1f87be6b78e0227e05ad3..a3493d1212fcd1d00ab1331c57f6907af81ef3bc 100644
+--- a/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
++++ b/app/src/main/java/org/lineageos/aperture/ui/views/LensSelectorLayout.kt
+@@ -155,8 +155,13 @@ class LensSelectorLayout @JvmOverloads constructor(
+     @Suppress("SetTextI18n")
+     private fun updateButtonAttributes(button: Button, currentCamera: Boolean) {
+         button.isSelected = currentCamera
+-        val formattedZoomRatio = formatZoomRatio(buttonToApproximateZoomRatio[button]!!)
+-        button.text = if (currentCamera) {
++        val ratio = buttonToApproximateZoomRatio.getValue(button)
++        val formattedZoomRatio = if (usesLogicalZoomRatio) {
++            formatZoomRatio(ratio)
++        } else {
++            LENS_RATIO_FORMATTER.format(ratio)
++        }
++        button.text = if (currentCamera || !usesLogicalZoomRatio) {
+             "${formattedZoomRatio}×"
+         } else {
+             formattedZoomRatio
+@@ -174,6 +179,7 @@ class LensSelectorLayout @JvmOverloads constructor(
+     companion object {
+         private val DECIMAL_FORMAT_SYMBOLS = DecimalFormatSymbols(Locale.US)
+ 
++        private val LENS_RATIO_FORMATTER = DecimalFormat("0.0", DECIMAL_FORMAT_SYMBOLS)
+         private val ZOOM_RATIO_FORMATTER = DecimalFormat("0.#", DECIMAL_FORMAT_SYMBOLS)
+         private val ZOOM_RATIO_FORMATTER_SUB_ONE = DecimalFormat(".#", DECIMAL_FORMAT_SYMBOLS)
+     }
+diff --git a/app/src/main/res/values/config.xml b/app/src/main/res/values/config.xml
+index 72cd4c7ca3860f87ee7cb0441862389f72291303..5af98f90710ee4704cc4524ff8d9b4ade2d45691 100644
+--- a/app/src/main/res/values/config.xml
++++ b/app/src/main/res/values/config.xml
+@@ -59,6 +59,9 @@
+         <!-- No additional configuration is added by default. -->
+     </string-array>
+ 
++    <!-- Pairs of independent camera IDs and their zoom ratios relative to the main lens. -->
++    <string-array name="config_intrinsicZoomRatios" />
++
+     <!-- An array of triplets made of (camera ID, approximate zoom ratio, exact zoom ratio).
+          These values will be added to the lens selector if one or more cameras uses the
+          multi-camera API to let the user select which lens to use.

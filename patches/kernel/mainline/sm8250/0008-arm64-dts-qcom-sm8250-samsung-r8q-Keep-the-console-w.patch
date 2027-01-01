@@ -1,0 +1,52 @@
+From b7da1bbd1f61ad1b164a45bc5e2a2ab1353b1c7e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 14:40:12 +0000
+Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Keep the console where
+ recovery finds it
+
+The stock kernel puts a 256 KiB crash record at the start of the ramoops
+region and a 256 KiB console right after it, at 0x40000. This tree moved the
+console to 0x60000. A recovery that runs the stock kernel finds no console
+there, takes the area for its own log and overwrites what the last boot
+left. It still finds the crash record, but only a panic writes one. After a
+hang or a watchdog reset the console is all there is.
+
+Put the console back at 0x40000 with 256 KiB. Both kernels use the same
+header, so either of them can read what the other one left. The rest of the
+region goes to a second crash record and to pmsg, which keeps the last lines
+of logcat.
+
+This halves the console history, and there are two crash records instead of
+three.
+
+Fixes: 13ee048ddcaf ("arm64: dts: qcom: sm8250-samsung-r8q: Expand ramoops crash records")
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index 09149b24e7ec6682dffe94a306163a5ca9c03523..ccc6234249c1344394a86fc7dd519cafd441c2df 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -88,12 +88,17 @@ qseecom@82400000 {
+ 	};
+ };
+ 
+-/* Split the 1 MiB region into console, pmsg and three crash records. */
++/*
++ * Two crash records, then the console at 0x40000, where the stock kernel also
++ * looks for it, then pmsg. A recovery with the stock kernel can show the log of
++ * a crash this way. With any other offset it finds nothing and erases the log.
++ */
+ &ramoops_mem {
+ 	/delete-property/ ftrace-size;
+ 	/delete-property/ flags;
+-	console-size = <0x80000>;
+ 	record-size = <0x20000>;
++	console-size = <0x40000>;
++	pmsg-size = <0x80000>;
+ };
+ 
+ &adsp {
