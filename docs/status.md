@@ -1,12 +1,14 @@
 # Estado do port
 
-**Situação em 2026-12-31**
+**Situação em 2027-01-01**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 134 patches aplicam sem rejeição, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 134 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
-**O que não existe:** uma build da ROM e um telefone em que ela tenha iniciado.
+Os grupos de desempenho do kernel também compilam sem avisos e passam nas mesmas 99 verificações, um a um e todos juntos. O que eles mostraram na VM e o que foi recusado está em [RESEARCH-7.4.md](RESEARCH-7.4.md). Nenhum vem ligado.
 
-**O primeiro bloqueio** é compilar a ROM. Faltam aqui disco, RAM e acesso ao `android.googlesource.com`. O próximo comando, em uma máquina com 64 GB de RAM e 400 GB livres:
+**O que não existe:** uma build da ROM, um telefone em que ela tenha iniciado e qualquer medida de desempenho.
+
+**O primeiro bloqueio** é compilar a ROM. Faltam aqui disco e RAM. O próximo comando, em uma máquina com 64 GB de RAM e 400 GB livres:
 
 ```bash
 tools/build_rom.sh ~/r8q
@@ -28,12 +30,12 @@ O que o autor das árvores relata aparece sempre como relato, nunca como prova.
 
 | Etapa | Estado | Evidência | O que falta |
 | --- | --- | --- | --- |
-| 1. Fontes | Pronta, com uma ressalva | Manifesto de 1284 projetos resolvido pelo Repo real, sem caminho repetido. Os 360 projetos que seguem uma branch ainda podem ser baixados no commit fixado | Um projeto sem SHA no manifesto congelado: `prebuilts/kernel-build-tools`, em servidor bloqueado daqui |
-| 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 56 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado` |
+| 1. Fontes | Pronta | Manifesto de 1284 projetos resolvido pelo Repo real, sem caminho repetido. Todo projeto que segue uma branch tem SHA fixo. O último, `prebuilts/kernel-build-tools`, foi fixado em 1º de janeiro na ponta da `main-kernel-2025`, que é de abril de 2026 | O Android inteiro nunca foi baixado |
+| 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 63 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado`. Nomes e dependências dos módulos do port já foram conferidos contra a ROM inteira |
 | 3. Imagens | Parcial | Boot, recovery e DTBO de conferência, e uma OTA sintética, passam nas ferramentas. O instalador foi lido linha a linha | Build e OTA de verdade: `bloqueado` |
 | 4. Boot | `não testado` | Coleta, cópia de segurança, diagnóstico e plano de volta prontos | Um aparelho |
 | 5. HALs e ROM | `verificado no código` | [Matriz](hal-matrix.md) com 32 linhas. Digital, energia, modem, Wi-Fi, USB e shaders com teste no host | Um aparelho |
-| 6. Desempenho | `não testado` | Dois pacotes opcionais, script de medição e regras de aceite. [Um experimento rejeitado](performance.md#compilação) | Um aparelho e um medidor de energia |
+| 6. Desempenho | `não testado` | [Seis perfis](performance.md#perfis), 19 grupos de kernel, medição curta e de meia hora, e [o que foi recusado](performance.md#rejeitados) | Um aparelho e um medidor de energia |
 
 ## Primeiro boot
 
@@ -109,7 +111,7 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 | Manifesto da ROM | `crdroidandroid/android`, `17.0`, `3d547d96cac1` |
 | `vendor/lineage` | `crdroidandroid/android_vendor_crdroid`, `17.0`, `22883d9e967b` |
 | Tag do AOSP | `android-17.0.0_r1` |
-| Kernel | v7.4 (`87b69755cfd3`) mais 385 commits do fork mais 11 daqui |
+| Kernel | v7.4 (`87b69755cfd3`) mais 385 commits do fork mais 11 daqui. Os grupos opcionais somam outros 54 |
 | Firmware | `android_vendor_samsung_r8q-firmware`, `649a30788f4d`. Não vai para este repositório |
 
 O que cada patch faz, de onde veio e como desfazer está em [PORTS.md](../research/PORTS.md).
@@ -141,21 +143,22 @@ O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
 
 | Item | Valor |
 | --- | --- |
-| Máquina | Contêiner Ubuntu 24.04, 4 núcleos, 15 GB de RAM, 11 GB livres |
-| Compiladores | clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1 |
+| Máquina | Contêiner Ubuntu 24.04, 4 núcleos, 15 GB de RAM, 15 GB livres |
+| Compiladores | clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1, pahole 1.25, binutils 2.42. Também os da ROM: `clang-r584948` e Rust 1.93.1, do Google. GCC 13.3 só para os programas de teste |
 | Testes | QEMU 8.2.2, dtc 1.7.0, dtschema 2026.12, checkpolicy 33, Python 3.13 |
 | Aparelho | Nenhum |
-| Repositório | Só local. Nada foi enviado nem publicado |
-| Servidores bloqueados | `android.googlesource.com`, `git.codelinaro.org`, `source.android.com`, `docs.kernel.org`, `ci.android.com`, `gitlab.freedesktop.org` |
+| Repositório | Cópia sem links privados de sessão. Os [SHAs mudaram](../research/publication-map.csv) em relação ao original |
+| Servidores bloqueados | `git.codelinaro.org`, `source.android.com`, `docs.kernel.org`, `ci.android.com`, `gitlab.freedesktop.org` |
 
 ## O que rodou
 
 | Conferência | Resultado | Para repetir |
 | --- | --- | --- |
-| Testes sem rede | 164 testes, 0 falhas | `tests/run.py` |
-| Produto, com e sem os seis grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
+| Testes sem rede | 279 testes, 0 falhas | `tests/run.py` |
+| Produto, com e sem os 26 grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
 | Kernel do port na VM | 99 verificações, 0 falhas | `tests/vm/run_vm.py` |
 | O mesmo com KASAN, lockdep, kmemleak e falta de memória | 99 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |
+| Grupos de desempenho, um a um, todos juntos e com KASAN | 0 falhas. [Até onde cada um chegou](../research/results/README.md) | `tools/build_kernel.sh`, etapas `vm` e `debug` |
 | Kernel do fork, sem os patches | 95 verificações, **30 falhas** | O mesmo |
 | KUnit | 1870 testes, 1862 passam, 8 pulados. Igual ao v7.4 | [kernel-7.4.md](kernel-7.4.md#como-repetir) |
 | DTS contra os schemas, `W=1`, `checkpatch` | Nenhum aviso novo vindo dos patches daqui | [kernel-7.4.md](kernel-7.4.md#avisos-novos-e-antigos) |
@@ -174,12 +177,12 @@ O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
 
 | Suíte | Motivo |
 | --- | --- |
-| Soong (`m nothing`) e build da ROM | `bloqueado`: rede, disco e RAM. Nos 328 projetos da ROM que dá para ler daqui, nenhum módulo tem o nome de um do port. Os outros 923 estão no servidor bloqueado |
+| Soong (`m nothing`) e build da ROM | `bloqueado`: disco e RAM. O que deu para adiantar: li os 17.204 `Android.bp` dos 1.283 projetos. Nenhum módulo do port tem nome repetido, e nenhum depende de algo que não existe |
 | `checkvintf` na imagem final | `bloqueado`. Fora da build, as declarações cabem na matriz 202604 |
 | Teste de rótulos Treble e rótulos dos APEX | `bloqueado`: rodam dentro da build |
 | VTS | `não testado`. Os módulos estão na [matriz](hal-matrix.md#suítes-vts) |
 | CTS | `não testado`. Os módulos de segurança, permissões, mídia e câmera são os que mais dizem aqui. O port **não é** certificado |
-| Workflows no GitHub | `não testado`: o repositório ainda é só local |
+| Workflows no GitHub | O que rodou depois do envio está na descrição do PR |
 | Tudo que depende do aparelho | `não testado` |
 
 ## Checagens que a árvore desliga

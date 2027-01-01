@@ -1,20 +1,27 @@
 # Desempenho
 
-**Situação em 2026-12-31**: nenhuma medida foi feita no aparelho, então nenhum ganho é afirmado aqui. O que existe são dois pacotes opcionais testados no computador, o script que os mede e uma lista do que a base já faz.
+**Situação em 2027-01-01**: nenhuma medida foi feita no aparelho, então nenhum ganho é afirmado aqui. O que existe são seis perfis, as ferramentas que os medem e uma lista do que a base já faz.
+
+Os grupos de kernel, o que cada um mostrou na VM e o que foi recusado estão em [RESEARCH-7.4.md](RESEARCH-7.4.md). ThinLTO em [THINLTO.md](THINLTO.md), limites de relógio em [OC-R8Q.md](OC-R8Q.md), e o passo a passo do build em [COMPILAR-NA-MINHA-MAQUINA.md](COMPILAR-NA-MINHA-MAQUINA.md).
 
 ## Perfis
 
 | Perfil | O que tem | Estado |
 | --- | --- | --- |
 | `reference` | A série `base`, sem nenhum grupo opcional | É o controle de toda comparação |
-| `daily` | Hoje, o mesmo que `reference` | Vazio de propósito: só entra o que ganhar uma medida |
-| `performance` | `reference` mais `shader-cache` e `power-hints` | Experimento, `não testado` no aparelho |
+| `daily` | Hoje, o mesmo que `reference` | Vazio de propósito: só entra o que ganhar uma medida, com consumo e estabilidade |
+| `performance` | `shader-cache` e `power-hints` | Experimento, `não testado` no aparelho. Os grupos de kernel entram aqui quando ganharem |
+| `extreme-burst` | O anterior mais `sched-bore`, `cpu-rampup`, `cpufreq-fast`, `binder-prio`, `sched-proxy`, `cpu-shares` e `gpu-fuse4` | Candidato a **pico**. Gasta mais em carga leve |
+| `extreme-sustained` | `performance` mais `sched-bore`, `cpufreq-fast`, `binder-prio`, `sched-proxy`, `cpu-shares`, `gpu-fuse4`, `gpu-acd` e `gpu-bandwidth` | Candidato a **sessão longa**. Sem a rampa de CPU, que esquenta |
+| `oc-lab` | `gpu-fuse4`, `gpu-acd` e `gpu-turbo` | [Laboratório](OC-R8Q.md#laboratório-670-mhz-em-chip-de-587), uma unidade por vez |
 
-Os três saem do mesmo código. Para montar o `performance`:
+Os dois `extreme` foram escolhidos pela simulação. Consumo e calor maiores são aceitos neles e entram no relatório como custo. As proteções do aparelho continuam iguais em todos. Para montar um:
 
 ```bash
-R8Q_GROUPS="shader-cache power-hints" tools/build_rom.sh ~/r8q
+R8Q_PROFILE=extreme-sustained tools/build_rom.sh ~/r8q
 ```
+
+Para saber o que é do kernel e o que é do resto, compare também `performance` com `reference`: os dois têm o mesmo kernel.
 
 Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a build userdebug, menos a do desfoque. O piso da GPU e o `kyber` já vêm ligados na série `base`:
 
@@ -26,6 +33,13 @@ Cada opção tem uma chave que não pede outra build. Ela exige root, portanto a
 | Dica ao carregar jogo | `vendor.powerhal.r8q.game_loading` | `false` |
 | [Piso de carga da GPU](#o-piso-da-gpu) | `/sys/module/governor_adreno_tz/parameters/busy_percent_max` | `100` |
 | [Escalonador do disco](#o-disco) | `/sys/block/sda/queue/scheduler` | `mq-deadline`, o padrão do kernel |
+| Peso dos grupos de fundo | `/dev/cpuctl/{background,system-background,dex2oat}/cpu.shares` | `1024`, igual ao app da tela. `51` com o grupo `cpu-shares`. Sem o `sched-proxy`, 51 pode [travar a interface por 200 ms](RESEARCH-7.4.md#quem-está-com-o-mutex) |
+| CPU emprestada a quem está com um mutex, só com `sched-proxy` | `sched_proxy_exec` na cmdline | `0`, no boot |
+| Modo de preempção | `/sys/kernel/debug/sched/preempt` | `full`. O outro é `lazy` |
+| Rampa da CPU, só com `cpu-rampup` | `schedutil/rampup_us` nas três políticas | `0` |
+| Banda da GPU saturada, só com `gpu-bandwidth` | `/sys/module/msm/parameters/bw_boost` | `0` |
+| Troca rápida de frequência, só com `cpufreq-fast` | `qcom_cpufreq_hw.fast_switch` na cmdline | `0`, no boot |
+| BORE, só com `sched-bore` | `/proc/sys/kernel/sched_bore` | `0`, que [não é o EEVDF](RESEARCH-7.4.md#a-b-c-e-d-em-300-hz-e-o-fatorial-com-1000-hz) |
 | [Desfoque](#o-desfoque), só com o grupo `blur` | `settings put global disable_window_blurs` | `1` |
 
 ### O que cada pacote faz
@@ -126,12 +140,10 @@ adb shell getprop debug.graphics.game_default_frame_rate.disabled
 | Experimento | Resultado | Decisão |
 | --- | --- | --- |
 | C0, controle | Duas builds limpas do kernel, 284 arquivos. O `Image` difere em 59 bytes, que são três identificadores de build | `compilado`. É a referência |
-| C1, ThinLTO no kernel | Compila e passa em 41 verificações na VM. Código 2,2% maior, `Image` 3,5% maior, 960 KiB a menos de margem antes do DTB | **Rejeitado por enquanto** |
-| C2, ThinLTO e `-O3` seletivos | O ThinLTO já é o padrão do Soong em arm64, com `-O3` na ligação. O Mesa compila à parte, em `release`, sem LTO | `não testado`. Só vale com um perfil que aponte a biblioteca |
-| C3, PGO e AutoFDO | A build do crDroid passa um perfil ao kernel se achar `gki/…/kernel.afdo`. Esta árvore não tem, e `AUTOFDO_CLANG` está desligado | `não testado`. Faltam amostras do r8q |
+| C1, ThinLTO no kernel | Com um patch próprio, compila com Rust, Binder, CFI e MODVERSIONS, e passa nas 99 verificações na VM. Código 2,2% maior, `Image` 3,8% maior, 1 MiB a menos de margem antes do DTB | `compilado`. [Fora dos perfis](THINLTO.md) até ganhar no aparelho |
+| C2, ThinLTO e `-O3` seletivos | O ThinLTO já é o padrão do Soong em arm64, com `-O3` na ligação. O Mesa compila à parte, em `release`, sem LTO, e [recusa o pedido](THINLTO.md#t3-mesa-e-o-resto-da-rom) | **Rejeitado** no Mesa. No resto, só com um perfil que aponte a biblioteca |
+| C3, PGO e AutoFDO | O [coletor](THINLTO.md#t4-autofdo) está pronto. Falta o perfil, e `AUTOFDO_CLANG` está desligado | `não testado`. Faltam amostras do r8q |
 | C4, ART | SystemUI e launcher já saem compilados com `speed`. Apps instalados usam perfil | `verificado no código`. Nada óbvio a mudar |
-
-**Por que o ThinLTO do kernel ficou de fora.** Com LTO, o kernel não gera as assinaturas de símbolos (`GENDWARFKSYMS`), e sem elas o Rust Binder exige desligar a conferência de módulos (`MODVERSIONS`). Ligar só `KERNEL_LTO=thin` no crDroid desliga o Rust Binder sem avisar. O preço é perder uma proteção de boot em troca de um ganho que ninguém mediu.
 
 **CPU.** A build usa `armv8-2a-dotprod` e `cortex-a76`, e os núcleos pequenos são A55. No clang 22, a lista do A76 só tem dois itens que a do A55 não tem: `crypto`, um nome conjunto para instruções que o A55 também executa, e `ssbs`, que o compilador não gera sozinho.
 
@@ -145,13 +157,11 @@ adb push "$ANDROID_NDK/simpleperf/bin/android/arm64/simpleperf" /data/local/tmp/
 adb shell /data/local/tmp/simpleperf record -a -g --duration 20 -o /data/local/tmp/perf.data
 ```
 
-Se o Mesa aparecer no topo, o teste é ligar `b_lto` por `BOARD_MESA3D_MESON_ARGS`, sozinho, e comparar com `tools/bench.py`. Depois, `-O3`, também sozinho.
-
-Compilador, comandos, tamanhos e hashes ficam em `relatorios/<build>/publico` a cada build.
+Compilador, comandos, tamanhos e hashes ficam em `relatorios/<build>-<variante>-<perfil>/publico` a cada build.
 
 ## Como medir
 
-1. Meça primeiro o ruído: rode o mesmo perfil contra ele mesmo. Se a ferramenta aceitar um ganho aqui, o problema é o teste.
+1. Meça primeiro o ruído: a mesma opção dos dois lados, com `--aa`. Se a ferramenta aceitar um ganho aqui, o problema é o teste.
 2. Deixe o telefone parado por meia hora depois da primeira inicialização, para o ART terminar.
 3. Use o mesmo aparelho, brilho fixo, modo avião e bateria entre 40% e 80%, fora do carregador.
 4. Rode a comparação. O script alterna a ordem, espera esfriar e descarta rodada com limite térmico:
@@ -172,10 +182,12 @@ tools/bench.py medidas.csv --base reference --candidate performance --goal app-s
 
 Regras de aceite, escritas no código da ferramenta:
 
-- Pelo menos cinco pares válidos, ou três nas sessões `sustained-*`.
-- Ganho de 3% ou mais na métrica escolhida antes, acima do ruído.
-- No `daily`, energia por tarefa até +3%. Sem medida de energia, a resposta é **inconclusivo**.
-- Outra métrica até −2% e temperatura final até +2 °C.
+- Cinco pares válidos ou mais. Nas sessões `sustained-*`, três pares só chegam a **promissor**: três nunca dão 5% de significância.
+- **Uma** métrica principal, escolhida antes, ganha 3% ou mais, acima do ruído A/A. As outras são limites.
+- A direção é de cada métrica. Menos tempo para abrir é melhor, e mais tempo até esquentar também. Sessão que não esquentou até o fim entra como limite inferior.
+- No `daily`, energia por tarefa até +3%. Sem medida de energia, a resposta é **inconclusivo**. No `performance`, outra métrica até −2% e temperatura final até +2 °C.
+- Nos `extreme-*`, energia e temperatura são custo declarado, não limite.
+- Em qualquer um, erro de integridade ou sessão que falhou a mais **rejeita**.
 
 Nenhum contador de energia do r8q foi conferido contra um medidor. Até alguém fazer isso, nada entra no `daily` por este caminho, só no `performance`.
 
@@ -231,15 +243,62 @@ Quem compilar com o grupo pode desligar o desfoque nas opções do desenvolvedor
 
 ### Sessões longas
 
-Ainda não há script. Faça três sessões de 30 minutos por perfil, guarde a curva inteira e use a média dos 10 minutos finais. Anote à mão uma linha por sessão no mesmo CSV, com cenário `sustained-gpu`, por exemplo. O tempo até o primeiro limite térmico vai em outra linha, como outra métrica.
+O que responde "qual é mais rápido a frio" não responde "qual segura mais FPS depois de meia hora". Para isso existe o [bench_sustained.py](../tools/bench_sustained.py). Ele guarda a curva inteira, com a limitação térmica normal, e para a carga em caso de perigo.
 
-Mantenha os traces em lugar privado. Eles mostram nomes de apps e horários de uso.
+Um par, primeiro o controle e depois o candidato. No par seguinte, inverta a ordem e o `--position`:
+
+```bash
+tools/bench_sustained.py run --alias r8q-a --profile reference --run 1 --position 1 --scenario sustained-jogo --component com.exemplo.jogo/.Main --ambient 24 --out ~/r8q-sessoes
+```
+
+```bash
+tools/bench_sustained.py run --alias r8q-a --profile extreme-sustained --run 1 --position 2 --scenario sustained-jogo --component com.exemplo.jogo/.Main --ambient 24 --out ~/r8q-sessoes
+```
+
+O relatório traz FPS, 1% low e P99 da primeira janela e dos dez minutos finais, a pior janela de dez segundos, tempo até limitar, energia, temperatura e o [relógio medido da GPU](OC-R8Q.md#gpu-o-caminho-de-um-pedido):
+
+```bash
+tools/bench_sustained.py report ~/r8q-sessoes --candidate extreme-sustained --out ~/r8q-relatorio
+```
+
+```bash
+tools/bench.py ~/r8q-relatorio/medidas.csv --candidate extreme-sustained --goal sustained-jogo --primary low1-last10
+```
+
+- Comece por um par A/A: `reference` contra `reference-aa`.
+- Ajustes que não pedem outra build entram com `--set`, por exemplo `--set gpu-bw-boost=1`. Voltam sozinhos.
+- Ventoinha é outra categoria: `--cooling ventoinha`, e faça também sem.
+- Três pares de trinta minutos servem de triagem. Para confirmar, mais pares, outra cena e outro dia.
+- A `bruto.txt` de cada sessão é privada. O que o `report` escreve pode sair.
+
+## Medições
+
+**Nenhuma.** Os três vencedores, pico, meia hora de jogo e uso diário, dependem do aparelho. A matriz do que falta medir:
+
+| Perfil ou grupo | Pico | Meia hora de jogo | Uso diário |
+| --- | --- | --- | --- |
+| `reference`, A/A | pendente | pendente | pendente |
+| `performance` | pendente | pendente | pendente |
+| `extreme-burst` | pendente | não é o alvo | não é o alvo |
+| `extreme-sustained` | não é o alvo | pendente | não é o alvo |
+| `sched-bore` | pendente | pendente | pendente, com câmera gravando |
+| `binder-prio` | pendente | pendente | pendente, com a cortina e a troca de apps |
+| `sched-proxy` e `cpu-shares`, juntos | pendente | pendente | pendente, com apps atualizando e de olho no pior quadro |
+| `cpu-rampup` | pendente | não é o alvo | pendente, com consumo |
+| `gpu-bandwidth` | não é o alvo | pendente | não é o alvo |
+| `gpu-acd` | pendente | pendente | pendente |
+| `zram-lz4`, `mglru-fg` | não é o alvo | pendente, com apps em segundo plano | pendente, com retorno de apps |
+| `thinlto` | pendente | pendente | pendente |
 
 ## Rejeitados
 
 | Experimento | Motivo |
 | --- | --- |
-| ThinLTO no kernel | Desliga a conferência de módulos |
+| ThinLTO no kernel pelo `KERNEL_LTO=thin` do crDroid | Desliga Rust e Binder sem avisar. O caminho que funciona é o grupo `thinlto` |
+| LTO no Mesa | O próprio Mesa recusa e diz que quebra o driver ao acaso |
+| PELT mais curto | O toque melhora e a rolagem perde quadros |
+| Tick de 1000 Hz | Piora o jogo com a CPU disputada |
+| BORE 7.0.4 do CachyOS | Não aplica sem importar a configuração de desktop |
 | HAL de energia da CLO | Não tem o SM8250 e pede uma biblioteca fechada |
 | `powerhint.json` do LineageOS para o SM8250 | 15 dos 22 nós não existem no 7.4: KGSL, `schedtune`, barramentos da Qualcomm e nós da Samsung. Dos sete que sobram, seis prendem a frequência da CPU |
 | `init.qcom.post_boot.sh` | Ajusta o WALT, o `core_ctl` e o `lpm_levels`, que são do kernel 4.19 da Qualcomm |

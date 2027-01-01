@@ -73,7 +73,7 @@ tools/collect_logs.py --out logs --alias r8q-a --follow 180
 
 ### Guarde os símbolos da build
 
-Sem o `vmlinux` exato, uma pilha é só uma lista de números. O [build_rom.sh](../tools/build_rom.sh) o guarda em `relatorios/<build>-<variante>/privado`. Para traduzir a pilha de um log, com o LLVM no `PATH`:
+Sem o `vmlinux` exato, uma pilha é só uma lista de números. O [build_rom.sh](../tools/build_rom.sh) o guarda em `relatorios/<build>-<variante>-<perfil>/privado`. Para traduzir a pilha de um log, com o LLVM no `PATH`:
 
 ```bash
 LLVM=1 kernel/mainline/sm8250/scripts/decode_stacktrace.sh "$OUT/obj/KERNEL_OBJ/vmlinux" auto "$OUT/obj/KERNEL_OBJ" < logs/PASTA/pstore.txt

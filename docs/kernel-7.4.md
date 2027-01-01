@@ -102,7 +102,7 @@ Os módulos não são assinados. O crDroid os copia para outras partições depo
 - **`use_memfd.rc` não é necessário.** O `init.r8q.system.rc` já tem as mesmas duas linhas. Quem as lê é a `libcutils`.
 - **PID 1 e troca de namespace.** O `fs/fs_struct.c` é o do v7.4, que já traz a correção que o guia da Mainline pede para o 7.3. Nada foi aplicado de novo. A VM troca a raiz e confere que o firmware continua acessível.
 - **BPF.** Os rótulos do bpffs saem certos com `security/selinux/hooks.c` do v7.4, sem nenhum patch. Com a ordem antiga do arquivo, a VM acusa o erro.
-- **Binder.** O 7.4 só tem o Binder em Rust. Ele depende de `RUST`, que com `MODVERSIONS` depende de `GENDWARFKSYMS`, que não funciona com LTO. Ligar `KERNEL_LTO` no crDroid tira o Binder da build sem aviso, e o Android não inicia. O `binder.impl=rust` da cmdline não tem quem o leia no kernel.
+- **Binder.** O 7.4 só tem o Binder em Rust. Ele depende de `RUST`, que com `MODVERSIONS` depende de `GENDWARFKSYMS`, que não funciona com LTO. Ligar `KERNEL_LTO` no crDroid tira o Binder da build sem aviso, e o Android não inicia. O `binder.impl=rust` da cmdline não tem quem o leia no kernel. Falta nele a herança de prioridade que o Android sempre teve: o grupo [`binder-prio`](RESEARCH-7.4.md#quem-espera-por-quem-o-binder) a devolve.
 
 ### Configuração
 
@@ -182,6 +182,8 @@ Estes commits mudam o kernel para qualquer aparelho, não só para o r8q. Um def
 | [`87acaebb08`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/87acaebb0826d6539fd71ad9eb1d8be087379c3b), [`2bd61b4049`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/2bd61b404940cf74186915dd55050aa69f1c26cc), [`e1949aa7a0`](https://gitlab.com/vanadium-oss/sm8250/mainline/linux/-/commit/e1949aa7a0ae50011a012fe0c3bc2da4f9588e31) | DSI, buffers em cache e treino do DisplayPort | Todo aparelho com o driver `msm` |
 
 As esperas longas do modem valem só para o r8q: até 50 s para o SDX55 ficar pronto e 2 s para ele dormir.
+
+**Um defeito do próprio v7.4, achado por acaso.** Com `sched_verbose` na cmdline, o kernel libera os domínios antigos do escalonador e só depois apaga os arquivos do debugfs que apontam para eles, em `partition_sched_domains_locked()`. Quem lê `/sys/kernel/debug/sched/domains` nesse intervalo lê memória liberada, e o KASAN acusa. A ROM não usa essa opção, só o teste da VM, então não há patch aqui. Não a ligue no telefone.
 
 ### Tensões e frequências
 

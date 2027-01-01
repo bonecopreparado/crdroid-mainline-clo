@@ -1,18 +1,19 @@
 # CI e máquina de build
 
-**Situação em 2026-12-31**: nenhum workflow rodou no GitHub, porque este repositório ainda não foi enviado para lá. Os mesmos comandos rodaram aqui, e o `actionlint` aceita os três arquivos.
+**Situação em 2027-01-01**: os comandos dos quatro workflows rodaram nesta máquina, e o `actionlint` os aceita. O que rodou no GitHub está na descrição do PR.
 
 ## O que roda e onde
 
 | Workflow | Quando | Máquina | O que confere | O que não confere |
 | --- | --- | --- | --- | --- |
 | `check` | Todo PR e todo push na `main` | Do GitHub | Manifesto, séries, ferramentas e fixtures boas e ruins, sem rede. O produto resolvido, e a digital, o modem, o Wi-Fi e o piso da GPU no host | Que a ROM compila |
+| `kernel` | PR que mexe na série, e a pedido | Do GitHub | No PR, se cada grupo, cada perfil e tudo junto aplicam. A pedido, compila, compara com a referência e roda a VM | Que o telefone inicia. O Clang é o do LLVM, não o da ROM |
 | `remotes` | Segunda-feira e a pedido | Do GitHub | Se os commits fixados ainda existem | Pode falhar por limite de acesso, sem defeito daqui |
 | `build` | Só a pedido, em branch protegida | Sua, com o rótulo `r8q-build` | Tudo: sincroniza, compila e confere as imagens | Que a ROM inicia no telefone |
 
 Uma máquina do GitHub não tem disco para compilar o Android. Por isso o PR verde diz que a estrutura está certa, e só isso.
 
-O teste do kernel na VM fica fora do PR: pede um kernel compilado, que leva perto de 15 minutos em quatro núcleos.
+Compilar o kernel e rodar a VM leva perto de uma hora por conjunto na máquina do GitHub, então fica a pedido. Em repositório privado, esses minutos saem da cota da conta: `cada-grupo-sozinho` são 19 conjuntos. Na sua máquina é mais rápido e de graça, com [build_kernel.sh](COMPILAR-NA-MINHA-MAQUINA.md#4-kernel-rápido).
 
 ## O mesmo no seu computador
 
@@ -21,10 +22,10 @@ python3 tests/run.py
 ```
 
 ```bash
-python3 tests/product/run.py ~/r8q-produto --group udfps --group camera-labels --group ims --group shader-cache --group power-hints --group blur
+python3 tests/product/run.py ~/r8q-produto --group udfps --group shader-cache --group cpu-shares
 ```
 
-O primeiro leva menos de um minuto e não usa rede. O segundo baixa makefiles em commits fixos.
+O primeiro leva perto de um minuto e não usa rede. O segundo baixa makefiles em commits fixos.
 
 ## Máquina de build
 
@@ -69,7 +70,7 @@ O workflow envia só `publico/`, por 14 dias. Leia antes de compartilhar.
 | --- | --- |
 | `publico/` | Manifesto exato, `.config`, série e hashes dos patches, SHA-256 das imagens, relatório das conferências, versões do compilador, avisos de licença e erro da build já sem dados pessoais |
 | `privado/` | `vmlinux`, `System.map` e onde estão os símbolos |
-| `out-<variante>/` | ZIP da ROM e imagens |
+| `out-<variante>-<perfil>-<id>/` | ZIP da ROM e imagens |
 
 O ZIP não sai porque leva firmware da Samsung sem licença conhecida. Os símbolos ficam porque só servem com a build exata, e você vai precisar deles para ler um tombstone.
 
@@ -86,5 +87,5 @@ Hoje **não dá**. Falta resolver, nesta ordem:
 ## Manutenção
 
 - As actions e os dois programas baixados estão fixados por SHA. Ao trocar, leia a mudança e atualize o comentário da versão.
-- Um grupo novo em `patches/series.json` precisa de um botão em `build.yml`. Um teste cobra isso.
+- Um grupo novo em `patches/series.json` precisa aparecer em `build.yml`. Se muda o kernel, marque `kernel: true`, e ele entra na lista de grupos e na matriz do `kernel`. Um teste cobra isso.
 - Ao mudar a base de um projeto, gere o manifesto congelado de novo com `tools/freeze_manifest.py`.

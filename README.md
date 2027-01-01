@@ -2,7 +2,8 @@
 
 Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel Linux 7.4. **Nenhuma build deste repositório foi iniciada em um aparelho**, e não há ROM pronta para baixar. O que já foi provado, e como, está em [docs/status.md](docs/status.md).
 
-- Esta branch usa as fontes de 31 de dezembro. O recorte anterior fica na `r8q-7.4-bringup`, [para comparar](docs/status.md#o-que-mudou-desde-o-recorte).
+- Esta branch usa as fontes de 31 de dezembro. O recorte anterior fica na branch `r8q-7.4-bringup`, [para comparar](docs/status.md#o-que-mudou-desde-o-recorte).
+- A `main` é o controle. Esta branch acrescenta [grupos de desempenho](docs/pr-performance.md), todos desligados por padrão.
 - Mira o SM-G780G, o SM-G781B, o SM-G781N e o SM-G7810. Cada um ainda precisa da sua validação.
 - **Não serve para o SM-G780F**, que é Exynos (`r8s`).
 - Os seus dados ficam [sem criptografia](docs/recovery.md#seus-dados-ficam-sem-criptografia). Não use no telefone que guarda o que você não pode expor.
@@ -13,7 +14,7 @@ Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel 
 | Pasta | Conteúdo |
 | --- | --- |
 | [manifests](manifests) | Os 33 projetos que o port acrescenta ao crDroid e o manifesto inteiro congelado por SHA |
-| [patches](patches) | 69 patches em 12 projetos. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
+| [patches](patches) | 134 patches em 12 projetos, 65 deles em grupos de desempenho desligados por padrão. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
 | [tools](tools) | Compilar, conferir imagens, coletar logs, copiar partições e medir |
 | [tests](tests) | Testes sem rede, do produto, do kernel em VM e dos serviços corrigidos |
 | [research](research) | Fontes fixadas, os dez forks comparados, os 385 commits do kernel, firmware e HALs |
@@ -28,7 +29,11 @@ O Android, o firmware da Samsung e as imagens **não** entram no repositório.
 | [diagnosis.md](docs/diagnosis.md) | Por onde começar quando não inicia |
 | [kernel-7.4.md](docs/kernel-7.4.md) | De onde vem cada série do kernel e o que foi corrigido |
 | [hal-matrix.md](docs/hal-matrix.md) | Quem faz cada função e em que estado está |
-| [performance.md](docs/performance.md) | O que já vem ligado, os pacotes opcionais e como medir |
+| [performance.md](docs/performance.md) | O que já vem ligado, os perfis e como medir |
+| [COMPILAR-NA-MINHA-MAQUINA.md](docs/COMPILAR-NA-MINHA-MAQUINA.md) | Do zero ao relatório, só o kernel ou a ROM inteira |
+| [RESEARCH-7.4.md](docs/RESEARCH-7.4.md) | Os grupos de desempenho do kernel: origem, medidas na VM, recusados e por quê |
+| [THINLTO.md](docs/THINLTO.md) | Kernel com ThinLTO sem perder o Binder, e por que o Mesa recusa |
+| [OC-R8Q.md](docs/OC-R8Q.md) | Os tetos de CPU, GPU, cache e RAM, e o laboratório da GPU |
 | [ci.md](docs/ci.md) | O que roda no GitHub e o risco de ter uma máquina de build |
 | [PORTS.md](research/PORTS.md) | Cada commit portado, recusado ou já integrado |
 | [FIRMWARE.md](research/FIRMWARE.md) | Os arquivos fechados, de onde vêm e com que licença |
@@ -51,7 +56,21 @@ O produto inteiro também pode ser resolvido sem baixar a ROM. Este baixa só ma
 python3 tests/product/run.py ~/r8q-produto
 ```
 
-## Compilar
+## Compilar só o kernel
+
+Cabe em 8 GB de RAM e 10 GB de disco, sem baixar o Android. Serve para testar um patch e comparar, não para instalar:
+
+```bash
+tools/doctor.sh ~/r8q-kernel kernel
+```
+
+```bash
+tools/get_toolchain.sh ~/r8q-llvm && R8Q_LLVM=~/r8q-llvm tools/build_kernel.sh ~/r8q-kernel
+```
+
+O [guia](docs/COMPILAR-NA-MINHA-MAQUINA.md) tem o resto: candidatos, VM, KASAN e a comparação com a ROM.
+
+## Compilar a ROM
 
 Precisa de Linux x86-64, 64 GB de RAM, 400 GB livres e acesso ao `android.googlesource.com`:
 
@@ -86,7 +105,11 @@ tools/build_rom.sh ~/r8q images rom check report
 | `R8Q_SOURCE=branch` | Usa a ponta da `17.0` em vez do manifesto congelado |
 | `R8Q_VARIANT=user` | Compila `user`. O padrão é `userdebug` |
 | `R8Q_VARIANT=lab` | Abre um console root. Só para [diagnóstico](docs/diagnosis.md#a-variante-de-laboratório) |
-| `R8Q_GROUPS="udfps ims"` | Liga grupos opcionais |
+| `R8Q_PROFILE=extreme-sustained` | Um dos [seis perfis](docs/performance.md#perfis). O padrão é `reference` |
+| `R8Q_GROUPS="udfps ims"` | Liga grupos opcionais, além dos do perfil |
+| `R8Q_BUILD_JOBS=12` | Limita a compilação, se faltar RAM |
+
+Cada conjunto compila em `out-<variante>-<perfil>-<id>`, então um perfil não suja o outro.
 
 | Grupo | O que muda |
 | --- | --- |
@@ -96,6 +119,7 @@ tools/build_rom.sh ~/r8q images rom check report
 | `shader-cache` | Cache de shaders maior. [Experimento](docs/performance.md#perfis) |
 | `power-hints` | Dicas curtas de CPU. [Experimento](docs/performance.md#perfis) |
 | `blur` | Desfoque atrás das janelas. [Custa GPU](docs/performance.md#o-desfoque) |
+| `sched-*`, `cpu-*`, `binder-prio`, `zram-lz4`, `mglru-fg`, `gpu-*`, `thinlto` | Kernel. [O que cada um faz](docs/RESEARCH-7.4.md#o-que-entrou-e-o-que-caiu) |
 
 O script não publica, não assina com chave sua e não toca em aparelho nenhum. Sem chaves próprias, a ROM sai com a [chave pública de teste](docs/recovery.md#a-assinatura-da-build).
 
