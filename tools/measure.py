@@ -21,7 +21,8 @@ Opções do sistema (--option), com o valor ligado e o desligado:
   gpu-bw-boost    1 e 0: mais banda para a GPU saturada. Pede o grupo gpu-bandwidth
   cpu-rampup      16000 e 0: a frequência sobe mais cedo na CPU ocupada. Pede o grupo cpu-rampup
   cpu-shares      51 e 1024: 5% ou peso igual para os grupos de trabalho de fundo. Vale em
-                  qualquer build. O grupo cpu-shares só deixa ligado desde o boot
+                  qualquer build, mas olhe o pior quadro: sem o grupo sched-proxy, 51 pode
+                  travar a interface por 200 ms em um mutex do kernel
   cpu-pelt        2 e 1: meia-vida de 16 ms na medida de carga. Pede o grupo sched-pelt
   preempt         lazy e full: uma thread normal só sai da CPU ao voltar do kernel. Vale em
                   qualquer build userdebug
