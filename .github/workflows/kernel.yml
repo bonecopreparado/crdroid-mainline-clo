@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: Apache-2.0
+# Matriz do kernel, sem o resto do Android. Roda em máquina do GitHub, sem segredo.
+#
+# Em um PR que mexe na série, só aplica: cada grupo sozinho, cada perfil e tudo junto. Compilar e
+# testar no QEMU leva perto de uma hora por conjunto, então é por pedido manual. Em repositório
+# privado esses minutos contam no plano da conta.
+#
+# O Clang é o do projeto LLVM, não o do Google que a ROM usa. Isto acha patch que não compila e
+# regressão na VM. A prova final é o build da ROM.
+name: kernel
+
+on:
+  pull_request:
+    paths:
+      - patches/series.json
+      - patches/kernel/**
+      - patches/device/**
+      - tools/patches.py
+      - tools/build_kernel.sh
+      - .github/workflows/kernel.yml
+  workflow_dispatch:
+    inputs:
+      alvo:
+        description: O que compilar
+        type: choice
+        options: [reference, performance, extreme-burst, extreme-sustained, oc-lab, cada-grupo-sozinho]
+      debug:
+        description: Também compila com KASAN e lockdep, o que dobra o tempo
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      sets: ${{ steps.sets.outputs.sets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Baixa os quatro projetos do kernel
+        run: tools/build_kernel.sh "$RUNNER_TEMP/ws" fetch
+
+      - name: Aplica cada grupo, cada perfil e tudo junto
+        run: |
+          apply() { R8Q_PROFILE=$1 R8Q_GROUPS=$2 tools/build_kernel.sh "$RUNNER_TEMP/ws" patch; }
+          mapfile -t groups < <(python3 -c 'import json; print(*(g for g, v in json.load(open("patches/series.json"))["groups"].items() if v.get("kernel")), sep="\n")')
+          mapfile -t profiles < <(python3 -c 'import json; print(*json.load(open("patches/series.json"))["profiles"], sep="\n")')
+          for g in "${groups[@]}"; do apply reference "$g"; done
+          for p in "${profiles[@]}"; do apply "$p" ""; done
+          apply reference "${groups[*]}"
+
+      - name: Monta a matriz
+        id: sets
+        env:
+          ALVO: ${{ inputs.alvo }}
+        run: |
+          python3 - >>"$GITHUB_OUTPUT" <<'E'
+          import json, os
+          series, alvo = json.load(open("patches/series.json")), os.environ["ALVO"]
+          if alvo == "cada-grupo-sozinho":
+              sets = [{"name": g, "profile": "reference", "group": g} for g, v in series["groups"].items() if v.get("kernel")]
+          else:
+              sets = [{"name": alvo, "profile": alvo, "group": ""}]
+          print("sets=" + json.dumps(sets))
+          E
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    needs: apply
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        set: ${{ fromJSON(needs.apply.outputs.sets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instala o que o kernel e os testes pedem
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flex bison bc cpio libelf-dev libdw-dev libssl-dev device-tree-compiler \
+            qemu-system-arm gcc-aarch64-linux-gnu libc6-dev-arm64-cross secilc erofs-utils lz4
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/llvm
+          key: llvm-${{ hashFiles('tools/get_toolchain.sh') }}
+
+      - name: Compiladores, com SHA-256 conferido
+        run: tools/get_toolchain.sh "$RUNNER_TEMP/llvm"
+
+      - name: Compila, testa e compara
+        env:
+          R8Q_PROFILE: ${{ matrix.set.profile }}
+          R8Q_GROUPS: ${{ matrix.set.group }}
+          DEBUG: ${{ inputs.debug }}
+        run: |
+          export R8Q_LLVM=$RUNNER_TEMP/llvm
+          stages=(fetch patch config build test report vm)
+          [ "$DEBUG" != true ] || stages+=(debug)
+          tools/build_kernel.sh "$RUNNER_TEMP/ws" "${stages[@]}"
+
+      # Só texto: nem a Image nem os módulos saem daqui. Sozinhos eles não servem no aparelho.
+      - name: Separa os relatórios
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/relatorio"
+          cd "$RUNNER_TEMP/ws/out-kernel" || exit 0
+          for dir in */; do
+            mkdir -p "$RUNNER_TEMP/relatorio/$dir"
+            for file in identidade.txt relatorio.txt relatorio.json .config vm.json cpu.json mem.json; do
+              [ ! -f "$dir$file" ] || cp "$dir$file" "$RUNNER_TEMP/relatorio/$dir${file#.}"
+            done
+            [ ! -f "$dir/build.log" ] || tail -n 200 "$dir/build.log" >"$RUNNER_TEMP/relatorio/$dir/build-fim.log"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: kernel-${{ matrix.set.name }}
+          path: ${{ runner.temp }}/relatorio
+          retention-days: 14
+          if-no-files-found: warn

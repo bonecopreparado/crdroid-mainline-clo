@@ -27,6 +27,35 @@
     "reference": {
       "about": "Só a base. Serve para medir cada variável nova.",
       "groups": []
+    },
+    "daily": {
+      "about": "Uso diário. Igual à referência enquanto nenhum grupo tiver ganho, consumo e estabilidade medidos no aparelho.",
+      "groups": []
+    },
+    "performance": {
+      "about": "Dicas de CPU e cache de shaders. Nenhum grupo de kernel entra antes de ganhar no aparelho.",
+      "groups": [
+        "shader-cache",
+        "power-hints"
+      ]
+    },
+    "extreme-burst": {
+      "about": "Candidato a pico: janela curta, com mais consumo e calor. Escolhido pela simulação, sem medição no aparelho.",
+      "groups": [
+        "shader-cache",
+        "power-hints"
+      ]
+    },
+    "extreme-sustained": {
+      "about": "Candidato a sessão longa. Fica sem a rampa de CPU, que gasta em carga leve o calor que a GPU usaria. Sem medição no aparelho.",
+      "groups": [
+        "shader-cache",
+        "power-hints"
+      ]
+    },
+    "oc-lab": {
+      "about": "Laboratório, uma unidade por vez. Acrescenta o ponto de 670 MHz para chips de 587 MHz, desligado até alguém ligar.",
+      "groups": []
     }
   },
   "projects": [

@@ -21,6 +21,14 @@ on:
         description: Manifesto congelado ou ponta da branch do crDroid
         type: choice
         options: [lock, branch]
+      profile:
+        description: Perfil de patches/series.json
+        type: choice
+        options: [reference, daily, performance, extreme-burst, extreme-sustained, oc-lab]
+      extra_group:
+        description: Um grupo além dos do perfil, para medir sozinho
+        type: choice
+        options: [nenhum]
       udfps:
         description: Grupo udfps
         type: boolean
@@ -65,6 +73,8 @@ jobs:
         env:
           R8Q_VARIANT: ${{ inputs.variant }}
           R8Q_SOURCE: ${{ inputs.source }}
+          R8Q_PROFILE: ${{ inputs.profile }}
+          EXTRA_GROUP: ${{ inputs.extra_group }}
           UDFPS: ${{ inputs.udfps }}
           CAMERA_LABELS: ${{ inputs.camera_labels }}
           IMS: ${{ inputs.ims }}
@@ -79,6 +89,7 @@ jobs:
           [ "$SHADER_CACHE" != true ] || groups+=(shader-cache)
           [ "$POWER_HINTS" != true ] || groups+=(power-hints)
           [ "$BLUR" != true ] || groups+=(blur)
+          [ "$EXTRA_GROUP" = nenhum ] || groups+=("$EXTRA_GROUP")
           export R8Q_GROUPS="${groups[*]}"
           export R8Q_REPORT="${R8Q_WORKSPACE:?defina R8Q_WORKSPACE no runner}/relatorios/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           tools/build_rom.sh "$R8Q_WORKSPACE"
@@ -94,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: relatorio-${{ inputs.variant }}
+          name: relatorio-${{ inputs.variant }}-${{ inputs.profile }}
           path: ${{ runner.temp }}/relatorio
           retention-days: 14
           if-no-files-found: warn
