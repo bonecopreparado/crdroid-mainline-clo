@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /*
- * Parte de cpu.c: quem espera por quem. Herança de prioridade no Binder e no futex, tempo real com
- * a CPU ocupada, fork e exec.
+ * Parte de cpu.c: quem espera por quem. Herança de prioridade no Binder, no futex e no mutex do
+ * kernel, tempo real com a CPU ocupada, fork e exec.
  *
  * O servidor roda em outro processo e é o gerente de contexto de um dos três dispositivos. Cada
  * chamada diz quanto trabalho fazer e volta com a prioridade que a thread dele tinha durante a
@@ -509,6 +509,19 @@ static void check_audio(void)
 	CHECK("audio-com-a-cpu-ocupada", !audio.missed, "%d de %d períodos perdidos, atraso de até %.0f us", audio.missed, audio.rounds, audio.worst / 1e3);
 }
 
+/* Os grupos de CPU do Android, com o peso que eles têm ao nascer. */
+static int mount_groups(void)
+{
+	int ok;
+
+	mkdir("/dev/cpuctl", 0755);
+	ok = !mount("none", "/dev/cpuctl", "cgroup", 0, "cpu") && !mkdir("/dev/cpuctl/top-app", 0755) &&
+	     !mkdir("/dev/cpuctl/foreground", 0755) && !mkdir("/dev/cpuctl/background", 0755);
+	CHECK("grupos-de-cpu", ok && number("/dev/cpuctl/top-app/cpu.shares") == 1024 && number("/dev/cpuctl/background/cpu.shares") == 1024,
+	      "errno=%d, peso inicial %ld e %ld", errno, number("/dev/cpuctl/top-app/cpu.shares"), number("/dev/cpuctl/background/cpu.shares"));
+	return ok;
+}
+
 /*
  * A mesma interface e o mesmo jogo da parte "politica", mas com os grupos de CPU do Android: quem
  * desenha em top-app, quem ocupa em background. O peso é do grupo inteiro, então o nice da thread
@@ -521,18 +534,114 @@ static void measure_groups(void)
 		{ .name = "interface-em-grupos", .period = 8333333, .ui = 1500000, .render = 2500000, .ui_nice = -10, .frames = 60, .hogs = { { 2, 0 } }, .front = "top-app", .back = "background" },
 		{ .name = "jogo-em-grupos", .period = 16666666, .ui = 6 * MS, .render = 4 * MS, .frames = 40, .jobs = 3, .job = 1000000, .hogs = { { 1, 0 } }, .front = "top-app", .back = "background" },
 	};
-	int i, k, ok;
+	int i, k, ok = mount_groups();
 
-	mkdir("/dev/cpuctl", 0755);
-	ok = !mount("none", "/dev/cpuctl", "cgroup", 0, "cpu") && !mkdir("/dev/cpuctl/top-app", 0755) && !mkdir("/dev/cpuctl/background", 0755);
-	CHECK("grupos-de-cpu", ok && number("/dev/cpuctl/top-app/cpu.shares") == 1024 && number("/dev/cpuctl/background/cpu.shares") == 1024,
-	      "errno=%d, peso inicial %ld e %ld", errno, number("/dev/cpuctl/top-app/cpu.shares"), number("/dev/cpuctl/background/cpu.shares"));
 	for (k = 0; ok && k < 2; k++) {
 		if (k)
 			put("/dev/cpuctl/background/cpu.shares", "51");
 		for (i = 0; i < 2; i++)
 			run_scene(&scenes[i], 7, k ? "-fundo-5" : "");
 	}
+}
+
+#define OUT_MUTEX(field, unit, value) (snprintf(name, sizeof(name), "interface-e-mutex-%s%s", field, names[k]), MEDE(name, unit, value))
+
+static int shared_pipe[2];
+static long in_lock;
+
+/*
+ * Trabalho de fundo que passa parte do tempo com um mutex do kernel: write() e read() copiam 64 KiB
+ * com o mutex do pipe. O resto é trabalho dele.
+ */
+static void *holder_of_mutex(void *arg)
+{
+	struct hog *h = arg;
+	static char data[65536];
+	long begin = 0, all = now(), t;
+
+	pin(h->cpu);
+	join_group(h->group);
+	pthread_barrier_wait(&gate);
+	while (!stop) {
+		t = now();
+		if (write(shared_pipe[1], data, sizeof(data)) != sizeof(data) || read(shared_pipe[0], data, sizeof(data)) != sizeof(data))
+			break;
+		begin += now() - t;
+		h->done++;
+		work(100000);
+	}
+	in_lock = 100 * begin / (now() - all);
+	return arg;
+}
+
+/*
+ * A interface roda sozinha no Prime e, uma vez por quadro, pergunta quanto há no pipe. Isso pega o
+ * mesmo mutex. Quem está com ele é do fundo e disputa um núcleo pequeno com duas tarefas de outro
+ * grupo. Se perder a CPU com o mutex na mão, a interface espera a vez dele, a não ser que o kernel
+ * empreste a dela: é o que o CONFIG_SCHED_PROXY_EXEC faz.
+ *
+ * Com -icount os núcleos ocupados dividem o relógio da VM. O núcleo 0 não para, então cada
+ * milissegundo de trabalho da interface leva dois, e o quadro sem espera fica em 5 dos 8,3 ms.
+ */
+static void measure_mutex(void)
+{
+	enum { FRAMES = 60 };
+	static const char *const names[] = { "", "-fundo-5" };
+	long *all = calloc(rounds * FRAMES, sizeof(*all)), worst_wait, t, begin;
+	struct hog holder, hogs[2];
+	char name[96];
+	int i, k, r, n, late, total = rounds * FRAMES, ok = mount_groups(), failed = 0;
+	long done = 0;
+
+	for (k = 0; ok && k < 2; k++) {
+		late = worst_wait = 0;
+		if (k)
+			put("/dev/cpuctl/background/cpu.shares", "51");
+		for (r = 0; r < rounds; r++) {
+			failed += pipe2(shared_pipe, O_NONBLOCK) || fcntl(shared_pipe[1], F_SETPIPE_SZ, 65536) < 65536;
+			holder = (struct hog){ .cpu = 0, .group = "background" };
+			hogs[0] = hogs[1] = (struct hog){ .cpu = 0, .group = "foreground" };
+			stop = 0;
+			pthread_barrier_init(&gate, NULL, 4);
+			pthread_create(&holder.id, NULL, holder_of_mutex, &holder);
+			for (i = 0; i < 2; i++)
+				pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
+			pin(7);
+			join_group("top-app");
+			setpriority(PRIO_PROCESS, 0, -10);
+			pthread_barrier_wait(&gate);
+			usleep(20000 + r * 2700);
+			t = now();
+			for (i = 0; i < FRAMES; i++) {
+				until(t += 8333333);
+				work(1000000);
+				begin = now();
+				failed += ioctl(shared_pipe[0], FIONREAD, &n) != 0;
+				begin = now() - begin;
+				worst_wait = begin > worst_wait ? begin : worst_wait;
+				work(1500000);
+				all[r * FRAMES + i] = now() - t;
+				late += now() - t > 8333333;
+				while (t + 8333333 < now())
+					t += 8333333;
+			}
+			stop = 1;
+			pthread_join(holder.id, NULL);
+			for (i = 0; i < 2; i++)
+				pthread_join(hogs[i].id, NULL);
+			setpriority(PRIO_PROCESS, 0, 0);
+			done += holder.done;
+			close(shared_pipe[0]);
+			close(shared_pipe[1]);
+		}
+		qsort(all, total, sizeof(*all), by_value);
+		OUT_MUTEX("quadro-p50", "ms", all[total / 2] / 1e6);
+		OUT_MUTEX("quadro-p99", "ms", all[total * 99 / 100] / 1e6);
+		OUT_MUTEX("quadros-atrasados", "%", 100.0 * late / total);
+		OUT_MUTEX("maior-espera", "ms", worst_wait / 1e6);
+	}
+	CHECK("mutex-do-kernel", ok && !failed && done > 0, "%d erros, %ld voltas de quem está com o mutex, %ld%% do tempo com ele", failed, done, in_lock);
+	free(all);
 }
 
 static volatile int forking;

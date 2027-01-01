@@ -14,6 +14,7 @@ Partes, cada uma em uma VM:
   politica      domínios, fatia, colocação pelo modelo de energia e cenas com a CPU disputada
   concorrencia  serviço do Binder em núcleo disputado, lock com herança, áudio em tempo real,
                 fork e exec, e as mesmas cenas com os grupos de CPU do Android
+  mutex         a interface espera um mutex do kernel que está com uma tarefa de fundo
   binder        herança de prioridade caso a caso. Roda sem -icount, com os núcleos em paralelo,
                 porque procura corridas. Só vale como aprovado ou reprovado
   frequencia*   subida da CPU, toque e rolagem, com cada ajuste
@@ -45,7 +46,7 @@ XO, GPLL0, SOC_AT, PAGE = 19_200_000, 600_000_000, 0x9FA00000, 0x1000
 LUT_FREQ, LUT_VOLT, DCVS = 0x100, 0x200, 0xB0
 # Um ajuste que o kernel não tem sai em um segundo, sem medida.
 TUNINGS = ("", "-pelt16", "-pelt8", "-rampa32", "-rampa16", "-rampa8", "-piso30", "-piso60", "-rampa16-piso30")
-PARTS = ("politica", "concorrencia", "binder", *(f"frequencia{t}" for t in TUNINGS))
+PARTS = ("politica", "concorrencia", "mutex", "binder", *(f"frequencia{t}" for t in TUNINGS))
 DOMAINS = {0: (0, 1, 2, 3), 1: (4, 5, 6), 2: (7,)}
 # Pontos que o hardware tem e o DTS do r8q tira dos núcleos pequenos.
 HIDDEN = {0: (300_000_000, 403_200_000, 518_400_000)}

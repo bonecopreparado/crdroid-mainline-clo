@@ -1052,6 +1052,8 @@ int main(int argc, char **argv)
 		measure_frequency(which);
 	} else if (strstr(get("/proc/cmdline"), "r8qvm.parte=binder")) {
 		check_binder();
+	} else if (strstr(get("/proc/cmdline"), "r8qvm.parte=mutex")) {
+		measure_mutex();
 	} else if (strstr(get("/proc/cmdline"), "r8qvm.parte=concorrencia")) {
 		measure_binder();
 		check_futex();
