@@ -28,7 +28,7 @@ on:
       extra_group:
         description: Um grupo além dos do perfil, para medir sozinho
         type: choice
-        options: [nenhum]
+        options: [nenhum, sched-balance]
       udfps:
         description: Grupo udfps
         type: boolean

@@ -21,6 +21,10 @@
     },
     "blur": {
       "about": "Desfoque atrás das janelas, como na árvore original de 31 de dezembro. Custa GPU."
+    },
+    "sched-balance": {
+      "about": "Par do CachyOS para o balanceamento de carga do EEVDF. No r8q só o primeiro dos dois tem efeito.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -211,6 +215,36 @@
           "revert": "O limite volta a ser fixo em 50% e comparar passa a exigir outra build. O comportamento não muda.",
           "base_reason": "Sozinho não muda nada: o limite continua em 50%. Em um grupo à parte, comparar 50 com 100 pediria outra build, que é o que ele evita.",
           "sha256": "ac1ed1c135dba34a043e069294887741569f5caf2d916ae93bc6155b54c47705"
+        },
+        {
+          "file": "0012-sched-fair-Exclude-delayed-dequeued-tasks-from-sum_n.patch",
+          "group": "sched-balance",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "c1a6b52614e1d2dd22ea1dbc810c733879252d33"
+            ]
+          },
+          "why": "O EEVDF deixa na fila tarefas que já dormiram, até o saldo delas zerar. O balanceador as contava como prontas e podia puxar trabalho de uma CPU que não tem nada a mais.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, interface, jogo e trabalho longo ficam iguais ao controle, dentro do ruído. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
+          "revert": "O balanceador volta a contar tarefas que já dormem.",
+          "sha256": "29a73b38fc4725b0e957fb279956484147fa86e45e147e55fdfbf1080d7b47c8"
+        },
+        {
+          "file": "0013-sched-fair-Use-runnable-task-imbalance-for-asymmetri.patch",
+          "group": "sched-balance",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "16366092474ffd36b6a8c0fc46daca8ea65f89a7"
+            ]
+          },
+          "why": "Compara dois grupos pelo número de tarefas prontas por núcleo quando eles têm tamanhos diferentes. No r8q os oito núcleos ficam em um só domínio, com um núcleo por grupo, então este ramo nunca roda. Entra porque o par foi pedido junto e sozinho o primeiro muda o que ele lê.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, interface, jogo e trabalho longo ficam iguais ao controle, dentro do ruído. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
+          "revert": "Volta a comparação pelo número total de tarefas. No r8q não muda nada.",
+          "sha256": "8694f0b6d74aaee98780c248fee5a746b6dbfc3adcc685c87f2dc2b6a51af301"
         }
       ]
     },
