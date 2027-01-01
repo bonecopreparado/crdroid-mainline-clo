@@ -17,8 +17,9 @@ dependem do que falhou (campo needs).
 Um grupo pode exigir outros (requires), que entram junto, e excluir outros
 (conflicts), que não podem estar na árvore. Um perfil é uma lista de grupos. Com
 --profile, a árvore tem que ficar só com os grupos dele. Para trocar de perfil,
-rode revert antes ou use --switch, que devolve à base só os projetos com sobra ou
-que têm de receber um patch no meio da série.
+rode revert antes ou use --switch, que devolve à base só os projetos com sobra, que
+têm de receber um patch no meio da série ou que têm patches de outra versão dela,
+como depois de um git pull. Commit que não é desta ferramenta nunca é removido.
 
 `id` imprime a identidade do conjunto: muda se mudar um grupo, a base de um
 projeto ou o conteúdo de um patch.
@@ -44,6 +45,7 @@ ORIGINS = {"próprio", "cherry-pick", "revert"}
 # da máquina. O autor de cada patch continua o original.
 GIT = ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0",
        "-c", "committer.name=r8q-crdroid", "-c", "committer.email=patches@r8q.invalid"]  # fmt: skip
+OURS = "patches@r8q.invalid"
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_COMMITTER_")}
 
 
@@ -247,7 +249,8 @@ def check(data, base_dir):
 
 
 def inspect(tree, project, base_dir):
-    """Diz quais patches do projeto, de qualquer grupo, já estão na árvore e o que há de fora."""
+    """Diz quais patches do projeto, de qualquer grupo, já estão na árvore, o que há de fora e o que
+    esta ferramenta aplicou de outra versão da série, como depois de um git pull."""
     top = git(tree, "rev-parse", "--show-toplevel")
     if Path(top).resolve() != tree.resolve():
         raise Error("não é a raiz de um projeto Git")
@@ -272,14 +275,15 @@ def inspect(tree, project, base_dir):
         raw = (base_dir / project["path"] / p["file"]).read_bytes()
         pid = patch_id(tree, raw)
         state.append((p, here.pop(pid if pid in here else loose.get(changes(raw)), None)))
-    return state, list(here.values())
+    old = [c for c in here.values() if git(tree, "show", "-s", "--format=%ce", c) == OURS]
+    return state, [c for c in here.values() if c not in old], old
 
 
 def has_group(workspace, path, group, data, base_dir):
     """O projeto já tem todos os patches deste grupo?"""
     project = next(p for p in data["projects"] if p["path"] == path)
     try:
-        state, _ = inspect(workspace / path, project, base_dir)
+        state, *_ = inspect(workspace / path, project, base_dir)
     except (Error, OSError):
         return False
     return all(commit for p, commit in state if p["group"] == group)
@@ -291,7 +295,7 @@ def dependents(workspace, path, data, base_dir):
     for project in data["projects"]:
         needs = [p for p in project["patches"] if path in p.get("needs", [])]
         if needs and (workspace / project["path"]).is_dir():
-            state, _ = inspect(workspace / project["path"], project, base_dir)
+            state, *_ = inspect(workspace / project["path"], project, base_dir)
             out += [f"{project['path']} ({p['group']})" for p, commit in state if commit and p in needs]
     return out
 
@@ -304,9 +308,11 @@ def gap(state, groups):
 
 def apply_project(workspace, project, groups, exact, data, base_dir):
     tree = workspace / project["path"]
-    state, foreign = inspect(tree, project, base_dir)
+    state, foreign, old = inspect(tree, project, base_dir)
     if foreign:
         raise Error(f"a base avançou ou há {len(foreign)} commit(s) que não são da série, o primeiro é {foreign[0][:12]}")
+    if old:
+        raise Error(f"há {len(old)} patch(es) de outra versão desta série. Rode revert antes, ou use --switch")
     there = {p["group"] for p, commit in state if commit}
     if exact and (extra := there - groups):
         raise Error(f"a árvore tem {', '.join(sorted(extra))}, que não é do perfil. Rode revert e aplique de novo")
@@ -343,10 +349,10 @@ def apply_project(workspace, project, groups, exact, data, base_dir):
 
 def revert_project(workspace, project, data, base_dir):
     tree = workspace / project["path"]
-    state, foreign = inspect(tree, project, base_dir)
+    state, foreign, old = inspect(tree, project, base_dir)
     if foreign:
         raise Error(f"há {len(foreign)} commit(s) que não são da série, não vou removê-los")
-    if not any(commit for _, commit in state):
+    if not old and not any(commit for _, commit in state):
         return "nada a desfazer"
     users = dependents(workspace, project["path"], data, base_dir)
     if users:
@@ -421,8 +427,8 @@ def main():
     if getattr(args, "switch", False) and profile:
         for project in reversed(projects):
             try:
-                state, _ = inspect(args.workspace / project["path"], project, base_dir)
-                if any(commit and p["group"] not in groups for p, commit in state) or gap(state, groups):
+                state, _, old = inspect(args.workspace / project["path"], project, base_dir)
+                if old or any(commit and p["group"] not in groups for p, commit in state) or gap(state, groups):
                     print(f"OK    {project['path']}: {revert_project(args.workspace, project, data, base_dir)}, para trocar de perfil")
             except (Error, OSError):
                 pass  # o motivo aparece de novo na aplicação
@@ -439,13 +445,14 @@ def main():
             elif args.cmd == "revert":
                 message = revert_project(args.workspace, project, data, base_dir)
             else:
-                state, foreign = inspect(tree, project, base_dir)
+                state, foreign, old = inspect(tree, project, base_dir)
                 count = {}
                 for p, commit in state:
                     done, all_ = count.get(p["group"], (0, 0))
                     count[p["group"]] = (done + bool(commit), all_ + 1)
                 message = ", ".join(f"{g} {done}/{all_}" for g, (done, all_) in count.items())
                 message += f", {len(foreign)} commit(s) de fora" if foreign else ""
+                message += f", {len(old)} patch(es) de outra versão da série" if old else ""
             print(f"OK    {project['path']}: {message}")
         except Error as e:
             failed = 1

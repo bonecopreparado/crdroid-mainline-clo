@@ -199,6 +199,35 @@ class Patches(unittest.TestCase):
         self.assertIn("não vou removê-los", self.ws_args("revert")[1])
         self.assertEqual(self.head("a/um"), tip)
 
+    def test_serie_que_mudou(self):
+        """Depois de um git pull a árvore tem os patches antigos. Eles saem, e o que é do usuário fica."""
+        base = self.several([("base", 3), ("g1", 20)])
+        self.data["profiles"]["p"] = {"about": "x", "groups": ["g1"]}
+        self.save()
+        self.assertEqual(self.ws_args("apply", "--project", "c/tres", "--profile", "p")[0], 0)
+        patch = self.data["projects"][-1]["patches"][1]
+        file = self.series.parent / "c/tres" / patch["file"]
+        file.write_text(file.read_text().replace("+g1", "+g1 corrigido"))
+        patch["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        self.save()
+        self.assertIn("1 patch(es) de outra versão", self.ws_args("status", "--project", "c/tres")[1])
+        code, out = self.ws_args("apply", "--project", "c/tres", "--profile", "p")
+        self.assertEqual((code, self.lines()), (1, ["base", "g1"]))
+        self.assertIn("de outra versão desta série", out)
+        code, out = self.ws_args("apply", "--project", "c/tres", "--profile", "p", "--switch")
+        self.assertEqual((code, self.lines()), (0, ["base", "g1 corrigido"]), out)
+        # Um commit do usuário por cima impede a volta, mesmo com patches antigos embaixo.
+        file.write_text(file.read_text().replace("corrigido", "de novo"))
+        patch["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        self.save()
+        tip = commit(self.ws / "c/tres", "meu.txt", "x\n", "trabalho meu")
+        for args in (("apply", "--profile", "p", "--switch"), ("revert",)):
+            self.assertEqual(self.ws_args(args[0], "--project", "c/tres", *args[1:])[0], 1)
+            self.assertEqual(self.head("c/tres"), tip)
+        git(self.ws / "c/tres", "reset", "-q", "--hard", "HEAD~1")
+        self.assertEqual(self.ws_args("revert", "--project", "c/tres")[0], 0)
+        self.assertEqual(self.head("c/tres"), base)
+
     def test_conflito_nao_deixa_resto(self):
         path = self.series.parent / "a/um"
         entry = self.data["projects"][0]["patches"][1]
