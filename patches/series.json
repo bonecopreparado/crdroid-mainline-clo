@@ -84,6 +84,10 @@
     "thinlto": {
       "about": "Kernel com ThinLTO sem perder Rust, Binder, CFI nem a versão dos símbolos.",
       "kernel": true
+    },
+    "cpu-low-opps": {
+      "about": "Devolve 300, 403 e 518 MHz aos núcleos pequenos, que o fork tirou sem explicar.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -1064,6 +1068,21 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Com a configuração do aparelho, os 17.024 símbolos saem com o mesmo CRC do controle, e Rust, Binder, CFI e a recusa de módulo estranho continuam. A Image cresce 3,8% e a folga antes do DTB cai 1 MiB. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
           "revert": "ThinLTO volta a desligar Rust e Binder em silêncio. O fragmento do device tem que sair junto.",
           "sha256": "75d4b2d2e81a762a5f018d35d71d63eba3a953c69b2e90ae7e62827904d4d22d"
+        },
+        {
+          "file": "0065-Revert-arm64-dts-qcom-sm8250-samsung-r8q-Drop-the-th.patch",
+          "group": "cpu-low-opps",
+          "decision": "opcional",
+          "origin": {
+            "kind": "revert",
+            "commits": [
+              "b26f214fa0acd1960b24a5ee7dfbacfe5a6ba9ad"
+            ]
+          },
+          "why": "O fork tirou 300, 403 e 518 MHz dos núcleos pequenos e não disse por quê. Com eles, trabalho de fundo pode rodar mais devagar e deixar calor para o jogo. Também pode não mudar nada: se o hardware usa a mesma tensão nesses pontos, o modelo de energia os marca como ineficientes e o schedutil os pula.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada os três pontos entram na tabela e os votos de DDR e L3 batem com ela. No aparelho: leia inefficient em /sys/kernel/debug/energy_model/cpu0. Se der 1 nos três, nada muda e o teste acaba.",
+          "revert": "Os três pontos somem de novo, como no fork.",
+          "sha256": "97530ff58df7b02b76dd5875ee385a4b06ea35b71b81e5d91bce1527f050b0b7"
         }
       ]
     },
@@ -1470,6 +1489,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Com a configuração do aparelho, os 17.024 símbolos saem com o mesmo CRC do controle, e Rust, Binder, CFI e a recusa de módulo estranho continuam. A Image cresce 3,8% e a folga antes do DTB cai 1 MiB. No aparelho: tools/bench_sustained.py com a build do grupo contra a referência.",
           "revert": "O kernel volta a sair sem LTO.",
           "sha256": "65e153628df447a0296a4cddf1517e848b85d8403e238c635b3f60d214441156"
+        },
+        {
+          "file": "0028-r8q-overlay-Add-the-lowest-steps-of-the-small-cores-.patch",
+          "group": "cpu-low-opps",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O Android casa os degraus do perfil de consumo com o time_in_state pela posição. Com os três pontos de volta no kernel, sem isto todo degrau contaria como um mais lento. Os valores são do mesmo arquivo do LineageOS que os outros. Por eles, 300 MHz gasta 93% da corrente de 614 MHz e faz metade do trabalho.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada os três pontos entram na tabela e os votos de DDR e L3 batem com ela. No aparelho: leia inefficient em /sys/kernel/debug/energy_model/cpu0. Se der 1 nos três, nada muda e o teste acaba.",
+          "revert": "O perfil volta a ter 14 degraus. Tem que sair junto com o patch do kernel.",
+          "sha256": "0f1eda8adbe3b1d3b5740307ae8387ffec522622e8808c5c44377a786b6b0641"
         }
       ]
     },
