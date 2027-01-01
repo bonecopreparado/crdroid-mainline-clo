@@ -65,6 +65,10 @@
     "gpu-fuse4": {
       "about": "Reconhece a quinta classe da Adreno 650, que a Samsung deixa chegar a 670 MHz.",
       "kernel": true
+    },
+    "gpu-acd": {
+      "about": "Relógio adaptativo da GPU, com os valores da Samsung.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -101,13 +105,15 @@
         "power-hints",
         "sched-bore",
         "cpufreq-fast",
-        "gpu-fuse4"
+        "gpu-fuse4",
+        "gpu-acd"
       ]
     },
     "oc-lab": {
       "about": "Laboratório, uma unidade por vez. Acrescenta o ponto de 670 MHz para chips de 587 MHz, desligado até alguém ligar.",
       "groups": [
-        "gpu-fuse4"
+        "gpu-fuse4",
+        "gpu-acd"
       ]
     }
   },
@@ -976,6 +982,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O tools/gpu_opp.py lê a lista do driver e passa a dar 670 MHz ao fusível 4. No aparelho: só importa se o seu chip tiver esse fusível. O log do driver diz missing support for speed-bin: 4.",
           "revert": "Um chip com fusível 4 volta a parar em 587 MHz. Nos outros nada muda.",
           "sha256": "4325deb14388ec84f9de1183531d86b22c7771aa64ba4824b1348e6e8731a5b7"
+        },
+        {
+          "file": "0060-arm64-dts-qcom-sm8250-samsung-r8q-Turn-on-adaptive-c.patch",
+          "group": "gpu-acd",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O kernel da Samsung liga a distribuição adaptativa de relógio, que estica um ciclo quando a tensão cai de repente. O port deixa desligada. Os valores são os da Samsung para esta GPU. O firmware da GMU pode recusar, porque o driver original manda a tabela em outra ordem.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Só muda o DTS, e a VM não tem GPU. O dtbs_check aceita o resultado. No aparelho: procure gmu e acd no log do boot. Se o firmware recusar, a GPU não inicia, então teste pelo recovery de volta.",
+          "revert": "O ACD volta a ficar desligado.",
+          "sha256": "2e47737317b437eede250f8464f6349d85a5da92f3f53db11ee800d999c27267"
         }
       ]
     },
