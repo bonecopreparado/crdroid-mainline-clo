@@ -50,5 +50,16 @@ class Mem(unittest.TestCase):
         self.assertEqual({t["name"]: t["state"] for t in run_mem.parse("")[0]}["fim"], "FAIL")
 
 
+    def test_comparacao_pareada(self):
+        """Oito sorteios para o mesmo lado passam do acaso. Metade para cada lado, não."""
+        def values(seeds):
+            return {"pswpin": {"value": sum(seeds) / len(seeds), "unit": "", "seeds": dict(zip("12345678", seeds))}, "custo": {"value": 50.0, "unit": ""}}
+
+        old = values([100] * 8)
+        self.assertEqual(run_mem.compare(values([90] * 8), old), ["pswpin: 100 → 90 (-10.0%), menor em 8 de 8 sorteios, p=0.008", "custo: 50 → 50 (+0.0%)"])
+        self.assertIn("menor em 4 de 8 sorteios, p=1.000", run_mem.compare(values([90, 110] * 4), old)[0])
+        self.assertIn("menor em 0 de 0", run_mem.compare(old, old)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -463,10 +463,22 @@ static int by_value(const void *a, const void *b)
 	return x < y ? -1 : x > y;
 }
 
+static void spread(const char *what, long *took, int count)
+{
+	static const struct { const char *name; int part; } CUTS[] = { { "p50", 500 }, { "p95", 950 }, { "p99", 990 }, { "pior", 999 } };
+	char name[48];
+
+	qsort(took, count, sizeof(*took), by_value);
+	for (int i = 0; i < 4; i++) {
+		snprintf(name, sizeof(name), "%s-%s", what, CUTS[i].name);
+		MEDE(name, "µs", took[i == 3 ? count - 1 : count * CUTS[i].part / 1000] / 1000.0);
+	}
+}
+
 static void inversion(void)
 {
 	enum { BATCH = 16, FRAMES = 400, WRITERS = 4 };
-	static long took[FRAMES];
+	static long woke[FRAMES], took[FRAMES];
 	unsigned long pages = BATCH * FRAMES;
 	unsigned char *a = area_of(pages, 70);
 	pthread_t threads[WRITERS];
@@ -480,20 +492,21 @@ static void inversion(void)
 		pthread_create(&threads[i], NULL, compressor, (void *)i);
 	next = now() + 50000000;
 	for (int f = 0; f < FRAMES; f++, next += 8333333) {
+		long begin;
+
 		until(next);
+		begin = now();
+		woke[f] = begin - next; /* espera do escalonador, que a zram não muda */
 		for (int i = 0; i < BATCH; i++)
 			sink = a[hop(f * BATCH + i, pages) * PAGE];
-		took[f] = now() - next;
+		took[f] = now() - begin; /* aqui entra a espera por quem está comprimindo */
 	}
 	(void)sink;
 	__atomic_store_n(&stopping, 1, __ATOMIC_RELAXED);
 	for (int i = 0; i < WRITERS; i++)
 		pthread_join(threads[i], NULL);
-	qsort(took, FRAMES, sizeof(took[0]), by_value);
-	MEDE("leitor-p50", "µs para 16 páginas", took[FRAMES / 2] / 1000.0);
-	MEDE("leitor-p95", "µs para 16 páginas", took[FRAMES * 95 / 100] / 1000.0);
-	MEDE("leitor-p99", "µs para 16 páginas", took[FRAMES * 99 / 100] / 1000.0);
-	MEDE("leitor-pior", "µs para 16 páginas", took[FRAMES - 1] / 1000.0);
+	spread("leitor-acordar", woke, FRAMES);
+	spread("leitor-16-paginas", took, FRAMES);
 }
 
 /* ---- refault ---- */

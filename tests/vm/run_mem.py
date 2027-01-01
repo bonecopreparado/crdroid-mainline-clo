@@ -3,17 +3,19 @@
 """Põe a zram e o reclaim de um kernel sob pressão em uma VM e confere cada página.
 
     run_mem.py --kernel-out out-vm
-    run_mem.py --kernel-out out-debug --part integridade --visits 3000   # com KASAN
+    run_mem.py --kernel-out out-debug --part integridade --visits 12000   # com KASAN
 
 A zram fica como no r8q: LZ4, metade da RAM e page-cluster 0. As partes estão explicadas em mem.c.
 "integridade" vale por si: uma página trocada reprova. As outras só servem para comparar dois
 kernels. "custo" e "inversao" contam instruções, saem iguais a cada rodada e não enxergam cache nem
-DDR. "refault" conta páginas relidas e roda com três sorteios, porque a ordem do kswapd varia.
+DDR. "refault" conta páginas relidas e roda com oito sorteios, porque a ordem do kswapd varia. Para
+comparar dois kernels use --base: a sequência de apps é a mesma, então o teste é pareado.
 """
 
 import argparse
 import concurrent.futures
 import json
+import math
 import os
 import pathlib
 import re
@@ -26,7 +28,7 @@ import run_vm
 from run_vm import HERE, cpio, run
 
 PAGE, APPS, MEDIA = 4096, 8, 24
-SEEDS = (1, 2, 3)
+SEEDS = tuple(range(1, 9))
 PARTS = ("integridade", "custo", "inversao", "refault", "sonda")
 MASK = (1 << 64) - 1
 
@@ -79,6 +81,24 @@ def average(values):
     return out
 
 
+def compare(new, old):
+    """Uma linha por medida: quanto mudou e, no refault, em quantos sorteios foi para o mesmo lado."""
+    out = []
+    for name, v in new.items():
+        if name not in old or not old[name]["value"]:
+            continue
+        change = 100 * (v["value"] / old[name]["value"] - 1)
+        line = f"{name}: {old[name]['value']:g} → {v['value']:g} ({change:+.1f}%)"
+        if "seeds" in v and "seeds" in old[name]:
+            pairs = [(v["seeds"][s], old[name]["seeds"][s]) for s in v["seeds"] if s in old[name]["seeds"]]
+            less, more = sum(a < b for a, b in pairs), sum(a > b for a, b in pairs)
+            n = less + more
+            p = min(1.0, 2 * sum(math.comb(n, k) for k in range(min(less, more) + 1)) / 2**n) if n else 1.0
+            line += f", menor em {less} de {n} sorteios, p={p:.3f}"
+        out.append(line)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--kernel-out", type=pathlib.Path, required=True, help="saída do Kbuild com a Image")
@@ -90,6 +110,7 @@ def main():
     ap.add_argument("--part", action="append", choices=PARTS, help="só estas partes; o padrão é todas")
     ap.add_argument("--log", type=pathlib.Path)
     ap.add_argument("--json", type=pathlib.Path)
+    ap.add_argument("--base", type=pathlib.Path, help="o --json de outro kernel, para comparar")
     args = ap.parse_args()
     parts = [p for p in PARTS if not args.part or p in args.part]
     with tempfile.TemporaryDirectory(prefix="r8q-mem-") as d:
@@ -131,6 +152,8 @@ def main():
         print(f"{t['state']:5} {t['name']}: {t['detail']}")
     for name, v in values.items():
         print(f"MEDE  {name}: {v['value']:g} {v['unit']}" + (f" ({', '.join(f'{n:g}' for n in v['seeds'].values())})" if "seeds" in v else ""))
+    if args.base:
+        print("\nContra a base:", *compare(values, json.loads(args.base.read_text())["values"]), sep="\n  ")
     failed = [t for t in tests if t["state"] == "FAIL"]
     print(f"\n{len(tests)} verificações, {len(failed)} falhas")
     if args.json:
