@@ -283,13 +283,25 @@ static int trace_line(char *line, double *t, int *cpu, char **event)
 static volatile int stop;
 static pthread_barrier_t gate;
 
-struct hog { int cpu, nice; long slice; volatile long done; pthread_t id; };
+struct hog { int cpu, nice; const char *group; volatile long done; pthread_t id; };
+
+/* Entra em um grupo de CPU como os do Android. Sem nome, a thread fica onde está. */
+static void join_group(const char *name)
+{
+	char path[64];
+
+	if (!name)
+		return;
+	snprintf(path, sizeof(path), "/dev/cpuctl/%s/tasks", name);
+	put(path, "0");
+}
 
 static void *hog_main(void *arg)
 {
 	struct hog *h = arg;
 
 	pin(h->cpu);
+	join_group(h->group);
 	setpriority(PRIO_PROCESS, syscall(SYS_gettid), h->nice);
 	pthread_barrier_wait(&gate);
 	while (!stop) {
@@ -431,6 +443,7 @@ struct scene {
 	long job;
 	int dvfs, spike;	/* trabalho na velocidade da frequência; a cada spike quadros, um 60% maior */
 	struct { int count, nice; } hogs[2];
+	const char *front, *back;	/* grupo de CPU de quem desenha e de quem ocupa */
 };
 
 static struct scene scene;
@@ -457,6 +470,7 @@ static void *render_main(void *arg)
 	int n;
 
 	pin(scene_cpu);
+	join_group(scene.front);
 	setpriority(PRIO_PROCESS, syscall(SYS_gettid), scene.ui_nice);
 	take_floor();
 	pthread_barrier_wait(&gate);
@@ -472,6 +486,7 @@ static void *render_main(void *arg)
 static void *job_main(void *arg)
 {
 	pin(scene_cpu);
+	join_group(scene.front);
 	setpriority(PRIO_PROCESS, syscall(SYS_gettid), scene.ui_nice);
 	take_floor();
 	pthread_barrier_wait(&gate);
@@ -489,6 +504,7 @@ static void *ui_main(void *arg)
 	int n, i;
 
 	pin(scene_cpu);
+	join_group(scene.front);
 	setpriority(PRIO_PROCESS, syscall(SYS_gettid), scene.ui_nice);
 	take_floor();
 	pthread_barrier_wait(&gate);
@@ -525,7 +541,7 @@ static double scene_round(int cpu, long *all)
 	sem_init(&frame_done, 0, 0);
 	for (k = 0; k < 2; k++)
 		for (i = 0; i < scene.hogs[k].count; i++, n++)
-			hogs[n] = (struct hog){ .cpu = cpu, .nice = scene.hogs[k].nice };
+			hogs[n] = (struct hog){ .cpu = cpu, .nice = scene.hogs[k].nice, .group = scene.back };
 	pthread_barrier_init(&gate, NULL, 3 + n + scene.jobs);
 	for (i = 0; i < n; i++)
 		pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
@@ -1038,6 +1054,7 @@ int main(int argc, char **argv)
 		check_futex();
 		check_audio();
 		measure_forks();
+		measure_groups();
 	} else {
 		check_groups();
 		check_params();

@@ -107,7 +107,7 @@ static int binder_wait(int fd, void *reply, size_t size, int want_nice, int *bad
 	}
 }
 
-struct server { const char *dev; uint32_t flags; int cpu, nice, uid, rlimit_nice; pid_t pid; };
+struct server { const char *dev; uint32_t flags; int cpu, nice, uid, rlimit_nice, deadline; pid_t pid; };
 
 static int serve_ready;
 
@@ -136,6 +136,11 @@ static void *serve(void *arg)
 		setrlimit(RLIMIT_RTPRIO, &zero);
 		if (setgroups(0, NULL) || setgid(s->uid) || setuid(s->uid))
 			rc = -errno;
+	}
+	if (s->deadline) {
+		struct attr d = { .policy = 6 /* SCHED_DEADLINE */, .runtime = 2 * MS, .deadline = 10 * MS, .period = 10 * MS };
+
+		rc = rc ? rc : attr_set(&d) ? -errno : 0;
 	}
 	if (write(serve_ready, &rc, sizeof(rc)) != sizeof(rc) || rc)
 		_exit(1);
@@ -243,6 +248,8 @@ static void check_binder(void)
 	/* 19 é o que a libbinder manda quando o serviço não pede nada. */
 	struct server plain = { "/dev/binderfs/binder", 19, 1, 5 }, rt = { "/dev/binderfs/hwbinder", 19 | 0x800, 1, 5 };
 	struct server floor = { "/dev/binderfs/vndbinder", 0xff & -15, 1, 5 }, poor = { "/dev/binderfs/binder", 19 | 0x800, 1, 5, 1000, 20 };
+	/* Sem núcleo fixo, que essa política não aceita. */
+	struct server late = { "/dev/binderfs/hwbinder", 19, -1, 5, .deadline = 1 };
 	struct answer a = { 0 };
 	int fd, rc, bad, i;
 	void *map;
@@ -323,20 +330,35 @@ static void check_binder(void)
 	check_inherit("binder-respeita-o-limite-de-tempo-real", fd, SCHED_FIFO, 10, NICE(0), 5);
 	close(fd);
 	server_stop(&poor);
+
+	/* Trocar a política dela pede um mutex, e o Binder chama isso com um spinlock na mão. */
+	rc = server_start(&late);
+	fd = binder_open(late.dev, &map);
+	prio_set(SCHED_OTHER, -10);
+	for (i = bad = 0; i < 50 && !rc; i++) {
+		rc = call(fd, (struct ask){ 0 }, &a);
+		bad += a.during.policy != 6;
+	}
+	CHECK("binder-deixa-deadline-em-paz", !rc && !bad, "rc=%d, %d de %d chamadas com outra política", rc, bad, i);
+	prio_set(SCHED_OTHER, 0);
+	close(fd);
+	server_stop(&late);
 }
 
 /* ------------------------------------------------- medidas, com o relógio de instruções */
 
-/* A thread da interface chama um serviço a cada quadro, e o núcleo do serviço tem dono. */
+/*
+ * A thread da interface chama um serviço a cada quadro, e o núcleo do serviço tem dono. Como nas
+ * outras cenas, a fase muda a cada rodada: uma rodada só engana.
+ */
 static void measure_binder(void)
 {
-	enum { FRAMES = 240, CALLS = 3000 };
-	static long all[FRAMES];
+	enum { FRAMES = 60, CALLS = 3000 };
 	struct server s = { "/dev/binderfs/binder", 19, 6, 0 };
 	struct hog hogs[2] = { { .cpu = 6 }, { .cpu = 6 } };
+	long *all = calloc(rounds * FRAMES, sizeof(*all)), t, begin;
+	int i, r, fd, late = 0, best = FRAMES, worst = 0, total = rounds * FRAMES;
 	struct answer a;
-	long t, begin;
-	int i, fd, late = 0;
 	void *map;
 
 	mkdir("/dev/binderfs", 0755);
@@ -352,31 +374,45 @@ static void measure_binder(void)
 			call(fd, (struct ask){ 0 }, &a);
 		say("MEDE", i ? "binder-chamada-de-nice-10" : "binder-chamada-mesma-prioridade", "%.0f ns", (double)(now() - begin) / CALLS);
 	}
-	stop = 0;
-	pthread_barrier_init(&gate, NULL, 3);
-	for (i = 0; i < 2; i++)
-		pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
-	pthread_barrier_wait(&gate);
-	t = now();
-	for (i = 0; i < FRAMES; i++) {
-		until(t += 8333333);
-		work(1500000);
-		call(fd, (struct ask){ .work = 1000000 }, &a);
-		all[i] = now() - t;
-		late += all[i] > 8333333;
-		while (t + 8333333 < now())
-			t += 8333333;
+	for (r = 0; r < rounds; r++) {
+		int mine = 0;
+
+		usleep(60000 + r * 2700);
+		stop = 0;
+		pthread_barrier_init(&gate, NULL, 3);
+		for (i = 0; i < 2; i++)
+			pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
+		pthread_barrier_wait(&gate);
+		t = now();
+		for (i = 0; i < FRAMES; i++) {
+			long took;
+
+			until(t += 8333333);
+			work(1500000);
+			call(fd, (struct ask){ .work = 1000000 }, &a);
+			took = now() - t;
+			all[r * FRAMES + i] = took;
+			mine += took > 8333333;
+			while (t + 8333333 < now())
+				t += 8333333;
+		}
+		stop = 1;
+		for (i = 0; i < 2; i++)
+			pthread_join(hogs[i].id, NULL);
+		late += mine;
+		best = mine < best ? mine : best;
+		worst = mine > worst ? mine : worst;
 	}
-	stop = 1;
-	for (i = 0; i < 2; i++)
-		pthread_join(hogs[i].id, NULL);
 	server_stop(&s);
 	close(fd);
 	prio_set(SCHED_OTHER, 0);
-	qsort(all, FRAMES, sizeof(*all), by_value);
-	MEDE("quadro-com-binder-p50", "ms", all[FRAMES / 2] / 1e6);
-	MEDE("quadro-com-binder-p99", "ms", all[FRAMES * 99 / 100] / 1e6);
-	MEDE("quadro-com-binder-atrasados", "%", 100.0 * late / FRAMES);
+	qsort(all, total, sizeof(*all), by_value);
+	MEDE("quadro-com-binder-p50", "ms", all[total / 2] / 1e6);
+	MEDE("quadro-com-binder-p99", "ms", all[total * 99 / 100] / 1e6);
+	MEDE("quadro-com-binder-atrasados", "%", 100.0 * late / total);
+	MEDE("quadro-com-binder-melhor-rodada", "% de atrasados", 100.0 * best / FRAMES);
+	MEDE("quadro-com-binder-pior-rodada", "% de atrasados", 100.0 * worst / FRAMES);
+	free(all);
 }
 
 static uint32_t pi_lock;
@@ -471,6 +507,32 @@ static void check_audio(void)
 	for (i = 0; i < 4; i++)
 		pthread_join(hogs[i].id, NULL);
 	CHECK("audio-com-a-cpu-ocupada", !audio.missed, "%d de %d períodos perdidos, atraso de até %.0f us", audio.missed, audio.rounds, audio.worst / 1e3);
+}
+
+/*
+ * A mesma interface e o mesmo jogo da parte "politica", mas com os grupos de CPU do Android: quem
+ * desenha em top-app, quem ocupa em background. O peso é do grupo inteiro, então o nice da thread
+ * não vale contra o outro grupo. Primeiro com pesos iguais, como nasce no r8q, e depois com 5% para
+ * o fundo, como nos telefones do Google.
+ */
+static void measure_groups(void)
+{
+	static const struct scene scenes[] = {
+		{ .name = "interface-em-grupos", .period = 8333333, .ui = 1500000, .render = 2500000, .ui_nice = -10, .frames = 60, .hogs = { { 2, 0 } }, .front = "top-app", .back = "background" },
+		{ .name = "jogo-em-grupos", .period = 16666666, .ui = 6 * MS, .render = 4 * MS, .frames = 40, .jobs = 3, .job = 1000000, .hogs = { { 1, 0 } }, .front = "top-app", .back = "background" },
+	};
+	int i, k, ok;
+
+	mkdir("/dev/cpuctl", 0755);
+	ok = !mount("none", "/dev/cpuctl", "cgroup", 0, "cpu") && !mkdir("/dev/cpuctl/top-app", 0755) && !mkdir("/dev/cpuctl/background", 0755);
+	CHECK("grupos-de-cpu", ok && number("/dev/cpuctl/top-app/cpu.shares") == 1024 && number("/dev/cpuctl/background/cpu.shares") == 1024,
+	      "errno=%d, peso inicial %ld e %ld", errno, number("/dev/cpuctl/top-app/cpu.shares"), number("/dev/cpuctl/background/cpu.shares"));
+	for (k = 0; ok && k < 2; k++) {
+		if (k)
+			put("/dev/cpuctl/background/cpu.shares", "51");
+		for (i = 0; i < 2; i++)
+			run_scene(&scenes[i], 7, k ? "-fundo-5" : "");
+	}
 }
 
 static volatile int forking;
