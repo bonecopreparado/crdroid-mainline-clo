@@ -11,8 +11,8 @@ Os grupos de kernel, o que cada um mostrou na VM e o que foi recusado estão em 
 | `reference` | A série `base`, sem nenhum grupo opcional | É o controle de toda comparação |
 | `daily` | Hoje, o mesmo que `reference` | Vazio de propósito: só entra o que ganhar uma medida, com consumo e estabilidade |
 | `performance` | `shader-cache` e `power-hints` | Experimento, `não testado` no aparelho. Os grupos de kernel entram aqui quando ganharem |
-| `extreme-burst` | O anterior mais `sched-bore`, `cpu-rampup`, `cpufreq-fast`, `binder-prio`, `sched-proxy`, `cpu-shares` e `gpu-fuse4` | Candidato a **pico**. Gasta mais em carga leve |
-| `extreme-sustained` | `performance` mais `sched-bore`, `cpufreq-fast`, `binder-prio`, `sched-proxy`, `cpu-shares`, `gpu-fuse4`, `gpu-acd` e `gpu-bandwidth` | Candidato a **sessão longa**. Sem a rampa de CPU, que esquenta |
+| `extreme-burst` | O anterior mais `sched-bore`, `cpu-rampup`, `cpufreq-fast`, `binder-prio`, `sched-proxy`, `cpu-shares`, `rust-inline` e `gpu-fuse4` | Candidato a **pico**. Gasta mais em carga leve |
+| `extreme-sustained` | `performance` mais `sched-bore`, `cpufreq-fast`, `binder-prio`, `sched-proxy`, `cpu-shares`, `rust-inline`, `gpu-fuse4`, `gpu-acd` e `gpu-bandwidth` | Candidato a **sessão longa**. Sem a rampa de CPU, que esquenta |
 | `oc-lab` | `gpu-fuse4`, `gpu-acd` e `gpu-turbo` | [Laboratório](OC-R8Q.md#laboratório-670-mhz-em-chip-de-587), uma unidade por vez |
 
 Os dois `extreme` foram escolhidos pela simulação. Consumo e calor maiores são aceitos neles e entram no relatório como custo. As proteções do aparelho continuam iguais em todos. Para montar um:
@@ -284,6 +284,7 @@ tools/bench.py ~/r8q-relatorio/medidas.csv --candidate extreme-sustained --goal 
 | `sched-bore` | pendente | pendente | pendente, com câmera gravando |
 | `binder-prio` | pendente | pendente | pendente, com a cortina e a troca de apps |
 | `sched-proxy` e `cpu-shares`, juntos | pendente | pendente | pendente, com apps atualizando e de olho no pior quadro |
+| `rust-inline` | pendente | pendente | pendente, com a cortina |
 | `cpu-rampup` | pendente | não é o alvo | pendente, com consumo |
 | `gpu-bandwidth` | não é o alvo | pendente | não é o alvo |
 | `gpu-acd` | pendente | pendente | pendente |

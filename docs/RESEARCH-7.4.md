@@ -13,7 +13,7 @@ Nada aqui foi medido em telefone. Os números vêm de uma máquina virtual que m
 | `sched-bore` | BORE 7.0.6 do autor | candidato a pico e a sessão longa | contra uma thread ocupada **do próprio app**, quadros de jogo atrasados caem de 79 para 5%. Contra outro grupo, não ajuda |
 | `cpu-rampup` | próprio | candidato a pico | a CPU ocupada chega ao topo em 29 ms, não em 122 |
 | `binder-prio` | do Android, com correções próprias | candidato a pico e a sessão longa | o serviço chamado pela interface deixa de disputar como qualquer um: quadros atrasados caem de 21,6 para 0,4% |
-| `rust-inline` | recurso do 7.4, com a regra do Kconfig corrigida | candidato, **fora dos perfis** até rodar com KASAN | uma chamada do Binder gasta 6,5% menos instruções |
+| `rust-inline` | recurso do 7.4, com a regra do Kconfig corrigida | candidato a pico e a sessão longa | uma chamada do Binder gasta 6,5% menos instruções |
 | `cpufreq-fast` | próprio | candidato a pico e a sessão longa | tira três threads de tempo real do caminho. Não muda latência |
 | `zram-lz4` | 17 patches do CachyOS | **fora dos perfis** | o custo por página não muda, e a espera de quem lê cai 4 a 10% |
 | `mglru-fg` | 22 patches do CachyOS | **em observação** | mexe em 22 arquivos da memória e não mostrou ganho em oito sequências de apps |
@@ -158,6 +158,7 @@ A cena foi feita para provocar: interface a 120 Hz que pede um mutex por quadro,
 | P99 do quadro | 11,7 ms | 10,7 ms | 137 ms | **11,2 ms** |
 | Maior espera pelo mutex | 12,0 ms | 7,0 ms | **203 ms** | **13,5 ms** |
 
+- Não é coisa do BORE. Com o EEVDF e o fundo em 5%, a maior espera cai de 80 para 5,7 ms, e os atrasados de 6,9 para 0,4%.
 - Por isso o `cpu-shares` agora exige o `sched-proxy`, e os dois entram juntos nos perfis.
 - Não vale para trava de leitura e escrita, como a da memória de um processo, nem para dono que dorme esperando disco.
 - No Android 17 só processos inteiros mudam de grupo. As threads do app da frente ficam todas no dele, então o risco é entre processos.

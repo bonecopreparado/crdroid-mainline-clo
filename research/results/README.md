@@ -24,9 +24,9 @@ Tudo daqui saiu de uma máquina virtual em 2027-01-01. **Nada é desempenho de t
 | `thinlto` | 2 | sim | 0 avisos | 99 de 99 | 18 de 18 | - | Aparelho: ninguém mediu ganho, e custa 1 MiB da folga de boot |
 | `cpu-low-opps` | 2 | sim | DTB | - | 18 de 18 | - | Aparelho: a tensão desses pontos. Só muda o DTB, que o boot na VM não usa, e o perfil de consumo. Pelos números do LineageOS não compensa |
 | `binder-prio` | 2 | sim | 0 avisos | 99 de 99 | 29 de 29 | - | Aparelho: cortina e troca de apps |
-| `sched-proxy` | 1 | sim | 0 avisos, com a série inteira | - | - | - | A rodada do grupo sozinho. Na série inteira ele passa em tudo. No aparelho: a interface espera mutex do kernel? |
+| `sched-proxy` | 1 | sim | 0 avisos | 99 de 99 | 26 de 26 | 14 de 14 | Aparelho: a interface espera mutex do kernel? |
 | `cpu-shares` | 1 | sim | não se aplica | - | - | - | Aparelho, com apps atualizando e de olho no pior quadro. Só muda o `init` da ROM: a VM aplicou os mesmos pesos à mão |
-| `rust-inline` | 2 | sim | 0 avisos, com a série inteira | - | - | - | KASAN, e a rodada do grupo sozinho. Na série inteira, com o Clang da ROM, passa |
+| `rust-inline` | 2 | sim | 0 avisos, com a série inteira | - | - | - | A rodada do grupo sozinho. Na série inteira, com o Clang da ROM, passa, também com KASAN. Depois, aparelho |
 | `afdo-collect` | 1 | sim | configuração e objetos do ETM e do escalonador | - | - | - | Aparelho de laboratório com o ETM destrancado. Sem ele não há o que gravar, então a imagem inteira não foi compilada |
 
 A série inteira junta passa em 99 de 99, 47 de 47 e 14 de 14. Com KASAN, lockdep e kmemleak, em 99 de 99, 39 de 39 e 9 de 9, sem nenhum relatório além dos que o teste provoca.

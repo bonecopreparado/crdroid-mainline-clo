@@ -9,6 +9,12 @@ O que cada grupo de kernel muda em reference.config, por scripts/diffconfig.
  HZ_1000 n -> y
  HZ_300 y -> n
 
+== sched-proxy
+ SCHED_PROXY_EXEC n -> y
+
+== rust-inline
+ RUST_INLINE_HELPERS n -> y
+
 == thinlto
  LTO_CLANG_THIN n -> y
  LTO_NONE y -> n

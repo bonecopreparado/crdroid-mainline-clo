@@ -93,7 +93,7 @@ clang -O2 -fstack-protector-strong -fsanitize=shadow-call-stack -fsanitize=kcfi 
 ld.lld -EL -maarch64elf -z norelro -mllvm -import-instr-limit=5 -r -o vmlinux.o -T .tmp_initcalls.lds --whole-archive vmlinux.a
 ```
 
-Nenhuma opção de processador além do `-march` que o próprio kernel escolhe. Com **todos** os grupos ligados junto com o ThinLTO, o pior caso, a folga antes do DTB ainda é de 2.981.888 bytes.
+Nenhuma opção de processador além do `-march` que o próprio kernel escolhe. Com **todos** os grupos ligados junto com o ThinLTO, o pior caso, a folga antes do DTB ainda é de 2.981.888 bytes, também com o Clang da ROM.
 
 ### Com o Clang da ROM
 
