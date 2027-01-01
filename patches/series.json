@@ -49,6 +49,10 @@
     "cpufreq-fast": {
       "about": "Otimização própria: troca a frequência da CPU sem acordar uma thread de tempo real.",
       "kernel": true
+    },
+    "zram-lz4": {
+      "about": "Série zram do CachyOS. Ler da zram deixa de esperar quem está comprimindo.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -343,6 +347,261 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Os votos de DDR e L3 no fim batem com a tabela do DTB. As três threads sugov somem, e o tempo de thread por troca cai de 5,5 µs para menos de 0,01. A subida até o topo fica igual, 122 ms, na mediana de oito. No aparelho: confira se cpuinfo_cur_freq acompanha o pedido, com tools/soc_map.py.",
           "revert": "Cada troca volta a acordar uma thread sugov.",
           "sha256": "522abee60162b7df2bee426887fa45cd08c18989624a5a47d395bd343ddf4f05"
+        },
+        {
+          "file": "0019-zram-prefix-backends-printk-s.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "617b472b315e9176fc813957de5b672a520437a1"
+            ]
+          },
+          "why": "Só mensagens de log. Abre a série de Sergey Senozhatsky, e os seguintes foram escritos sobre ela.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "80eb38bcd69df5443b5a79cf91429417561858914659a7cef0d43203c38db311"
+        },
+        {
+          "file": "0020-zram-remove-debugfs-entry-on-init-failure.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "d6e6dc67268c73242efb97dce35d68cbab40af1b"
+            ]
+          },
+          "why": "Conserta um vazamento quando o zram falha ao iniciar.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "f94cb3424f0a27614bcc74563bef2c7e0a916333b4e472c19b2236cb5e6ef695"
+        },
+        {
+          "file": "0021-zram-reset-writeback-state-in-zram_reset_device.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "1a9a1c3af30dadaebf5b0225d8e4c65db7861214"
+            ]
+          },
+          "why": "Limpa o estado do writeback ao reiniciar o dispositivo. O r8q não usa writeback.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "46c0304ce8791582561b3350eae57d68fcde1007494e13e2ef5165009637e564"
+        },
+        {
+          "file": "0022-zram-move-mark_slot_accessed-under-existing-slot-loc.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "7b9eef800940a5b1aa69ab850c6e0b488802dadb"
+            ]
+          },
+          "why": "Toda leitura e toda escrita pegavam a trava da página duas vezes, a segunda só para anotar a hora do acesso. Vale para o LZ4 do r8q.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Volta a segunda trava em cada acesso.",
+          "sha256": "f302caf2fb19c40b84a40e51b3b90b1cca3b0cd01f74b9967e9eb8caa90ca796"
+        },
+        {
+          "file": "0023-zram-remove-stale-WARN_ON-from-zram_read_page.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "7bf5ed4513f93ac7c05fb08cd3c08dae41931681"
+            ]
+          },
+          "why": "Tira um aviso que não vale mais. Sem ele o CFI e o panic_on_oops não ganham nem perdem nada.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "3d80b65622ba58f0fc76792a4fbd4ed11ed57e0d29d2f5bf63576a2354f3b56f"
+        },
+        {
+          "file": "0024-zram-zstd-do-not-allocate-empty-C-D-dictionaries.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "0d4df8ba512e1b756da9722ce599cf20d73caaf7"
+            ]
+          },
+          "why": "Economiza memória no zstd sem dicionário. O r8q usa LZ4, então aqui só mantém a série inteira.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "506b908aca27a483565a08d07a069500dea36d9bac3c184b800e3b5ca2b4c79a"
+        },
+        {
+          "file": "0025-zram-lz4hc-pre-initialize-dictionary-stream-in-setup.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "21b0b9b299ea15d82d5992560fa1a9c89d74ffe1"
+            ]
+          },
+          "why": "Prepara o dicionário do LZ4HC uma vez só. O r8q usa LZ4 sem dicionário.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "3792a7fcb11216a7aa61f68d0964c595c9cf8b00df2403fb2da43d4e3c3da09e"
+        },
+        {
+          "file": "0026-zram-lz4-use-LZ4_decompress_safe_usingDict.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "080baf4097fc876fac0cdf315578e8c71716f944"
+            ]
+          },
+          "why": "O LZ4 deixa de guardar um estado de leitura por CPU. Com isso duas leituras podem correr juntas, que é o que os patches seguintes aproveitam.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "O LZ4 volta a precisar de estado por CPU para ler.",
+          "sha256": "8f85b7a950b5fb27082e5c15f1fcb0dbca35a643259c288a1c06660a5a0ed6f0"
+        },
+        {
+          "file": "0027-zram-lz4hc-use-LZ4_decompress_safe_usingDict.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "0c718928b646d711f7f795371dde25d0eafa65f1"
+            ]
+          },
+          "why": "O mesmo do anterior, para o LZ4HC. O r8q não usa.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "b8830911a66991b0c346a0a97487ca713b4dde614bb462621215585d3bbff43c"
+        },
+        {
+          "file": "0028-zram-zstd-do-not-use-kvzalloc-for-zstd-allocations.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "1d6f9adafd0401753de709f62445d45be4bdb60b"
+            ]
+          },
+          "why": "Memória do zstd com dicionário. O r8q não usa.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "0d9590ff3a5e2deaa00ef694b0ba76d6333d1f5fbc84b1afb0de4935ebfd20be"
+        },
+        {
+          "file": "0029-zram-split-zcomp-into-separate-R-W-streams.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "e2f9eba1f037cf52083d803f5ee608ef7ebef99b"
+            ]
+          },
+          "why": "É o centro da série. Ler e escrever dividiam o mesmo estado por CPU, com um mutex. Se o kswapd fosse interrompido no meio de uma compressão, a interface que precisasse de uma página ficava parada até ele voltar a rodar.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "A leitura volta a esperar a compressão da mesma CPU.",
+          "sha256": "e6f903893fcea64b3d59fe76f2ff9bbc3cf2d87c857567449badf5486f7ac65d"
+        },
+        {
+          "file": "0030-zram-introduce-shared-decompression-streams.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "0187bd1f530d9bf4a524928568b5fe3ea61d267f"
+            ]
+          },
+          "why": "Leituras em LZ4 deixam de esperar umas pelas outras.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Voltam a esperar.",
+          "sha256": "4227011986991b3580084b0d32e9d9e4a600f599e7bb564a5ca9eb19358c2eeb"
+        },
+        {
+          "file": "0031-zram-allocate-bounce-buffer-for-spanning-objects.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "f7a0cdd673511c3d5e12e5e29112839247de94cf"
+            ]
+          },
+          "why": "Uma página comprimida que atravessa duas páginas físicas ainda pedia o estado só para ela. Agora usa um buffer próprio. O autor da medição viu esse caso em 23% das leituras em um Android com lzo-rle.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Essas leituras voltam a disputar o estado da CPU.",
+          "sha256": "d5e4b2683933af6897f03c4d4226bf030de464449bed5b914ae492fe88ece2dc"
+        },
+        {
+          "file": "0032-zram-borrow-idle-decompression-streams-in-exclusive-.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "fce02b4c997852a9a4784787f766172f45d6e4b4"
+            ]
+          },
+          "why": "Divide o estado entre CPUs para zstd e deflate. O LZ4 já não precisa dele depois do anterior.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "9a5b345072014267347cb9875e7873b35d16a52f0d400e51feb6380e1da68d5d"
+        },
+        {
+          "file": "0033-zram-use-a-singleton-compression-context-for-recompr.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "9006b04bb4b08c39253c1f1a86fa54083fe4b9c0"
+            ]
+          },
+          "why": "Um só contexto para recompressão. O r8q não recomprime.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "a9b62ec122b530049ab15b8a39da125d16d924e44652388c882f95b4dfad39bd"
+        },
+        {
+          "file": "0034-zram-fix-quadratic-writeback-bitmap-search.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "5e8e0159573c51cc2c627fc2e8a70ad401b05d13"
+            ]
+          },
+          "why": "Busca mais rápida no mapa do writeback. O r8q não usa writeback.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "906091fbcbbdd425ce7509d47eabf0478a82d7dada35e9b32a123f7a360231c0"
+        },
+        {
+          "file": "0035-zram-lz4-lz4hc-accept-dictionaries-of-more-than-64-K.patch",
+          "group": "zram-lz4",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "0fb9866775a94ffe7944428d3c55e35e4d75ea02"
+            ]
+          },
+          "why": "Dicionários maiores que 64 KiB. O r8q não usa dicionário.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Cada página foi conferida sob pressão, também com KASAN: nenhuma trocada. O custo por página não muda. Ler 16 páginas enquanto outra tarefa comprime no mesmo núcleo leva 4% menos na mediana e 10% menos no P95. No aparelho: abra dez apps, volte a cada um e compare com tools/measure.py --scenario app-start.",
+          "revert": "Nada muda no r8q.",
+          "sha256": "d3715e540bda7b914a298033428776f4dbef3f09259c4c6ccfad2436668fbfad"
         }
       ]
     },
