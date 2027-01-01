@@ -191,6 +191,13 @@ class Measure(unittest.TestCase):
         self.assertEqual((code, self.after["nodes"][DISK]), (2, "bfq"))
         self.assertIn("precisa de shell root", out)
 
+    def test_escolha_marcada(self):
+        """Há arquivos que listam todas as escolhas e marcam a atual, com colchetes ou parênteses."""
+        device = measure.Device.__new__(measure.Device)
+        for text, want in (("none [mq-deadline] kyber", "mq-deadline"), ("(full) lazy ", "full"), ("full (lazy) ", "lazy"), ("51\n51\n51", "51"), ("Y", "1")):
+            device.shell = lambda *_, answer=text: answer
+            self.assertEqual(device.get("preempt"), want)
+
     def test_condicoes_do_par(self):
         code, out = self.run_tool("--pairs", "1", "--repeat", "1", "--cooling", "ventoinha", small=True)
         self.assertEqual(code, 0, out)

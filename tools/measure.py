@@ -23,6 +23,8 @@ Opções do sistema (--option), com o valor ligado e o desligado:
   cpu-shares      51 e 1024: 5% ou peso igual para os grupos de trabalho de fundo. Vale em
                   qualquer build. O grupo cpu-shares só deixa ligado desde o boot
   cpu-pelt        2 e 1: meia-vida de 16 ms na medida de carga. Pede o grupo sched-pelt
+  preempt         lazy e full: uma thread normal só sai da CPU ao voltar do kernel. Vale em
+                  qualquer build userdebug
   sched-bore      1 e 0: penalidade do BORE. Pede o grupo sched-bore. Desligado não é o EEVDF puro
   io-scheduler    kyber e mq-deadline, no sda
   window-blur     0 e 1 em disable_window_blurs: o desfoque atrás das janelas. Pede uma
@@ -70,6 +72,7 @@ OPTIONS = {
     "cpu-rampup": (RAMPUP, "16000", "0"),
     "cpu-shares": (SHARES, "51", "1024"),
     "cpu-pelt": ("/proc/sys/kernel/sched_pelt_multiplier", "2", "1"),
+    "preempt": ("/sys/kernel/debug/sched/preempt", "lazy", "full"),
     "sched-bore": ("/proc/sys/kernel/sched_bore", "1", "0"),
     "io-scheduler": ("/sys/block/sda/queue/scheduler", "kyber", "mq-deadline"),
     "window-blur": ("disable_window_blurs", "0", "1"),
@@ -107,7 +110,7 @@ class Device(Adb):
             return self.prop(name)
         place = OPTIONS[name][0]
         text = self.shell(f"cat {place}" if place.startswith("/") else f"settings get global {place}").strip()
-        chosen = re.search(r"\[([\w-]+)\]", text)  # o disco lista todos: none [mq-deadline] kyber
+        chosen = re.search(r"[\[(]([\w-]+)[\])]", text)  # alguns listam todos: none [mq-deadline] kyber, ou (full) lazy
         if chosen:
             return chosen.group(1)
         values = {{"Y": "1", "N": "0"}.get(v, v) for v in text.split("\n")}  # o kernel mostra 1 e 0 como Y e N

@@ -119,6 +119,15 @@ class Sampler(unittest.TestCase):
         self.assertEqual(self.text("/sys/module/msm/parameters/bw_boost"), "N")
         self.assertIn("cpu-rampup 0 16000", lines["O"])
 
+    def test_volta_a_escolha_marcada(self):
+        mode = self.root / "sys/kernel/debug/sched/preempt"
+        mode.parent.mkdir(parents=True, exist_ok=True)
+        mode.write_text("(full) lazy \n")
+        code, lines, out = self.finish(self.start("--seconds", 1, "--set", "preempt=lazy"))
+        self.assertEqual(code, 0, out)
+        self.assertIn("preempt full lazy", lines["O"])
+        self.assertEqual(self.text("/sys/kernel/debug/sched/preempt"), "full")
+
     def test_volta_tambem_quando_interrompido(self):
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             with self.subTest(sig):

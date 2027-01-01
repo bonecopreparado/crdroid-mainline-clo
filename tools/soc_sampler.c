@@ -77,6 +77,7 @@ static const struct { const char *name, *paths[3]; } tunables[] = {
 	{ "cpu-rampup", { CPU(0) "schedutil/rampup_us", CPU(4) "schedutil/rampup_us", CPU(7) "schedutil/rampup_us" } },
 	{ "cpu-shares", { "/dev/cpuctl/background/cpu.shares", "/dev/cpuctl/system-background/cpu.shares", "/dev/cpuctl/dex2oat/cpu.shares" } },
 	{ "cpu-pelt", { "/proc/sys/kernel/sched_pelt_multiplier" } },
+	{ "preempt", { "/sys/kernel/debug/sched/preempt" } },
 	{ "sched-bore", { "/proc/sys/kernel/sched_bore" } },
 	{ "gpu-load-limit", { "/sys/module/governor_adreno_tz/parameters/busy_percent_max" } },
 	{ "gpu-bw-boost", { "/sys/module/msm/parameters/bw_boost" } },
@@ -384,15 +385,15 @@ static int write_text(const char *path, const char *text)
 	return ok ? 0 : -1;
 }
 
-/* O escalonador do disco lista todos e marca o atual: "none [mq-deadline] kyber". */
+/* Alguns listam todas as escolhas e marcam a atual: "none [mq-deadline] kyber" ou "(full) lazy". */
 static int read_option(const char *path, char *value, size_t size)
 {
 	char text[256], *a, *b;
 
 	if (slurp(path, text, sizeof(text)) < 0)
 		return -1;
-	a = strchr(text, '[');
-	b = a ? strchr(a, ']') : NULL;
+	a = strpbrk(text, "[(");
+	b = a ? strchr(a, *a == '[' ? ']' : ')') : NULL;
 	if (b) {
 		*b = 0;
 		a++;
