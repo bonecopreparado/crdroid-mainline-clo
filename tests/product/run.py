@@ -290,6 +290,8 @@ def main():
             check(values.get(name) == value, f"{name}={values.get(name)}", f"esperado {value}")
         size = len(values["BOARD_KERNEL_CMDLINE"])
         check(size < 512, f"a cmdline tem {size} caracteres, menos de 512")
+        used = (ROOT / "research" / "cmdline.txt").read_text().split()
+        check(values["BOARD_KERNEL_CMDLINE"].split() == used, "a cmdline é a de research/cmdline.txt, que os testes em VM usam")
         lost = missing_copies(ws, values["PRODUCT_COPY_FILES"])
         check(not lost, "os arquivos copiados existem", ", ".join(lost[:5]))
         copies = values["PRODUCT_COPY_FILES"]

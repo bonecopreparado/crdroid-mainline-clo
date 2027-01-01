@@ -236,7 +236,7 @@ machine() {
     # O DTB não depende da configuração, e o teste da CPU tira dele as tabelas do r8q.
     compile "$out" Image modules "$DTB"
     # Os testes compilam módulos próprios e precisam do mesmo Clang.
-    python3 -B "$KIT/tests/vm/run_vm.py" --kernel-out "$out" --log "$out/vm.log" --json "$out/vm.json"
+    python3 -B "$KIT/tests/vm/run_vm.py" --kernel-out "$out" --cmdline "$(<"$KIT/research/cmdline.txt")" --log "$out/vm.log" --json "$out/vm.json"
 }
 
 stage_vm() {

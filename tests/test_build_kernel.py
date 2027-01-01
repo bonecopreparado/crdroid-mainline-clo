@@ -57,9 +57,10 @@ class BuildKernel(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.top = Path(tmp.name).resolve()
         self.kit, self.ws, self.log, fakes = self.top / "kit", self.top / "ws", self.top / "log", self.top / "bin"
-        for d in (self.kit / "tools", self.kit / "manifests/lock", self.kit / "tests/gpu_governor", self.kit / "tests/vm", fakes):
+        for d in (self.kit / "tools", self.kit / "manifests/lock", self.kit / "tests/gpu_governor", self.kit / "tests/vm", self.kit / "research", fakes):
             d.mkdir(parents=True)
         shutil.copy(ROOT / "tools/build_kernel.sh", self.kit / "tools")
+        shutil.copy(ROOT / "research/cmdline.txt", self.kit / "research")
         for name in ("tools/patches", "tools/kernel_config", "tools/gpu_opp", "tools/kernel_report", "tests/vm/run_vm", "tests/vm/run_cpu", "tests/vm/run_mem"):
             (self.kit / f"{name}.py").write_text(STUB)
         (self.kit / "tests/gpu_governor/run.sh").write_text('echo "gpu_governor $1" >>"$LOG"\n')
@@ -147,7 +148,7 @@ class BuildKernel(unittest.TestCase):
         text = "\n".join(log)
         self.assertIn(f"kernel_config generate --workspace {self.ws} --out {main}-vm", text)
         self.assertIn(f"--extra {self.kit}/tests/vm/vm.config --extra {self.kit}/tests/vm/debug.config", text)
-        self.assertIn(f"run_vm --kernel-out {main}-vm", text)
+        self.assertIn(f"run_vm --kernel-out {main}-vm --cmdline androidboot.", text)
         self.assertIn(f"run_cpu --kernel-out {main}-vm", text)
         self.assertIn(f"run_mem --kernel-out {main}-vm", text)
         self.assertIn(f"run_mem --kernel-out {main}-debug --part integridade", text)
