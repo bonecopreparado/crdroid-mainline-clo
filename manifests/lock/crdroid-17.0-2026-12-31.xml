@@ -415,9 +415,7 @@
   <project name="kernel/prebuilts/6.18/x86-64" path="kernel/prebuilts/6.18/x86_64" remote="aosp" groups="pdk" clone-depth="1" revision="refs/tags/android-17.0.0_r1" />
   <project name="kernel/prebuilts/6.6/arm64" remote="aosp" groups="pdk" clone-depth="1" revision="refs/tags/android-17.0.0_r1" />
   <project name="kernel/prebuilts/6.6/x86-64" path="kernel/prebuilts/6.6/x86_64" remote="aosp" groups="pdk" clone-depth="1" revision="refs/tags/android-17.0.0_r1" />
-  <project name="kernel/prebuilts/build-tools" path="prebuilts/kernel-build-tools" remote="aosp" revision="main-kernel-2025" clone-depth="1">
-    <!-- NÃO CONGELADO: o servidor não respondeu -->
-  </project>
+  <project name="kernel/prebuilts/build-tools" path="prebuilts/kernel-build-tools" remote="aosp" revision="811c6e2938d53b3c318d7635b03931601a68c765" upstream="refs/heads/main-kernel-2025" clone-depth="1" />
   <project name="kernel/prebuilts/common-modules/trusty/6.12/arm64" remote="aosp" groups="pdk" clone-depth="1" revision="refs/tags/android-17.0.0_r1" />
   <project name="kernel/prebuilts/common-modules/trusty/6.6/arm64" remote="aosp" groups="pdk" clone-depth="1" revision="refs/tags/android-17.0.0_r1" />
   <project name="kernel/prebuilts/common-modules/virtual-device/6.1/arm64" remote="aosp" groups="pdk" clone-depth="1" revision="refs/tags/android-17.0.0_r1" />
