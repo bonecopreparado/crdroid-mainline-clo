@@ -35,6 +35,7 @@ kernel perl perl perl perl scripts do kernel
 kernel cpio cpio cpio cpio cabeçalhos dentro do kernel
 kernel h:gelf.h libelf-dev elfutils-libelf-devel libelf módulos
 kernel h:elfutils/libdw.h libdw-dev elfutils-devel libelf versão dos símbolos (gendwarfksyms)
+kernel h:zlib.h zlib1g-dev zlib-devel zlib versão dos símbolos (gendwarfksyms)
 kernel h:openssl/evp.h libssl-dev openssl-devel openssl assinatura e certificados
 kernel clang clang clang clang compilador, se não usar os prebuilts da ROM
 kernel ld.lld lld lld lld ligador, idem
@@ -55,6 +56,16 @@ rom make make make make build do kernel
 rom cc gcc gcc gcc bibliotecas do host
 rom flex flex flex flex build do kernel
 rom bison bison bison bison build do kernel
+rom bc bc bc bc build do kernel
+rom perl perl perl perl build do kernel
+rom cpio cpio cpio cpio build do kernel
+rom h:zlib.h zlib1g-dev zlib-devel zlib build do kernel
+rom h:gelf.h libelf-dev elfutils-libelf-devel libelf build do kernel
+rom h:elfutils/libdw.h libdw-dev elfutils-devel libelf build do kernel
+rom h:openssl/evp.h libssl-dev openssl-devel openssl build do kernel
+rom ninja ninja-build ninja-build ninja driver da GPU (Mesa)
+rom pkg-config pkg-config pkgconf pkgconf driver da GPU (Mesa)
+rom mako-render python3-mako python3-mako python-mako driver da GPU (Mesa)
 aparelho adb adb android-tools android-tools medições e logs
 aparelho aarch64-linux-gnu-gcc gcc-aarch64-linux-gnu gcc-aarch64-linux-gnu aarch64-linux-gnu-gcc coletores nativos
 publicar gh gh gh github-cli repositório e PR

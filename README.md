@@ -75,7 +75,7 @@ O [guia](docs/COMPILAR-NA-MINHA-MAQUINA.md) tem o resto: candidatos, VM, KASAN e
 Precisa de Linux x86-64, 64 GB de RAM, 400 GB livres e acesso ao `android.googlesource.com`:
 
 ```bash
-sudo apt-get install repo git git-lfs python3 curl zip unzip m4 make gcc flex bison
+sudo apt-get install repo git git-lfs python3 curl zip unzip m4 make gcc flex bison bc perl cpio zlib1g-dev libelf-dev libdw-dev libssl-dev ninja-build pkg-config python3-mako python3-yaml
 ```
 
 ```bash
