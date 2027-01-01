@@ -1,0 +1,349 @@
+From d98a483996e53a74d37c41fda3968c5007d7131d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 22:40:05 +0000
+Subject: [PATCH 26/30] r8q: Add a check of the GPU for the lab
+
+A GPU clock that is too high gives wrong results long before the GPU hangs,
+and a benchmark does not notice. This program renders and calculates with
+integers only, so there is one right result, and compares all of it with
+what the CPU calculated.
+
+Nothing in the ROM uses it. "m r8q-gpu-check" builds it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ gpu_check/Android.bp  |  17 +++
+ gpu_check/gpu_check.c | 300 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 317 insertions(+)
+ create mode 100644 gpu_check/Android.bp
+ create mode 100644 gpu_check/gpu_check.c
+
+diff --git a/gpu_check/Android.bp b/gpu_check/Android.bp
+new file mode 100644
+index 0000000..f1c7ccb
+--- /dev/null
++++ b/gpu_check/Android.bp
+@@ -0,0 +1,17 @@
++//
++// SPDX-License-Identifier: Apache-2.0
++//
++
++// Not part of the ROM. Build it with "m r8q-gpu-check" and push it by hand.
++cc_binary {
++    name: "r8q-gpu-check",
++    srcs: ["gpu_check.c"],
++    cflags: [
++        "-Wall",
++        "-Werror",
++    ],
++    shared_libs: [
++        "libEGL",
++        "libGLESv3",
++    ],
++}
+diff --git a/gpu_check/gpu_check.c b/gpu_check/gpu_check.c
+new file mode 100644
+index 0000000..fd6b238
+--- /dev/null
++++ b/gpu_check/gpu_check.c
+@@ -0,0 +1,300 @@
++/*
++ * SPDX-License-Identifier: Apache-2.0
++ *
++ * Checks that the GPU calculates correctly. A clock that is too high shows up
++ * here before it shows up as a hang: one wrong bit fails the test.
++ *
++ *     r8q-gpu-check [seconds]
++ *
++ * Three jobs, all with integers, so there is exactly one right result and the
++ * CPU knows it:
++ *   compute  hashes a buffer with reads from far away, for ALUs and caches
++ *   blend    feeds each rendered image into the next, for the texture path
++ *   mesh     draws thousands of small quads, for binning, GMEM and varyings
++ *
++ * Prints one line per second with the number of rounds. Exit code: 0 right,
++ * 4 wrong result, 2 the GPU or the driver gave up, 1 cannot run here.
++ */
++#include <EGL/egl.h>
++#include <GLES3/gl31.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++
++#define WORDS 262144u  /* 1 MiB per buffer */
++#define PASSES 8u
++#define SIZE 1024u
++#define GRID 128u
++
++#define HASH "uint mix32(uint x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); }\n"
++
++static const char *const COMPUTE =
++	"#version 310 es\nlayout(local_size_x = 64) in;\n"
++	"layout(std430, binding = 0) readonly buffer A { uint a[]; };\nlayout(std430, binding = 1) writeonly buffer B { uint b[]; };\n"
++	"uniform uint pass;\n" HASH
++	"void main() {\n uint i = gl_GlobalInvocationID.x, x = a[i];\n"
++	" for (uint r = 0u; r < 32u; r++) x = mix32(x + a[(i * 2654435761u + r * 40503u + pass) & 262143u]);\n b[i] = x;\n}\n";
++
++static const char *const FULL =
++	"#version 310 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }\n";
++
++static const char *const BLEND =
++	"#version 310 es\nprecision highp float; precision highp int; precision highp usampler2D;\n"
++	"uniform usampler2D previous; uniform uint pass; layout(location = 0) out uvec4 color;\n" HASH
++	"void main() {\n ivec2 p = ivec2(gl_FragCoord.xy); uvec4 v = texelFetch(previous, p, 0);\n"
++	" uvec4 w = texelFetch(previous, (p * 7 + ivec2(int(pass) * 13, 5)) & 1023, 0);\n"
++	" for (uint r = 0u; r < 8u; r++) { v.x = mix32(v.x + w.y + r); v.y = mix32(v.y ^ w.x); v.z = mix32(v.z + v.x); v.w = mix32(v.w ^ v.y); }\n color = v;\n}\n";
++
++/* Every quad covers whole pixels and has its own color, sent as a flat varying. */
++static const char *const MESH =
++	"#version 310 es\nuniform uint pass; flat out uvec4 tint;\n" HASH
++	"void main() {\n uint q = uint(gl_InstanceID); uvec2 c = uvec2(q % 128u, q / 128u) + uvec2(gl_VertexID & 1, gl_VertexID >> 1);\n"
++	" gl_Position = vec4(vec2(c) / 64.0 - 1.0, 0.0, 1.0);\n uint h = mix32(q + pass * 65537u); tint = uvec4(h, mix32(h), mix32(h + 1u), mix32(h + 2u));\n}\n";
++
++static const char *const TINT =
++	"#version 310 es\nprecision highp float; precision highp int;\nflat in uvec4 tint; layout(location = 0) out uvec4 color;\n" HASH
++	"void main() { uvec2 p = uvec2(gl_FragCoord.xy); uint m = mix32(p.x * 4099u + p.y); color = tint ^ uvec4(m, m + 1u, m + 2u, m + 3u); }\n";
++
++static uint32_t mix32(uint32_t x)
++{
++	x ^= x >> 16;
++	x *= 0x7feb352du;
++	x ^= x >> 15;
++	x *= 0x846ca68bu;
++	return x ^ (x >> 16);
++}
++
++static void quit(int code, const char *what)
++{
++	printf("%s: %s (egl %#x, gl %#x)\n", code == 1 ? "CANNOT RUN" : "GAVE UP", what, eglGetError(), eglGetCurrentContext() ? glGetError() : 0);
++	exit(code);
++}
++
++static GLuint shader(GLenum kind, const char *text)
++{
++	GLuint s = glCreateShader(kind);
++	char log[1024] = "";
++	GLint ok = 0;
++
++	glShaderSource(s, 1, &text, NULL);
++	glCompileShader(s);
++	glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
++	if (!ok) {
++		glGetShaderInfoLog(s, sizeof(log), NULL, log);
++		quit(1, log);
++	}
++	return s;
++}
++
++static GLuint program(const char *a, const char *b)
++{
++	GLuint p = glCreateProgram();
++	GLint ok = 0;
++
++	glAttachShader(p, shader(b ? GL_VERTEX_SHADER : GL_COMPUTE_SHADER, a));
++	if (b)
++		glAttachShader(p, shader(GL_FRAGMENT_SHADER, b));
++	glLinkProgram(p);
++	glGetProgramiv(p, GL_LINK_STATUS, &ok);
++	if (!ok)
++		quit(1, "the shaders do not link");
++	return p;
++}
++
++/* What the shaders above have to produce, calculated by the CPU. */
++static uint32_t *seed_words(void)
++{
++	uint32_t *w = malloc(WORDS * 4);
++
++	for (uint32_t i = 0; i < WORDS; i++)
++		w[i] = mix32(i ^ 0x5bd1e995u);
++	return w;
++}
++
++static uint32_t *want_compute(const uint32_t *seed)
++{
++	uint32_t *a = malloc(WORDS * 4), *b = malloc(WORDS * 4), *t;
++
++	memcpy(a, seed, WORDS * 4);
++	for (uint32_t pass = 0; pass < PASSES; pass++, t = a, a = b, b = t)
++		for (uint32_t i = 0; i < WORDS; i++) {
++			uint32_t x = a[i];
++
++			for (uint32_t r = 0; r < 32; r++)
++				x = mix32(x + a[(i * 2654435761u + r * 40503u + pass) & (WORDS - 1)]);
++			b[i] = x;
++		}
++	free(b);
++	return a;
++}
++
++static uint32_t *want_mesh(uint32_t pass)
++{
++	uint32_t *out = malloc(SIZE * SIZE * 16), side = SIZE / GRID;
++
++	for (uint32_t y = 0; y < SIZE; y++)
++		for (uint32_t x = 0; x < SIZE; x++) {
++			uint32_t h = mix32(y / side * GRID + x / side + pass * 65537u), m = mix32(x * 4099u + y), *p = out + (y * SIZE + x) * 4;
++
++			p[0] = h ^ m;
++			p[1] = mix32(h) ^ (m + 1);
++			p[2] = mix32(h + 1) ^ (m + 2);
++			p[3] = mix32(h + 2) ^ (m + 3);
++		}
++	return out;
++}
++
++/* The blend job starts from the image of the mesh job. */
++static uint32_t *want_blend(void)
++{
++	uint32_t *a = want_mesh(0), *b = malloc(SIZE * SIZE * 16), *t;
++
++	for (uint32_t pass = 0; pass < PASSES; pass++, t = a, a = b, b = t)
++		for (uint32_t y = 0; y < SIZE; y++)
++			for (uint32_t x = 0; x < SIZE; x++) {
++				const uint32_t *w = a + (((y * 7 + 5) & 1023) * SIZE + ((x * 7 + pass * 13) & 1023)) * 4;
++				uint32_t v[4];
++
++				memcpy(v, a + (y * SIZE + x) * 4, 16);
++				for (uint32_t r = 0; r < 8; r++) {
++					v[0] = mix32(v[0] + w[1] + r);
++					v[1] = mix32(v[1] ^ w[0]);
++					v[2] = mix32(v[2] + v[0]);
++					v[3] = mix32(v[3] ^ v[1]);
++				}
++				memcpy(b + (y * SIZE + x) * 4, v, 16);
++			}
++	free(b);
++	return a;
++}
++
++static int compare(const char *job, const uint32_t *got, const uint32_t *want, size_t words, unsigned long round)
++{
++	size_t bad = 0, first = 0;
++
++	if (glGetError() || !got)
++		quit(2, job);
++	if (!memcmp(got, want, words * 4))
++		return 0;
++	for (size_t i = 0; i < words; i++)
++		if (got[i] != want[i] && !bad++)
++			first = i;
++	printf("WRONG %s: round %lu, %zu of %zu words, first at %zu: %08x instead of %08x\n", job, round, bad, words, first, got[first], want[first]);
++	return 1;
++}
++
++static void setup_gl(void)
++{
++	static const EGLint config_want[] = { EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_NONE };
++	static const EGLint context_want[] = { EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 1, EGL_NONE };
++	static const EGLint surface_want[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
++	EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
++	EGLConfig config;
++	EGLint n = 0;
++
++	if (!eglInitialize(d, NULL, NULL) || !eglBindAPI(EGL_OPENGL_ES_API) || !eglChooseConfig(d, config_want, &config, 1, &n) || !n)
++		quit(1, "no EGL display");
++	if (!eglMakeCurrent(d, eglCreatePbufferSurface(d, config, surface_want), eglCreatePbufferSurface(d, config, surface_want),
++			    eglCreateContext(d, config, EGL_NO_CONTEXT, context_want)))
++		quit(1, "no OpenGL ES 3.1 context");
++	printf("%s, %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
++}
++
++static double now(void)
++{
++	struct timespec t;
++
++	clock_gettime(CLOCK_MONOTONIC, &t);
++	return t.tv_sec + t.tv_nsec / 1e9;
++}
++
++int main(int argc, char **argv)
++{
++	double seconds = argc > 1 ? atof(argv[1]) : 60, start, said;
++	uint32_t *seed, *compute, *blend, *mesh, *pixels = malloc(SIZE * SIZE * 16);
++	GLuint buffers[2], textures[2], targets[2], hash, mixer, quads;
++	unsigned long round = 0;
++	int wrong = 0;
++
++	if (argc > 2 || seconds <= 0) {
++		fprintf(stderr, "usage: r8q-gpu-check [seconds]\n");
++		return 1;
++	}
++	setvbuf(stdout, NULL, _IOLBF, 0);
++	setup_gl();
++	seed = seed_words();
++	compute = want_compute(seed);
++	blend = want_blend();
++	mesh = want_mesh(PASSES);
++	if (getenv("R8Q_GPU_CHECK_BREAK"))	/* to prove that the check can fail */
++		(!strcmp(getenv("R8Q_GPU_CHECK_BREAK"), "compute") ? compute : !strcmp(getenv("R8Q_GPU_CHECK_BREAK"), "blend") ? blend : mesh)[12345] ^= 1u << 7;
++
++	hash = program(COMPUTE, NULL);
++	mixer = program(FULL, BLEND);
++	quads = program(MESH, TINT);
++	glGenBuffers(2, buffers);
++	glGenTextures(2, textures);
++	glGenFramebuffers(2, targets);
++	for (int i = 0; i < 2; i++) {
++		glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffers[i]);
++		glBufferData(GL_SHADER_STORAGE_BUFFER, WORDS * 4, NULL, GL_DYNAMIC_COPY);
++		glBindTexture(GL_TEXTURE_2D, textures[i]);
++		glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32UI, SIZE, SIZE);
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++		glBindFramebuffer(GL_FRAMEBUFFER, targets[i]);
++		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
++		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
++			quit(1, "no integer render target");
++	}
++	glViewport(0, 0, SIZE, SIZE);
++
++	for (start = said = now(); !wrong && now() - start < seconds; round++) {
++		void *got;
++
++		glUseProgram(hash);
++		glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffers[0]);
++		glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, WORDS * 4, seed);
++		for (GLuint pass = 0; pass < PASSES; pass++) {
++			glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffers[pass & 1]);
++			glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, buffers[~pass & 1]);
++			glUniform1ui(glGetUniformLocation(hash, "pass"), pass);
++			glDispatchCompute(WORDS / 64, 1, 1);
++			glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
++		}
++		glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffers[PASSES & 1]);
++		got = glMapBufferRange(GL_SHADER_STORAGE_BUFFER, 0, WORDS * 4, GL_MAP_READ_BIT);
++		wrong |= compare("compute", got, compute, WORDS, round);
++		glUnmapBuffer(GL_SHADER_STORAGE_BUFFER);
++
++		glUseProgram(quads);
++		for (GLuint pass = 0; pass <= PASSES; pass += PASSES) {
++			glBindFramebuffer(GL_FRAMEBUFFER, targets[!!pass]);
++			glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, (GLenum[]){ GL_COLOR_ATTACHMENT0 });
++			glUniform1ui(glGetUniformLocation(quads, "pass"), pass);
++			glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, GRID * GRID);
++		}
++		glReadPixels(0, 0, SIZE, SIZE, GL_RGBA_INTEGER, GL_UNSIGNED_INT, pixels);
++		wrong |= compare("mesh", pixels, mesh, SIZE * SIZE * 4, round);
++
++		glUseProgram(mixer);
++		for (GLuint pass = 0; pass < PASSES; pass++) {
++			glBindFramebuffer(GL_FRAMEBUFFER, targets[~pass & 1]);
++			glBindTexture(GL_TEXTURE_2D, textures[pass & 1]);
++			glUniform1ui(glGetUniformLocation(mixer, "pass"), pass);
++			glDrawArrays(GL_TRIANGLES, 0, 3);
++		}
++		glBindFramebuffer(GL_FRAMEBUFFER, targets[PASSES & 1]);
++		glReadPixels(0, 0, SIZE, SIZE, GL_RGBA_INTEGER, GL_UNSIGNED_INT, pixels);
++		wrong |= compare("blend", pixels, blend, SIZE * SIZE * 4, round);
++		if (now() - said >= 1) {
++			said = now();
++			printf("%.0f s: %lu rounds right\n", said - start, round + 1);
++		}
++	}
++	if (!wrong)
++		printf("RIGHT: %lu rounds in %.0f s\n", round, now() - start);
++	return wrong ? 4 : 0;
++}

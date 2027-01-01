@@ -1,0 +1,268 @@
+From 49888d3d761c692fd76f3fec5265166d98d6582d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:25:04 +0000
+Subject: [PATCH 62/64] drm/msm: Keep turbo operating points out of reach until
+ asked for
+
+Somebody who wants to try a GPU clock above the speed grade of the chip has
+to add an operating point, and from then on the driver uses it on its own.
+It starts the GPU at the highest point of the table, before user space has a
+chance to set a limit, and goes back to it after a hang. A clock that the
+chip cannot take then means a phone that does not boot.
+
+Honour the "turbo-mode" property of the OPP binding. The driver starts below
+such points and holds a frequency limit there. Writing 1 to the turbo
+attribute of the GPU device lifts it until the next boot. When the GPU hangs
+with turbo on, the driver puts the limit back before it restarts the GPU.
+
+Nothing changes without such points. The attribute does not exist then.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../bindings/opp/opp-v2-qcom-adreno.yaml      |  2 +
+ drivers/gpu/drm/msm/adreno/a6xx_gmu.c         |  4 +
+ drivers/gpu/drm/msm/adreno/adreno_gpu.c       | 16 ++--
+ drivers/gpu/drm/msm/msm_gpu.c                 |  1 +
+ drivers/gpu/drm/msm/msm_gpu.h                 | 11 +++
+ drivers/gpu/drm/msm/msm_gpu_devfreq.c         | 77 +++++++++++++++++++
+ 6 files changed, 106 insertions(+), 5 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml b/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml
+index d881d724d..7a2f40ecb 100644
+--- a/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml
++++ b/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml
+@@ -36,6 +36,8 @@ patternProperties:
+ 
+       opp-supported-hw: true
+ 
++      turbo-mode: true
++
+       qcom,opp-acd-level:
+         description: |
+           A positive value representing the ACD (Adaptive Clock Distribution,
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
+index a1561ca41..874c8de17 100644
+--- a/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_gmu.c
+@@ -2026,7 +2026,11 @@ static int a6xx_gmu_pwrlevels_probe(struct a6xx_gmu *gmu)
+ 	gmu->nr_gpu_freqs = a6xx_gmu_build_freq_table(&gpu->pdev->dev,
+ 		gmu->gpu_freqs, ARRAY_SIZE(gmu->gpu_freqs));
+ 
++	/* Start at the fastest rate below the turbo ones */
+ 	gmu->current_perf_index = gmu->nr_gpu_freqs - 1;
++	while (gmu->current_perf_index > 1 &&
++	       gmu->gpu_freqs[gmu->current_perf_index] > gpu->fast_rate)
++		gmu->current_perf_index--;
+ 
+ 	/*
+ 	 * The GMU also handles GPU Interconnect Votes so build a list
+diff --git a/drivers/gpu/drm/msm/adreno/adreno_gpu.c b/drivers/gpu/drm/msm/adreno/adreno_gpu.c
+index 065a80c86..916724d5d 100644
+--- a/drivers/gpu/drm/msm/adreno/adreno_gpu.c
++++ b/drivers/gpu/drm/msm/adreno/adreno_gpu.c
+@@ -1147,6 +1147,7 @@ static int adreno_get_pwrlevels(struct device *dev,
+ 	struct adreno_gpu *adreno_gpu = to_adreno_gpu(gpu);
+ 	unsigned long freq = ULONG_MAX;
+ 	struct dev_pm_opp *opp;
++	bool turbo;
+ 	int ret;
+ 
+ 	gpu->fast_rate = 0;
+@@ -1170,13 +1171,18 @@ static int adreno_get_pwrlevels(struct device *dev,
+ 		return ret;
+ 	}
+ 
+-	/* Find the fastest defined rate */
+-	opp = dev_pm_opp_find_freq_floor(dev, &freq);
+-	if (IS_ERR(opp))
+-		return PTR_ERR(opp);
++	/* Find the fastest defined rate that nobody has to ask for */
++	do {
++		freq--;
++		opp = dev_pm_opp_find_freq_floor(dev, &freq);
++		if (IS_ERR(opp))
++			return PTR_ERR(opp);
++
++		turbo = dev_pm_opp_is_turbo(opp);
++		dev_pm_opp_put(opp);
++	} while (turbo);
+ 
+ 	gpu->fast_rate = freq;
+-	dev_pm_opp_put(opp);
+ 
+ 	DBG("fast_rate=%u, slow_rate=27000000", gpu->fast_rate);
+ 
+diff --git a/drivers/gpu/drm/msm/msm_gpu.c b/drivers/gpu/drm/msm/msm_gpu.c
+index 831911904..5d6dc4290 100644
+--- a/drivers/gpu/drm/msm/msm_gpu.c
++++ b/drivers/gpu/drm/msm/msm_gpu.c
+@@ -556,6 +556,7 @@ static void recover_worker(struct kthread_work *work)
+ 
+ 	priv->disable_err_irq = false;
+ 
++	msm_devfreq_leave_turbo(gpu);
+ 	gpu->funcs->recover(gpu);
+ 
+ 	/* retire completed submits, plus the one that hung: */
+diff --git a/drivers/gpu/drm/msm/msm_gpu.h b/drivers/gpu/drm/msm/msm_gpu.h
+index 4c7411ec9..770950a6c 100644
+--- a/drivers/gpu/drm/msm/msm_gpu.h
++++ b/drivers/gpu/drm/msm/msm_gpu.h
+@@ -144,6 +144,12 @@ struct msm_gpu_devfreq {
+ 	 * until the boost expires.
+ 	 */
+ 	struct dev_pm_qos_request boost_freq;
++	/**
++	 * @turbo_limit:
++	 * A PM QoS constraint that keeps the operating points marked
++	 * "turbo-mode" out of reach until somebody asks for them.
++	 */
++	struct dev_pm_qos_request turbo_limit;
+ 	/**
+ 	 * @busy_cycles: Last busy counter value, for calculating elapsed busy
+ 	 * cycles since last sampling period.
+@@ -182,6 +188,10 @@ struct msm_gpu_devfreq {
+ 	bool suspended;
+ 	/** @use_adreno_tz: TrustZone controls frequency scaling */
+ 	bool use_adreno_tz;
++	/** @has_turbo: there are operating points above fast_rate */
++	bool has_turbo;
++	/** @turbo: they may be used */
++	bool turbo;
+ };
+ 
+ struct msm_gpu {
+@@ -751,6 +761,7 @@ void msm_devfreq_suspend(struct msm_gpu *gpu);
+ void msm_devfreq_boost(struct msm_gpu *gpu, unsigned factor);
+ void msm_devfreq_active(struct msm_gpu *gpu);
+ void msm_devfreq_idle(struct msm_gpu *gpu);
++void msm_devfreq_leave_turbo(struct msm_gpu *gpu);
+ 
+ int msm_gpu_hw_init(struct msm_gpu *gpu);
+ 
+diff --git a/drivers/gpu/drm/msm/msm_gpu_devfreq.c b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+index f9bba6697..baaa5370c 100644
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -218,6 +218,65 @@ static bool has_devfreq(struct msm_gpu *gpu)
+ 	return !!df->devfreq;
+ }
+ 
++/*
++ * Operating points marked "turbo-mode" are for the lab. The driver never picks
++ * one by itself: the limit is in place before the governor starts, it is off
++ * after every boot, and a GPU that hangs loses it.
++ */
++static void msm_devfreq_set_turbo(struct msm_gpu *gpu, bool on)
++{
++	struct msm_gpu_devfreq *df = &gpu->devfreq;
++
++	WRITE_ONCE(df->turbo, on);
++	dev_pm_qos_update_request(&df->turbo_limit,
++				  on ? PM_QOS_MAX_FREQUENCY_DEFAULT_VALUE :
++				  gpu->fast_rate / HZ_PER_KHZ);
++}
++
++static ssize_t turbo_show(struct device *dev, struct device_attribute *attr, char *buf)
++{
++	return sysfs_emit(buf, "%d\n", READ_ONCE(dev_to_gpu(dev)->devfreq.turbo));
++}
++
++static ssize_t turbo_store(struct device *dev, struct device_attribute *attr,
++			   const char *buf, size_t count)
++{
++	struct msm_gpu *gpu = dev_to_gpu(dev);
++	bool on;
++	int ret;
++
++	ret = kstrtobool(buf, &on);
++	if (ret)
++		return ret;
++
++	dev_warn(dev, "turbo operating points %s\n", on ? "allowed, for the lab only" : "off");
++	msm_devfreq_set_turbo(gpu, on);
++
++	return count;
++}
++static DEVICE_ATTR_RW(turbo);
++
++void msm_devfreq_leave_turbo(struct msm_gpu *gpu)
++{
++	struct msm_gpu_devfreq *df = &gpu->devfreq;
++
++	if (!has_devfreq(gpu) || !READ_ONCE(df->turbo))
++		return;
++
++	dev_err(&gpu->pdev->dev, "the GPU hung with turbo on, back to %lu MHz\n",
++		gpu->fast_rate / HZ_PER_MHZ);
++
++	/*
++	 * Only note the new frequency. The hardware does not listen now, and
++	 * the recovery that follows starts it with the noted one.
++	 */
++	mutex_lock(&df->lock);
++	df->suspended = true;
++	mutex_unlock(&df->lock);
++
++	msm_devfreq_set_turbo(gpu, false);
++}
++
+ static int msm_configure_adreno_tz_dfgov(struct msm_gpu *gpu)
+ {
+ 	struct msm_drm_private *priv = gpu->dev->dev_private;
+@@ -323,15 +382,26 @@ void msm_devfreq_init(struct msm_gpu *gpu)
+ 		return;
+ 	}
+ 
++	ret = dev_pm_qos_add_request(&gpu->pdev->dev, &df->turbo_limit,
++				     DEV_PM_QOS_MAX_FREQUENCY, gpu->fast_rate / HZ_PER_KHZ);
++	if (ret < 0) {
++		DRM_DEV_ERROR(&gpu->pdev->dev, "Couldn't initialize QoS\n");
++		dev_pm_qos_remove_request(&df->boost_freq);
++		return;
++	}
++
+ 	msm_devfreq_profile.initial_freq = gpu->fast_rate;
+ 
+ 	/* Fill in the freq_table based on supplied OPPs */
+ 	ret = devfreq_profile_set_freq_table(&gpu->pdev->dev, &msm_devfreq_profile);
+ 	if (ret) {
+ 		pr_err("Couldn't populate devfreq freq_table: %d\n", ret);
++		dev_pm_qos_remove_request(&df->turbo_limit);
+ 		dev_pm_qos_remove_request(&df->boost_freq);
+ 		return;
+ 	}
++	df->has_turbo = msm_devfreq_profile.freq_table[msm_devfreq_profile.max_state - 1] >
++			gpu->fast_rate;
+ 
+ 	/* Try to initialize the TZ-based governor */
+ 	df->use_adreno_tz = !msm_configure_adreno_tz_dfgov(gpu);
+@@ -359,6 +429,7 @@ void msm_devfreq_init(struct msm_gpu *gpu)
+ 
+ 	if (IS_ERR(df->devfreq)) {
+ 		DRM_DEV_ERROR(&gpu->pdev->dev, "Couldn't initialize GPU devfreq\n");
++		dev_pm_qos_remove_request(&df->turbo_limit);
+ 		dev_pm_qos_remove_request(&df->boost_freq);
+ 		df->devfreq = NULL;
+ 		return;
+@@ -366,6 +437,9 @@ void msm_devfreq_init(struct msm_gpu *gpu)
+ 
+ 	devfreq_suspend_device(df->devfreq);
+ 
++	if (df->has_turbo && device_create_file(&gpu->pdev->dev, &dev_attr_turbo))
++		df->has_turbo = false;
++
+ 	gpu->cooling = of_devfreq_cooling_register(gpu->pdev->dev.of_node, df->devfreq);
+ 	if (IS_ERR(gpu->cooling)) {
+ 		DRM_DEV_ERROR(&gpu->pdev->dev,
+@@ -400,7 +474,10 @@ void msm_devfreq_cleanup(struct msm_gpu *gpu)
+ 	if (!has_devfreq(gpu))
+ 		return;
+ 
++	if (df->has_turbo)
++		device_remove_file(&gpu->pdev->dev, &dev_attr_turbo);
+ 	devfreq_cooling_unregister(gpu->cooling);
++	dev_pm_qos_remove_request(&df->turbo_limit);
+ 	dev_pm_qos_remove_request(&df->boost_freq);
+ }
+ 

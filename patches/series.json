@@ -73,6 +73,13 @@
     "gpu-bandwidth": {
       "about": "Otimização própria: a GPU saturada e segurada pelo calor pede a banda maior que a Samsung permite.",
       "kernel": true
+    },
+    "gpu-turbo": {
+      "about": "Laboratório: 670 MHz em chips de 587 MHz, só depois de ligar à mão e só até o próximo boot.",
+      "kernel": true,
+      "requires": [
+        "gpu-acd"
+      ]
     }
   },
   "profiles": {
@@ -118,7 +125,8 @@
       "about": "Laboratório, uma unidade por vez. Acrescenta o ponto de 670 MHz para chips de 587 MHz, desligado até alguém ligar.",
       "groups": [
         "gpu-fuse4",
-        "gpu-acd"
+        "gpu-acd",
+        "gpu-turbo"
       ]
     }
   },
@@ -1013,6 +1021,32 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. A lógica de subir e devolver o pedido está em tests/gpu_governor. No aparelho: tools/bench_sustained.py com --set gpu-bw-boost=1 contra 0, porque só aparece depois de esquentar.",
           "revert": "O pedido de banda volta a ser fixo por relógio.",
           "sha256": "e9d6ec7f3760e5deefaec04543e7bcb0ca58ba6762f9d10942d76209fcbd204d"
+        },
+        {
+          "file": "0062-drm-msm-Keep-turbo-operating-points-out-of-reach-unt.patch",
+          "group": "gpu-turbo",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Um ponto acima da classe do chip entrava em uso sozinho já no boot, antes de alguém poder impor um limite. Com a marca turbo-mode ele só vale depois de escrever 1 em turbo, e um travamento da GPU o tira de novo.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Sem o ponto turbo o atributo não existe e nada muda. No aparelho: só com tools/gpu_opp.py check aprovado para a sua unidade e com o plano de docs/OC-R8Q.md.",
+          "revert": "Um ponto de laboratório volta a valer desde o boot. Não deixe os dois separados.",
+          "sha256": "397645932f7dc5b3da1501a01b43a875c6ca188802f29f0384930f95fa6791ca"
+        },
+        {
+          "file": "0063-arm64-dts-qcom-sm8250-samsung-r8q-Add-670-MHz-for-th.patch",
+          "group": "gpu-turbo",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Dá ao laboratório o ponto de 670 MHz, com a tensão que a Qualcomm usa nas outras classes, para chips que param em 587 MHz. É overclock nesse chip. Não há ponto acima de 670 MHz: ninguém documentou a tensão.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Sem o ponto turbo o atributo não existe e nada muda. No aparelho: só com tools/gpu_opp.py check aprovado para a sua unidade e com o plano de docs/OC-R8Q.md.",
+          "revert": "O ponto some da tabela.",
+          "sha256": "288dabd7c4f98b60d09403d999b2dbfbc600276981ca1700c0fbe0fd6ce87999"
         }
       ]
     },
@@ -1393,6 +1427,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. A lógica de subir e devolver o pedido está em tests/gpu_governor. No aparelho: tools/bench_sustained.py com --set gpu-bw-boost=1 contra 0, porque só aparece depois de esquentar.",
           "revert": "O patch do kernel fica sem efeito.",
           "sha256": "e6a369c75259d8f258b634f267d29a4f8ccb5fe514d38efba6b2054f64575325"
+        },
+        {
+          "file": "0026-r8q-Add-a-check-of-the-GPU-for-the-lab.patch",
+          "group": "gpu-turbo",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Prova de cálculo da GPU para o laboratório. Relógio alto demais erra conta muito antes de travar, e um benchmark não percebe. O programa usa só inteiros, então há um resultado certo, e compara tudo com a conta da CPU. Não entra na ROM: sai de m r8q-gpu-check.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Sem o ponto turbo o atributo não existe e nada muda. No aparelho: só com tools/gpu_opp.py check aprovado para a sua unidade e com o plano de docs/OC-R8Q.md.",
+          "revert": "O laboratório perde a prova, e o tools/oc_lab.py deixa de rodar.",
+          "sha256": "c17e050b5fce50ca8b38c477b57076eccd5ca87c75aac2f5b1ace54b7842f835"
         }
       ]
     },
