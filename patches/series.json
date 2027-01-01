@@ -88,6 +88,10 @@
     "cpu-low-opps": {
       "about": "Devolve 300, 403 e 518 MHz aos núcleos pequenos, que o fork tirou sem explicar.",
       "kernel": true
+    },
+    "binder-prio": {
+      "about": "Quem atende uma chamada do Binder roda com a prioridade de quem chamou, como em todo kernel do Android.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -114,6 +118,7 @@
         "sched-bore",
         "cpu-rampup",
         "cpufreq-fast",
+        "binder-prio",
         "gpu-fuse4"
       ]
     },
@@ -124,6 +129,7 @@
         "power-hints",
         "sched-bore",
         "cpufreq-fast",
+        "binder-prio",
         "gpu-fuse4",
         "gpu-acd",
         "gpu-bandwidth"
@@ -1083,6 +1089,34 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada os três pontos entram na tabela e os votos de DDR e L3 batem com ela. No aparelho: leia inefficient em /sys/kernel/debug/energy_model/cpu0. Se der 1 nos três, nada muda e o teste acaba.",
           "revert": "Os três pontos somem de novo, como no fork.",
           "sha256": "97530ff58df7b02b76dd5875ee385a4b06ea35b71b81e5d91bce1527f050b0b7"
+        },
+        {
+          "file": "0066-ANDROID-rust_binder-add-priority-inheritance.patch",
+          "group": "binder-prio",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "2e4f09314cedd8936fcf20656b6807be6185b211"
+            ]
+          },
+          "why": "No Android, quem atende uma chamada do Binder roda com a prioridade de quem chamou. O 4.19 de fábrica faz isso. O 7.4 só tem o Binder em Rust, e nele essa parte não existe: o quadro espera um serviço que disputa a CPU com todo o resto. É o código de Alice Ryhl para o Android, na versão do android16-6.12.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O serviço atende com a prioridade certa em todos os casos do teste, inclusive 40.000 chamadas seguidas e 6.000 aninhadas. Com o núcleo do serviço disputado, os quadros atrasados caem de 21,6 para 0,4%. Cada chamada custa 1% a mais com prioridades iguais e 9% com diferentes. No aparelho: o evento rust_binder/binder_set_priority do ftrace mostra cada troca. Depois tools/measure.py --scenario shade com a build do grupo contra a referência.",
+          "revert": "Cada serviço volta a atender com a prioridade dele. Os dois patches saem juntos.",
+          "sha256": "fbb4979fa3dbec508034d02bd16933ae04443d0525bdca8be8bb64fd36917fa2"
+        },
+        {
+          "file": "0067-rust_binder-Follow-the-C-driver-in-the-corners-of-pr.patch",
+          "group": "binder-prio",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O port do Google para Rust difere do driver em C em seis pontos. O teste na VM reprova a versão dele em dez verificações: a prioridade a devolver vinha da thread errada, o piso negativo de um serviço era ignorado, e 7 de 40.000 chamadas seguidas perdiam a prioridade.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O serviço atende com a prioridade certa em todos os casos do teste, inclusive 40.000 chamadas seguidas e 6.000 aninhadas. Com o núcleo do serviço disputado, os quadros atrasados caem de 21,6 para 0,4%. Cada chamada custa 1% a mais com prioridades iguais e 9% com diferentes. No aparelho: o evento rust_binder/binder_set_priority do ftrace mostra cada troca. Depois tools/measure.py --scenario shade com a build do grupo contra a referência.",
+          "revert": "Sai junto com o anterior.",
+          "sha256": "66c6fdc28ee85b857fefc23002ee5e419daabb583ebf13383a038cd58d45a847"
         }
       ]
     },

@@ -1,0 +1,354 @@
+From f2ce52686056775de923fa8199af43449acef658 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 01:14:21 +0000
+Subject: [PATCH 67/67] rust_binder: Follow the C driver in the corners of
+ priority inheritance
+
+The port of the priority code from C to Rust left some differences. They
+only show up away from the common case:
+
+- The priority to go back to was read from the main thread of the
+  process, not from the thread that serves the call. After the reply,
+  the thread got the priority of the main thread until it was idle.
+- The minimum of a node is a signed value of eight bits. A negative nice
+  value was read as a large one, so the minimum had no effect.
+- The minimum was compared with the priority of the caller, even when
+  the node does not inherit its real-time policy. Such a call ran at
+  nice 0 instead of at the minimum. The C driver had the same problem
+  until commit e7a034a56fc1 ("ANDROID: binder: fix minimum node priority
+  comparison").
+- A oneway transaction ran at the default priority of the process that
+  sent it. It is the one of the receiver that counts.
+- A thread without work registered itself as ready before it went back to
+  the default priority. A call that arrived in between had already handed
+  over its priority, which was lost. This hits 7 of 40000 calls in a row
+  on a virtual machine.
+- A nested call, which goes to a thread that waits further up in the
+  stack, handed over the priority only when that thread read it. Until
+  then, the wakeup competed at the old priority.
+
+With the last one fixed, a nested call may arrive while the thread is
+still at the priority of the call that it has just replied to. The C
+driver has a pending state for that, which was never set here. Keep the
+priority to go back to under the lock that serializes the changes
+instead. Whoever comes first takes it, so the thread finds nothing to
+restore if another call was faster.
+
+Leave threads with a deadline policy alone. Changing one takes a mutex,
+while the callers hold spinlocks. The C driver does not check for it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ drivers/android/binder/node.rs        |  3 +-
+ drivers/android/binder/prio.rs        | 19 ++++---
+ drivers/android/binder/thread.rs      | 82 +++++++++++++++------------
+ drivers/android/binder/transaction.rs | 33 +++--------
+ 4 files changed, 65 insertions(+), 72 deletions(-)
+
+diff --git a/drivers/android/binder/node.rs b/drivers/android/binder/node.rs
+index d9efb629a..27d2c47ce 100644
+--- a/drivers/android/binder/node.rs
++++ b/drivers/android/binder/node.rs
+@@ -330,7 +330,8 @@ pub(crate) unsafe fn remove_node_info(
+     /// The lowest scheduler policy and priority that transactions to this node run with.
+     pub(crate) fn node_prio(&self) -> prio::BinderPriority {
+         let flags = self.flags;
+-        let priority = (flags & FLAT_BINDER_FLAG_PRIORITY_MASK) as prio::Nice;
++        // CAST: The eight bits hold a signed value, since a nice value may be negative.
++        let priority = prio::Nice::from((flags & FLAT_BINDER_FLAG_PRIORITY_MASK) as i8);
+         let sched_policy =
+             (flags & FLAT_BINDER_FLAG_SCHED_POLICY_MASK) >> FLAT_BINDER_FLAG_SCHED_POLICY_SHIFT;
+ 
+diff --git a/drivers/android/binder/prio.rs b/drivers/android/binder/prio.rs
+index d8b6ee5cc..0227da2fe 100644
+--- a/drivers/android/binder/prio.rs
++++ b/drivers/android/binder/prio.rs
+@@ -12,6 +12,7 @@
+ 
+ pub(crate) const SCHED_NORMAL: Policy = bindings::SCHED_NORMAL;
+ pub(crate) const SCHED_FIFO: Policy = bindings::SCHED_FIFO;
++pub(crate) const SCHED_DEADLINE: Policy = bindings::SCHED_DEADLINE;
+ pub(crate) const MIN_NICE: Nice = bindings::MIN_NICE as Nice;
+ pub(crate) const MAX_NICE: Nice = bindings::MAX_NICE as Nice;
+ pub(crate) const DEFAULT_PRIO: Priority = bindings::DEFAULT_PRIO as Priority;
+@@ -30,19 +31,19 @@ pub(crate) struct BinderPriority {
+     pub(crate) prio: Priority,
+ }
+ 
+-#[derive(Copy, Clone, Eq, PartialEq)]
+-pub(crate) enum PriorityState {
+-    Set,
+-    Pending,
+-    Abort,
++impl BinderPriority {
++    /// The policy and priority that the task has now.
++    pub(crate) fn of(task: &kernel::task::Task) -> Self {
++        Self {
++            sched_policy: task.policy(),
++            prio: task.normal_prio(),
++        }
++    }
+ }
+ 
+ pub(crate) fn get_default_prio_from_task(task: &kernel::task::Task) -> BinderPriority {
+     if is_supported_policy(task.policy()) {
+-        BinderPriority {
+-            sched_policy: task.policy(),
+-            prio: task.normal_prio(),
+-        }
++        BinderPriority::of(task)
+     } else {
+         BinderPriority {
+             sched_policy: SCHED_NORMAL,
+diff --git a/drivers/android/binder/thread.rs b/drivers/android/binder/thread.rs
+index a9b4bf37f..3fe52e1de 100644
+--- a/drivers/android/binder/thread.rs
++++ b/drivers/android/binder/thread.rs
+@@ -27,7 +27,7 @@
+     allocation::{Allocation, AllocationView, BinderObject, BinderObjectRef, NewAllocation},
+     defs::*,
+     error::BinderResult,
+-    prio::{self, BinderPriority, PriorityState},
++    prio::{self, BinderPriority},
+     process::{GetWorkOrRegister, Process},
+     ptr_align,
+     stats::GLOBAL_STATS,
+@@ -434,11 +434,6 @@ fn poll(&mut self) -> u32 {
+     }
+ }
+ 
+-pub(crate) struct ThreadPrioState {
+-    pub(crate) state: PriorityState,
+-    pub(crate) next: BinderPriority,
+-}
+-
+ /// This represents a thread that's used with binder.
+ #[pin_data]
+ pub(crate) struct Thread {
+@@ -447,8 +442,12 @@ pub(crate) struct Thread {
+     pub(crate) task: ARef<Task>,
+     #[pin]
+     inner: SpinLock<InnerThread>,
++    /// The priority that this thread is about to go back to, while it replies.
++    ///
++    /// The lock also serializes changes to the priority of this thread. It nests inside of the
++    /// inner locks of the process and of the thread.
+     #[pin]
+-    pub(crate) prio_lock: SpinLock<ThreadPrioState>,
++    prio_next: SpinLock<Option<BinderPriority>>,
+     #[pin]
+     work_condvar: CondVar,
+     /// Used to insert this thread into the process' `ready_threads` list.
+@@ -475,18 +474,13 @@ impl Thread {
+     pub(crate) fn new(id: i32, process: Arc<Process>) -> Result<Arc<Self>> {
+         let inner = InnerThread::new(process.task.pid())?;
+ 
+-        let prio = ThreadPrioState {
+-            state: PriorityState::Set,
+-            next: BinderPriority::default(),
+-        };
+-
+         Arc::pin_init(
+             try_pin_init!(Thread {
+                 id,
+                 process,
+                 task: ARef::from(&**kernel::current!()),
+                 inner <- kernel::new_spinlock!(inner, "Thread::inner"),
+-                prio_lock <- kernel::new_spinlock!(prio, "Thread::prio_lock"),
++                prio_next <- kernel::new_spinlock!(None, "Thread::prio_next"),
+                 work_condvar <- kernel::new_condvar!("Thread::work_condvar"),
+                 links <- ListLinks::new(),
+                 links_track <- AtomicTracker::new(),
+@@ -627,6 +621,13 @@ fn get_work(self: &Arc<Self>, wait: bool) -> Result<Option<DLArc<dyn DeliverToRe
+             thread_has_deferred_work = !inner.work_list.is_empty();
+         }
+ 
++        // There is nothing left to do for the previous transaction. This comes before registering
++        // as ready, because from then on a transaction may hand over its priority at any time.
++        {
++            let _serialize = self.prio_next.lock();
++            self.set_priority(&self.process.default_priority, false);
++        }
++
+         // If the caller doesn't want to wait, try to grab work from the process queue.
+         //
+         // We know nothing will have been queued directly to the thread queue because it is not in
+@@ -651,8 +652,6 @@ fn get_work(self: &Arc<Self>, wait: bool) -> Result<Option<DLArc<dyn DeliverToRe
+                 return Ok(Some(work));
+             }
+ 
+-            self.restore_priority(&self.process.default_priority);
+-
+             inner.looper_flags |= LooperFlag::Waiting | LooperFlag::WaitingProc;
+             let signal_pending = self.work_condvar.wait_interruptible_freezable(&mut inner);
+             inner.looper_flags &= !(LooperFlag::Waiting | LooperFlag::WaitingProc);
+@@ -741,16 +740,21 @@ pub(crate) fn pop_work_even_if_deferred(&self) -> Option<DLArc<dyn DeliverToRead
+         thread_inner.pop_work()
+     }
+ 
+-    fn do_set_priority(&self, desired: &BinderPriority, verify: bool) {
++    /// Changes the policy and priority of this thread. The caller holds `prio_next`.
++    ///
++    /// With `verify`, the priority is limited to what the thread could choose for itself.
++    fn set_priority(&self, desired: &BinderPriority, verify: bool) {
+         let task = &*self.task;
+         let mut policy = desired.sched_policy;
+         let mut priority;
+ 
+         if task.policy() == policy && task.normal_prio() == desired.prio {
+-            let mut prio_state = self.prio_lock.lock();
+-            if prio_state.state == PriorityState::Pending {
+-                prio_state.state = PriorityState::Set;
+-            }
++            return;
++        }
++
++        // The scheduler takes a mutex to change from or to this policy, and the caller holds
++        // spinlocks. No call is more urgent than such a thread anyway.
++        if task.policy() == prio::SCHED_DEADLINE || policy == prio::SCHED_DEADLINE {
+             return;
+         }
+ 
+@@ -797,16 +801,6 @@ fn do_set_priority(&self, desired: &BinderPriority, verify: bool) {
+             prio::to_kernel_prio(policy, priority),
+         );
+ 
+-        let mut prio_state = self.prio_lock.lock();
+-        if !verify && prio_state.state == PriorityState::Abort {
+-            // A new priority has been set by an incoming nested
+-            // transaction. Abort this priority restore and allow
+-            // the transaction to run at the new desired priority.
+-            drop(prio_state);
+-            binder_debug!(PriorityCap, "{}: aborting priority restore", task.pid());
+-            return;
+-        }
+-
+         // Set the actual priority.
+         if task.policy() != policy || prio::is_rt_policy(policy) {
+             let prio = if prio::is_rt_policy(policy) {
+@@ -820,16 +814,27 @@ fn do_set_priority(&self, desired: &BinderPriority, verify: bool) {
+         if prio::is_fair_policy(policy) {
+             task.set_user_nice(priority);
+         }
+-
+-        prio_state.state = PriorityState::Set;
+     }
+ 
+-    pub(crate) fn set_priority(&self, desired: &BinderPriority) {
+-        self.do_set_priority(desired, true);
++    /// Gives this thread the priority of a transaction that it is about to receive. Returns the one
++    /// that it goes back to after the reply.
++    pub(crate) fn inherit_priority(&self, desired: &BinderPriority) -> BinderPriority {
++        let mut next = self.prio_next.lock();
++        // A thread that has just replied may still be at the priority of that transaction. Taking
++        // `next` also tells it to stay at the new one.
++        let saved = next
++            .take()
++            .unwrap_or_else(|| BinderPriority::of(&self.task));
++        self.set_priority(desired, true);
++        saved
+     }
+ 
+-    pub(crate) fn restore_priority(&self, desired: &BinderPriority) {
+-        self.do_set_priority(desired, false);
++    /// Goes back to the priority in `prio_next`, unless a nested transaction arrived first.
++    fn restore_priority(&self) {
++        let mut next = self.prio_next.lock();
++        if let Some(prio) = next.take() {
++            self.set_priority(&prio, false);
++        }
+     }
+ 
+     fn translate_object(
+@@ -1554,6 +1559,9 @@ fn reply_inner(self: &Arc<Self>, info: &mut TransactionInfo) -> BinderResult {
+         info.to_tid = orig.from.id;
+         info.to_pid = orig.from.process.task.pid();
+ 
++        // Once the reply is delivered, the sender may call this same thread again.
++        *self.prio_next.lock() = Some(orig.saved_priority());
++
+         // We need to complete the transaction even if we cannot complete building the reply.
+         if let Err(err) = (|| -> BinderResult<_> {
+             let completion = DTRWrap::arc_try_new(DeliverCode::new(
+@@ -1590,7 +1598,7 @@ fn reply_inner(self: &Arc<Self>, info: &mut TransactionInfo) -> BinderResult {
+         }
+ 
+         // Restore the priority even on failure.
+-        self.restore_priority(&orig.saved_priority());
++        self.restore_priority();
+ 
+         Ok(())
+     }
+diff --git a/drivers/android/binder/transaction.rs b/drivers/android/binder/transaction.rs
+index 384da0040..9e304f2d8 100644
+--- a/drivers/android/binder/transaction.rs
++++ b/drivers/android/binder/transaction.rs
+@@ -22,7 +22,7 @@
+     error::{BinderError, BinderResult, ErrorLocation},
+     netlink::Report,
+     node::{Node, NodeRef},
+-    prio::{self, BinderPriority, PriorityState},
++    prio::{self, BinderPriority},
+     process::{Process, ProcessInner},
+     ptr_align,
+     thread::{PushWorkRes, Thread},
+@@ -392,12 +392,9 @@ pub(crate) fn new(
+         let data_address = alloc.ptr;
+ 
+         let priority = if !info.is_oneway() && prio::is_supported_policy(from.task.policy()) {
+-            BinderPriority {
+-                sched_policy: from.task.policy(),
+-                prio: from.task.normal_prio(),
+-            }
++            BinderPriority::of(&from.task)
+         } else {
+-            from.process.default_priority
++            to.default_priority
+         };
+ 
+         Ok(DTRWrap::arc_pin_init(pin_init!(Transaction {
+@@ -612,6 +609,7 @@ pub(crate) fn submit(self: DLArc<Self>, info: &mut TransactionInfo) -> BinderRes
+         let res = if let Some(thread) = self.find_target_thread() {
+             info.to_tid = thread.id;
+             crate::trace::trace_transaction(false, &self, Some(&thread.task));
++            self.on_thread_selected(&thread);
+             match thread.push_work(self) {
+                 PushWorkRes::Ok => Ok(()),
+                 PushWorkRes::OkNotifyPoll => {
+@@ -812,8 +810,8 @@ fn on_thread_selected(&self, to_thread: &Thread) {
+             desired.sched_policy = prio::SCHED_NORMAL;
+         }
+ 
+-        if node_prio.prio < self.priority.prio
+-            || (node_prio.prio == self.priority.prio && node_prio.sched_policy == prio::SCHED_FIFO)
++        if node_prio.prio < desired.prio
++            || (node_prio.prio == desired.prio && node_prio.sched_policy == prio::SCHED_FIFO)
+         {
+             // In case the minimum priority on the node is
+             // higher (lower value), use that priority. If
+@@ -823,23 +821,8 @@ fn on_thread_selected(&self, to_thread: &Thread) {
+             desired = node_prio;
+         }
+ 
+-        let mut prio_state = to_thread.prio_lock.lock();
+-        if prio_state.state == PriorityState::Pending {
+-            // Task is in the process of changing priorities
+-            // saving its current values would be incorrect.
+-            // Instead, save the pending priority and signal
+-            // the task to abort the priority restore.
+-            prio_state.state = PriorityState::Abort;
+-            *self.saved_priority.lock() = prio_state.next;
+-        } else {
+-            let task = &*self.to.task;
+-            let mut saved_priority = self.saved_priority.lock();
+-            saved_priority.sched_policy = task.policy();
+-            saved_priority.prio = task.normal_prio();
+-        }
+-        drop(prio_state);
+-
+-        to_thread.set_priority(&desired);
++        let saved = to_thread.inherit_priority(&desired);
++        *self.saved_priority.lock() = saved;
+     }
+ 
+     fn should_sync_wakeup(&self) -> bool {
