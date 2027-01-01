@@ -302,24 +302,30 @@ static void *hog_main(void *arg)
 /*
  * Uma tarefa acorda no núcleo Prime parado e fica ocupada. Quanto tempo até o driver receber a
  * frequência máxima, quanto trabalho se perde no caminho, e quando a DDR recebe o voto dela?
+ * O tick cai em um ponto diferente a cada vez, então são oito subidas e vale a mediana.
  */
-static void measure_ramp(const char *suffix)
+struct ramp { double from, first, top, lost, ddr; int changes; };
+
+static struct ramp one_ramp(int round)
 {
 	static const char *const events[] = { "power/cpu_frequency" };
 	const double max = 2841600, ddr_max = 8368000;
 	struct hog h = { .cpu = 7 };
-	double start = 0, first = 0, top = 0, ddr = 0, last = 0, lost = 0, freq = 844800, t;
-	char line[512], name[96], *event;
-	int cpu, changes = 0;
+	struct ramp r = { 0 };
+	double start = 0, last = 0, freq, t;
+	char line[512], *event;
 	FILE *f;
+	int cpu;
 
 	pin(0);
-	usleep(400000);
+	usleep(400000 + round * 1700);
 	trace_start(events, 1);
 	stop = 0;
 	pthread_barrier_init(&gate, NULL, 2);
 	pthread_create(&h.id, NULL, hog_main, &h);
-	usleep(20000);
+	usleep(20000 + round * 410);
+	/* A CPU parada fica na última frequência pedida, que nem sempre é a menor. */
+	freq = r.from = number("/sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq");
 	put(TRACE "trace_marker", "inicio\n");
 	pthread_barrier_wait(&gate);
 	usleep(250000);
@@ -340,27 +346,57 @@ static void measure_ramp(const char *suffix)
 		if (strstr(event, "final"))
 			break;
 		if (sscanf(event, "cpu_frequency: state=%ld cpu_id=%d", &state, &id) == 2 && id == 7) {
-			lost += (t - last) * (1 - freq / max);
+			r.lost += (t - last) * (1 - freq / max) * 1e3;
 			last = t;
 			freq = state;
-			changes++;
-			if (!first)
-				first = t;
-			if (!top && state >= max)
-				top = t;
+			r.changes++;
+			if (!r.first)
+				r.first = (t - start) * 1e3;
+			if (!r.top && state >= max)
+				r.top = (t - start) * 1e3;
 		}
-		if (!ddr && strstr(event, "ddr ") && atol(strstr(event, "ddr ") + 4) >= ddr_max)
-			ddr = t;
+		if (!r.ddr && strstr(event, "ddr ") && atol(strstr(event, "ddr ") + 4) >= ddr_max)
+			r.ddr = (t - start) * 1e3;
 	}
 	if (f)
 		fclose(f);
+	return r;
+}
+
+static int by_double(const void *a, const void *b)
+{
+	double x = *(const double *)a, y = *(const double *)b;
+
+	return x < y ? -1 : x > y;
+}
+
+static void measure_ramp(const char *suffix)
+{
+	enum { RAMPS = 8 };
+	double first[RAMPS], top[RAMPS], lost[RAMPS], ddr[RAMPS], from[RAMPS];
+	char name[96];
+	int i, good = 0;
+
+	for (i = 0; i < RAMPS; i++) {
+		struct ramp r = one_ramp(i);
+
+		good += r.top > 0 && r.ddr > 0;
+		first[i] = r.first;
+		top[i] = r.top;
+		lost[i] = r.lost;
+		ddr[i] = (r.ddr - r.top) * 1e3;
+		from[i] = r.from / 1e3;
+		say("NOTA", "subida", "%d de %.0f MHz: %.1f ms até mudar, %.1f até o topo, %d mudanças", i, from[i], first[i], top[i], r.changes);
+	}
 	snprintf(name, sizeof(name), "frequencia-chega-ao-teto%s", suffix);
-	CHECK(name, top > 0 && ddr > 0, "%d mudanças", changes);
-#define RAMP(field, unit, value) (snprintf(name, sizeof(name), "subida-" field "%s", suffix), MEDE(name, unit, value))
-	RAMP("primeira-mudanca", "ms", (first - start) * 1e3);
-	RAMP("ate-o-teto", "ms", (top - start) * 1e3);
-	RAMP("trabalho-perdido", "ms na frequência máxima", lost * 1e3);
-	RAMP("voto-da-ddr", "us depois do teto", (ddr - top) * 1e6);
+	CHECK(name, good == RAMPS, "%d de %d subidas", good, RAMPS);
+#define RAMP(field, unit, values) (qsort(values, RAMPS, sizeof(*values), by_double), snprintf(name, sizeof(name), "subida-" field "%s", suffix), \
+				   MEDE(name, unit, (values[RAMPS / 2 - 1] + values[RAMPS / 2]) / 2))
+	RAMP("frequencia-inicial", "MHz", from);
+	RAMP("primeira-mudanca", "ms", first);
+	RAMP("ate-o-teto", "ms", top);
+	RAMP("trabalho-perdido", "ms na frequência máxima", lost);
+	RAMP("voto-da-ddr", "us depois do teto", ddr);
 }
 
 /* Uma tarefa que ocupa parte de cada quadro: que frequência ela recebe, em média, enquanto roda? */
@@ -518,9 +554,11 @@ static double scene_round(int cpu, long *all)
  * A frequência e o vsync podem entrar em ritmos diferentes conforme a fase em que a carga começa.
  * Por isso cada cena se repete com pausas de tamanhos diferentes antes, e a faixa entra no resultado.
  */
+static int rounds = 6;	/* r8qvm.rodadas= */
+
 static void run_scene(const struct scene *s, int cpu, const char *suffix)
 {
-	enum { ROUNDS = 6 };
+	const int ROUNDS = rounds;
 	long *all = calloc(ROUNDS * s->frames, sizeof(*all));
 	int i, r, total = ROUNDS * s->frames, late = 0, best = s->frames, worst = 0;
 	double background = 0;
@@ -718,14 +756,16 @@ static void check_params(void)
 /* ------------------------------------------------- colocação com o modelo de energia */
 
 static long placed[8];
-static long small_ns;
+static long small_ns, warm_ns;
 
 static void *small_main(void *arg)
 {
-	long t = now();
+	long t;
 
 	pin(-1);
 	pthread_barrier_wait(&gate);
+	work(warm_ns);
+	t = now();
 	while (!stop) {
 		work(small_ns);
 		__atomic_fetch_add(&placed[sched_getcpu()], 1, __ATOMIC_RELAXED);
@@ -735,7 +775,12 @@ static void *small_main(void *arg)
 	return arg;
 }
 
-static double little_share(long ns, int tasks)
+/*
+ * Parte das vezes em que as tarefas rodam nos núcleos pequenos. Um núcleo pequeno da VM é tão rápido
+ * quanto um grande, e a tarefa que começa nele nunca parece apertada. Por isso a pesada primeiro
+ * ocupa a CPU sem pausa, e o escalonador tem que tirá-la de lá.
+ */
+static double little_share(long ns, int tasks, long warm)
 {
 	pthread_t id[8];
 	long all = 0, little = 0;
@@ -743,12 +788,13 @@ static double little_share(long ns, int tasks)
 
 	memset(placed, 0, sizeof(placed));
 	small_ns = ns;
+	warm_ns = warm;
 	stop = 0;
 	pthread_barrier_init(&gate, NULL, tasks + 1);
 	for (i = 0; i < tasks; i++)
 		pthread_create(&id[i], NULL, small_main, NULL);
 	pthread_barrier_wait(&gate);
-	usleep(300000);
+	usleep(300000 + warm / 1000);
 	memset(placed, 0, sizeof(placed));
 	usleep(1000000);
 	stop = 1;
@@ -763,7 +809,7 @@ static double little_share(long ns, int tasks)
 
 static void check_energy(void)
 {
-	double small = little_share(300000, 4), large = little_share(6 * MS, 1);
+	double small = little_share(300000, 4, 0), large = little_share(6 * MS, 1, 300 * MS);
 
 	CHECK("tarefa-leve-fica-nos-pequenos", small >= 90, "%.0f%% das vezes", small);
 	CHECK("tarefa-pesada-sobe", large >= 0 && large <= 10, "%.0f%% das vezes nos pequenos", large);
@@ -940,7 +986,9 @@ static void measure_balance(void)
 	}
 }
 
-int main(void)
+#include "concorrencia.h"
+
+int main(int argc, char **argv)
 {
 	static const struct scene scenes[] = {
 		/* Interface a 120 Hz com as prioridades do Android, contra trabalho do próprio app e de fundo. */
@@ -954,6 +1002,9 @@ int main(void)
 	char *part, which[32] = "";
 	int fd;
 
+	(void)argv;
+	if (argc > 1)
+		return child_main();
 	mkdir("/proc", 0755);
 	mkdir("/sys", 0755);
 	mount("proc", "/proc", "proc", 0, NULL);
@@ -970,13 +1021,23 @@ int main(void)
 	printf("\n");
 	fd = open("/mod/fake_soc.ko", O_RDONLY);
 	CHECK("soc-de-mentira", fd >= 0 && !syscall(SYS_finit_module, fd, "", 0), "errno=%d", errno);
-	/* Cada VM faz uma parte: a política, ou a frequência com um dos ajustes. */
+	/* Cada VM faz uma parte: a política, quem espera por quem, ou a frequência com um dos ajustes. */
 	part = strstr(get("/proc/cmdline"), "r8qvm.parte=frequencia");
 	if (part)
 		snprintf(which, sizeof(which), "%.*s", (int)strcspn(part + 22, " \n"), part + 22);
+	part = part ? which : NULL;
+	if (strstr(get("/proc/cmdline"), "r8qvm.rodadas="))
+		rounds = atoi(strstr(get("/proc/cmdline"), "r8qvm.rodadas=") + 14);
 	check_platform();
 	if (part) {
 		measure_frequency(which);
+	} else if (strstr(get("/proc/cmdline"), "r8qvm.parte=binder")) {
+		check_binder();
+	} else if (strstr(get("/proc/cmdline"), "r8qvm.parte=concorrencia")) {
+		measure_binder();
+		check_futex();
+		check_audio();
+		measure_forks();
 	} else {
 		check_groups();
 		check_params();

@@ -35,7 +35,7 @@ XO, GPLL0, SOC_AT, PAGE = 19_200_000, 600_000_000, 0x9FA00000, 0x1000
 LUT_FREQ, LUT_VOLT, DCVS = 0x100, 0x200, 0xB0
 # Um ajuste que o kernel não tem sai em um segundo, sem medida.
 TUNINGS = ("", "-pelt16", "-pelt8", "-rampa32", "-rampa16", "-rampa8", "-piso30", "-piso60", "-rampa16-piso30")
-PARTS = ("politica", *(f"frequencia{t}" for t in TUNINGS))
+PARTS = ("politica", "concorrencia", "binder", *(f"frequencia{t}" for t in TUNINGS))
 DOMAINS = {0: (0, 1, 2, 3), 1: (4, 5, 6), 2: (7,)}
 # Pontos que o hardware tem e o DTS do r8q tira dos núcleos pequenos.
 HIDDEN = {0: (300_000_000, 403_200_000, 518_400_000)}
@@ -179,8 +179,10 @@ def main():
 
         def boot(part):
             cmd = [*qemu, "-M", run_vm.MACHINE, "-kernel", args.kernel_out.resolve() / "arch/arm64/boot/Image", "-initrd", initramfs,
-                   "-dtb", dtb, "-append", f"{base_line.strip()} r8qvm.parte={part}", "-icount", "shift=0,sleep=off", "-seed", "1",
+                   "-dtb", dtb, "-append", f"{base_line.strip()} r8qvm.parte={part}", "-seed", "1",
                    "-device", f"loader,file={regs},addr={SOC_AT:#x},force-raw=on"]  # fmt: skip
+            # Com -icount os núcleos da VM se revezam. A parte do Binder procura corridas e roda sem ele.
+            cmd += [] if part == "binder" else ["-icount", "shift=0,sleep=off"]
             return run_vm.start(cmd, args.timeout)
 
         parts = [p for p in PARTS if not args.part or p in args.part]

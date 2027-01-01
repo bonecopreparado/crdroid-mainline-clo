@@ -1,0 +1,522 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/*
+ * Parte de cpu.c: quem espera por quem. Herança de prioridade no Binder e no futex, tempo real com
+ * a CPU ocupada, fork e exec.
+ *
+ * O servidor roda em outro processo e é o gerente de contexto de um dos três dispositivos. Cada
+ * chamada diz quanto trabalho fazer e volta com a prioridade que a thread dele tinha durante a
+ * chamada e a que ficou depois da resposta anterior.
+ */
+#include <grp.h>
+#include <linux/futex.h>
+#include <signal.h>
+#include <sys/wait.h>
+
+#include "binder.h"
+
+struct prio { int32_t policy, nice, rt; };
+struct ask { uint32_t kind, loops; int64_t work; int32_t nice; };
+struct answer { struct prio during, after, oneway; int32_t bad, calls; };
+enum { PLAIN, ONEWAY, NESTED };
+
+static struct prio prio_now(void)
+{
+	struct sched_param p = { 0 };
+
+	sched_getparam(0, &p);
+	return (struct prio){ sched_getscheduler(0) & ~0x40000000, getpriority(PRIO_PROCESS, syscall(SYS_gettid)), p.sched_priority };
+}
+
+static void prio_set(int policy, int value)
+{
+	struct sched_param p = { .sched_priority = policy == SCHED_OTHER ? 0 : value };
+
+	sched_setscheduler(0, policy, &p);
+	if (policy == SCHED_OTHER)
+		setpriority(PRIO_PROCESS, syscall(SYS_gettid), value);
+}
+
+static int prio_is(struct prio p, struct prio want)
+{
+	return p.policy == want.policy && (p.policy ? p.rt == want.rt : p.nice == want.nice);
+}
+
+static const char *prio_text(struct prio p)
+{
+	static char text[8][24];
+	static int n;
+
+	n = (n + 1) % 8;
+	snprintf(text[n], sizeof(text[n]), p.policy ? "%s %d" : "%s%d", p.policy == SCHED_FIFO ? "FIFO" : p.policy ? "política ?" : "nice ", p.policy ? p.rt : p.nice);
+	return text[n];
+}
+
+/* Devolve uma resposta ou faz uma chamada. Libera antes o pacote que acabou de ler. */
+static int binder_send(int fd, uint32_t cmd, uint32_t handle, uint32_t flags, const void *data, size_t size, binder_uintptr_t *offsets, binder_uintptr_t done)
+{
+	struct __attribute__((packed)) {
+		uint32_t free_cmd; binder_uintptr_t buffer;
+		uint32_t cmd; struct binder_transaction_data t;
+	} out = { .free_cmd = BC_FREE_BUFFER, .buffer = done, .cmd = cmd };
+	size_t skip = done ? 0 : offsetof(typeof(out), cmd);
+
+	out.t.target.handle = handle;
+	out.t.flags = flags;
+	out.t.data_size = size;
+	out.t.data.ptr.buffer = (uintptr_t)data;
+	if (offsets) {
+		out.t.offsets_size = sizeof(*offsets);
+		out.t.data.ptr.offsets = (uintptr_t)offsets;
+	}
+	return binder_io(fd, (char *)&out + skip, sizeof(out) - skip, NULL, 0, NULL);
+}
+
+/* Espera a resposta. No meio do caminho atende as chamadas aninhadas que o servidor fizer. */
+static int binder_wait(int fd, void *reply, size_t size, int want_nice, int *bad)
+{
+	uint8_t buf[512];
+	size_t n;
+
+	for (;;) {
+		struct binder_transaction_data *t;
+		int rc = binder_io(fd, NULL, 0, buf, sizeof(buf), &n);
+
+		if (rc)
+			return rc;
+		if (find_txn(buf, n, BR_FAILED_REPLY) || find_txn(buf, n, BR_DEAD_REPLY))
+			return -EPIPE;
+		t = find_txn(buf, n, BR_TRANSACTION);
+		if (t) {
+			static const uint32_t ok = 1;
+
+			*bad += getpriority(PRIO_PROCESS, syscall(SYS_gettid)) != want_nice;
+			binder_send(fd, BC_REPLY, 0, 0, &ok, sizeof(ok), NULL, t->data.ptr.buffer);
+			continue;
+		}
+		t = find_txn(buf, n, BR_REPLY);
+		if (!t)
+			continue;
+		if (reply)
+			memcpy(reply, (void *)(uintptr_t)t->data.ptr.buffer, size < t->data_size ? size : t->data_size);
+		/* O pacote volta para o kernel na próxima escrita. Aqui basta um de cada vez. */
+		{
+			struct __attribute__((packed)) { uint32_t cmd; binder_uintptr_t buffer; } drop = { BC_FREE_BUFFER, t->data.ptr.buffer };
+
+			return binder_io(fd, &drop, sizeof(drop), NULL, 0, NULL);
+		}
+	}
+}
+
+struct server { const char *dev; uint32_t flags; int cpu, nice, uid, rlimit_nice; pid_t pid; };
+
+static int serve_ready;
+
+/* Não é a thread principal do processo, que fica com outra prioridade. Assim uma não passa pela outra. */
+static void *serve(void *arg)
+{
+	const struct server *s = arg;
+	struct flat_binder_object obj = { .hdr.type = BINDER_TYPE_BINDER, .flags = s->flags };
+	uint32_t enter = BC_ENTER_LOOPER;
+	struct answer a = { 0 };
+	struct prio after;
+	uint8_t buf[512];
+	void *map;
+	size_t n;
+	int fd, rc;
+
+	pin(s->cpu);
+	prio_set(SCHED_OTHER, s->nice);
+	after = prio_now();
+	fd = binder_open(s->dev, &map);
+	rc = fd < 0 ? fd : ioctl(fd, BINDER_SET_CONTEXT_MGR_EXT, &obj) ? -errno : 0;
+	if (s->uid) {
+		struct rlimit r = { s->rlimit_nice, s->rlimit_nice }, zero = { 0, 0 };
+
+		setrlimit(RLIMIT_NICE, &r);
+		setrlimit(RLIMIT_RTPRIO, &zero);
+		if (setgroups(0, NULL) || setgid(s->uid) || setuid(s->uid))
+			rc = -errno;
+	}
+	if (write(serve_ready, &rc, sizeof(rc)) != sizeof(rc) || rc)
+		_exit(1);
+	binder_io(fd, &enter, sizeof(enter), NULL, 0, NULL);
+	for (;;) {
+		struct binder_transaction_data *t;
+		struct flat_binder_object back;
+		struct ask ask;
+
+		if (binder_io(fd, NULL, 0, buf, sizeof(buf), &n))
+			_exit(2);
+		t = find_txn(buf, n, BR_TRANSACTION);
+		if (!t)
+			continue;
+		memcpy(&ask, (void *)(uintptr_t)t->data.ptr.buffer, sizeof(ask));
+		a.during = prio_now();
+		a.after = after;
+		a.calls++;
+		work(ask.work);
+		if (ask.kind == ONEWAY) {
+			struct __attribute__((packed)) { uint32_t cmd; binder_uintptr_t buffer; } drop = { BC_FREE_BUFFER, t->data.ptr.buffer };
+
+			a.oneway = a.during;
+			binder_io(fd, &drop, sizeof(drop), NULL, 0, NULL);
+			continue;
+		}
+		if (ask.kind == NESTED) {
+			static const uint32_t ping = 1;
+
+			/* Chama de volta a thread que está esperando, uma vez depois da outra, sem pausa. */
+			memcpy(&back, (void *)(uintptr_t)(t->data.ptr.buffer + sizeof(ask)), sizeof(back));
+			prio_set(SCHED_OTHER, ask.nice);
+			a.bad = 0;
+			for (n = 0; n < ask.loops; n++) {
+				int ignored = 0;
+
+				if (binder_send(fd, BC_TRANSACTION, back.handle, 0, &ping, sizeof(ping), NULL, 0) || binder_wait(fd, NULL, 0, 0, &ignored))
+					a.bad++;
+			}
+		}
+		if (binder_send(fd, BC_REPLY, 0, 0, &a, sizeof(a), NULL, t->data.ptr.buffer))
+			_exit(3);
+		after = prio_now();
+	}
+}
+
+static int server_start(struct server *s)
+{
+	int p[2], rc = -1;
+
+	if (pipe(p))
+		return -errno;
+	s->pid = fork();
+	if (!s->pid) {
+		pthread_t id;
+
+		serve_ready = p[1];
+		prio_set(SCHED_OTHER, 1);
+		pthread_create(&id, NULL, serve, s);
+		pthread_join(id, NULL);
+		_exit(4);
+	}
+	close(p[1]);
+	if (read(p[0], &rc, sizeof(rc)) != sizeof(rc))
+		rc = -EIO;
+	close(p[0]);
+	return rc;
+}
+
+static void server_stop(struct server *s)
+{
+	kill(s->pid, SIGKILL);
+	waitpid(s->pid, NULL, 0);
+}
+
+static int call(int fd, struct ask ask, struct answer *a)
+{
+	int bad = 0, rc = binder_send(fd, BC_TRANSACTION, 0, ask.kind == ONEWAY ? TF_ONE_WAY : 0, &ask, sizeof(ask), NULL, 0);
+
+	return rc || ask.kind == ONEWAY ? rc : binder_wait(fd, a, sizeof(*a), 0, &bad);
+}
+
+#define NICE(n) ((struct prio){ SCHED_OTHER, n, 0 })
+#define FIFO(n) ((struct prio){ SCHED_FIFO, 0, n })
+
+/* Uma chamada com esta prioridade, e outra com a do servidor para saber com qual ele ficou. */
+static void check_inherit(const char *name, int fd, int policy, int value, struct prio want, int own)
+{
+	struct answer a = { 0 }, b = { 0 };
+	int rc;
+
+	prio_set(policy, value);
+	rc = call(fd, (struct ask){ 0 }, &a);
+	prio_set(SCHED_OTHER, 0);
+	rc |= call(fd, (struct ask){ 0 }, &b);
+	CHECK(name, !rc && prio_is(a.during, want) && prio_is(b.after, NICE(own)),
+	      "rc=%d, atendeu com %s, esperado %s, e voltou a %s", rc, prio_text(a.during), prio_text(want), prio_text(b.after));
+}
+
+#define RUST_EVENT TRACE "events/rust_binder/binder_set_priority/enable"
+
+/* Roda sem -icount, com os núcleos da VM em paralelo de verdade: aqui interessam as corridas. */
+static void check_binder(void)
+{
+	/* 19 é o que a libbinder manda quando o serviço não pede nada. */
+	struct server plain = { "/dev/binderfs/binder", 19, 1, 5 }, rt = { "/dev/binderfs/hwbinder", 19 | 0x800, 1, 5 };
+	struct server floor = { "/dev/binderfs/vndbinder", 0xff & -15, 1, 5 }, poor = { "/dev/binderfs/binder", 19 | 0x800, 1, 5, 1000, 20 };
+	struct answer a = { 0 };
+	int fd, rc, bad, i;
+	void *map;
+
+	mkdir("/dev/binderfs", 0755);
+	rc = mount("binder", "/dev/binderfs", "binder", 0, NULL) ? -errno : 0;
+	rc = rc ? rc : server_start(&plain);
+	CHECK("binder-servidor", !rc, "rc=%d", rc);
+	if (rc)
+		return;
+	pin(2);
+	fd = binder_open(plain.dev, &map);
+	rc = fd < 0 ? fd : call(fd, (struct ask){ 0 }, &a);
+	CHECK("binder-responde", !rc && a.calls == 1, "rc=%d", rc);
+	MEDE("binder-herda-prioridade", "chave", !access(RUST_EVENT, F_OK));
+	if (access(RUST_EVENT, F_OK)) {
+		server_stop(&plain);
+		return;
+	}
+	check_inherit("binder-herda-mais-alta", fd, SCHED_OTHER, -10, NICE(-10), 5);
+	check_inherit("binder-herda-mais-baixa", fd, SCHED_OTHER, 12, NICE(12), 5);
+	check_inherit("binder-tempo-real-sem-permissao-do-no", fd, SCHED_FIFO, 10, NICE(0), 5);
+	prio_set(SCHED_OTHER, -10);
+	rc = call(fd, (struct ask){ .kind = ONEWAY }, NULL) | call(fd, (struct ask){ 0 }, &a);
+	CHECK("binder-sem-espera-nao-herda", !rc && prio_is(a.oneway, NICE(5)), "rc=%d, atendeu com %s", rc, prio_text(a.oneway));
+	prio_set(SCHED_OTHER, 0);
+
+	/* O servidor fica livre quase junto com a chamada seguinte. Ela chega antes ou depois de ele voltar ao normal. */
+	prio_set(SCHED_OTHER, -10);
+	for (i = bad = rc = 0; i < 40000 && !rc; i++) {
+		work(i % 97 * 400);
+		rc = call(fd, (struct ask){ 0 }, &a);
+		bad += a.during.nice != -10;
+	}
+	CHECK("binder-em-seguida", !rc && !bad, "rc=%d, %d de %d chamadas com a prioridade errada", rc, bad, i);
+
+	/*
+	 * Chamada de volta para a thread que espera. Ela tem nice -7, o servidor passa a 3, e cada
+	 * chamada chega logo depois da resposta da anterior, antes ou depois de ela voltar ao normal.
+	 */
+	for (i = bad = rc = 0; i < 20 && !rc; i++) {
+		struct __attribute__((packed)) { struct ask ask; struct flat_binder_object obj; } data = {
+			.ask = { .kind = NESTED, .loops = 300, .nice = 3 },
+			.obj = { .hdr.type = BINDER_TYPE_BINDER, .flags = 19, .binder = 0x1000, .cookie = 0x1000 },
+		};
+		binder_uintptr_t at = offsetof(typeof(data), obj);
+
+		prio_set(SCHED_OTHER, -7);
+		rc = binder_send(fd, BC_TRANSACTION, 0, 0, &data, sizeof(data), &at, 0);
+		rc = rc ? rc : binder_wait(fd, &a, sizeof(a), 3, &bad);
+		rc = rc ? rc : a.bad;
+		bad += prio_now().nice != -7;
+	}
+	CHECK("binder-aninhada", !rc && !bad, "rc=%d, %d de 6000 chamadas com a prioridade errada", rc, bad);
+	prio_set(SCHED_OTHER, 0);
+	close(fd);
+	server_stop(&plain);
+
+	rc = server_start(&rt);
+	fd = binder_open(rt.dev, &map);
+	CHECK("binder-servidor-tempo-real", !rc && fd >= 0, "rc=%d", rc);
+	check_inherit("binder-herda-tempo-real", fd, SCHED_FIFO, 10, FIFO(10), 5);
+	close(fd);
+	server_stop(&rt);
+
+	rc = server_start(&floor);
+	fd = binder_open(floor.dev, &map);
+	CHECK("binder-servidor-com-piso", !rc && fd >= 0, "rc=%d", rc);
+	check_inherit("binder-piso-do-no", fd, SCHED_OTHER, 0, NICE(-15), 5);
+	check_inherit("binder-piso-do-no-com-tempo-real", fd, SCHED_FIFO, 10, NICE(-15), 5);
+	close(fd);
+	server_stop(&floor);
+
+	rc = server_start(&poor);
+	fd = binder_open(poor.dev, &map);
+	CHECK("binder-servidor-com-limite", !rc && fd >= 0, "rc=%d", rc);
+	check_inherit("binder-respeita-o-limite", fd, SCHED_OTHER, -10, NICE(0), 5);
+	check_inherit("binder-respeita-o-limite-de-tempo-real", fd, SCHED_FIFO, 10, NICE(0), 5);
+	close(fd);
+	server_stop(&poor);
+}
+
+/* ------------------------------------------------- medidas, com o relógio de instruções */
+
+/* A thread da interface chama um serviço a cada quadro, e o núcleo do serviço tem dono. */
+static void measure_binder(void)
+{
+	enum { FRAMES = 240, CALLS = 3000 };
+	static long all[FRAMES];
+	struct server s = { "/dev/binderfs/binder", 19, 6, 0 };
+	struct hog hogs[2] = { { .cpu = 6 }, { .cpu = 6 } };
+	struct answer a;
+	long t, begin;
+	int i, fd, late = 0;
+	void *map;
+
+	mkdir("/dev/binderfs", 0755);
+	if (mount("binder", "/dev/binderfs", "binder", 0, NULL) || server_start(&s))
+		return;
+	pin(7);
+	fd = binder_open(s.dev, &map);
+	for (i = 0; i < 2; i++) {
+		prio_set(SCHED_OTHER, i ? -10 : 0);
+		call(fd, (struct ask){ 0 }, &a);
+		begin = now();
+		for (int k = 0; k < CALLS; k++)
+			call(fd, (struct ask){ 0 }, &a);
+		say("MEDE", i ? "binder-chamada-de-nice-10" : "binder-chamada-mesma-prioridade", "%.0f ns", (double)(now() - begin) / CALLS);
+	}
+	stop = 0;
+	pthread_barrier_init(&gate, NULL, 3);
+	for (i = 0; i < 2; i++)
+		pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
+	pthread_barrier_wait(&gate);
+	t = now();
+	for (i = 0; i < FRAMES; i++) {
+		until(t += 8333333);
+		work(1500000);
+		call(fd, (struct ask){ .work = 1000000 }, &a);
+		all[i] = now() - t;
+		late += all[i] > 8333333;
+		while (t + 8333333 < now())
+			t += 8333333;
+	}
+	stop = 1;
+	for (i = 0; i < 2; i++)
+		pthread_join(hogs[i].id, NULL);
+	server_stop(&s);
+	close(fd);
+	prio_set(SCHED_OTHER, 0);
+	qsort(all, FRAMES, sizeof(*all), by_value);
+	MEDE("quadro-com-binder-p50", "ms", all[FRAMES / 2] / 1e6);
+	MEDE("quadro-com-binder-p99", "ms", all[FRAMES * 99 / 100] / 1e6);
+	MEDE("quadro-com-binder-atrasados", "%", 100.0 * late / FRAMES);
+}
+
+static uint32_t pi_lock;
+
+static void *holder_main(void *arg)
+{
+	pin(7);
+	prio_set(SCHED_OTHER, 19);
+	pthread_barrier_wait(&gate);
+	syscall(SYS_futex, &pi_lock, FUTEX_LOCK_PI, 0, NULL, NULL, 0);
+	sem_post(&frame_done);
+	work(MS);
+	syscall(SYS_futex, &pi_lock, FUTEX_UNLOCK_PI, 0, NULL, NULL, 0);
+	return arg;
+}
+
+/*
+ * Tempo real espera um lock que está com uma tarefa de nice 19, e três de nice 0 querem a CPU. Sem
+ * herança, quem está com o lock receberia 0,5% da CPU e levaria uns 200 ms.
+ */
+static void check_futex(void)
+{
+	struct hog hogs[3] = { { .cpu = 7 }, { .cpu = 7 }, { .cpu = 7 } };
+	long begin, worst = 0;
+	pthread_t id;
+	int i, r;
+
+	for (r = 0; r < 5; r++) {
+		pi_lock = 0;
+		stop = 0;
+		sem_init(&frame_done, 0, 0);
+		pthread_barrier_init(&gate, NULL, 5);
+		pin(0);
+		pthread_create(&id, NULL, holder_main, NULL);
+		for (i = 0; i < 3; i++)
+			pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
+		pthread_barrier_wait(&gate);
+		sem_wait(&frame_done);
+		prio_set(SCHED_FIFO, 5);
+		begin = now();
+		syscall(SYS_futex, &pi_lock, FUTEX_LOCK_PI, 0, NULL, NULL, 0);
+		begin = now() - begin;
+		syscall(SYS_futex, &pi_lock, FUTEX_UNLOCK_PI, 0, NULL, NULL, 0);
+		prio_set(SCHED_OTHER, 0);
+		stop = 1;
+		pthread_join(id, NULL);
+		for (i = 0; i < 3; i++)
+			pthread_join(hogs[i].id, NULL);
+		worst = begin > worst ? begin : worst;
+	}
+	CHECK("futex-herda-tempo-real", worst < 10 * MS, "esperou até %.2f ms por um trecho de 1 ms", worst / 1e6);
+}
+
+static struct { int rounds, missed; long worst; } audio;
+
+static void *audio_main(void *arg)
+{
+	long t;
+
+	pin(7);
+	prio_set(SCHED_FIFO, 3);
+	pthread_barrier_wait(&gate);
+	t = now();
+	for (int i = 0; i < audio.rounds; i++) {
+		long late;
+
+		until(t += 5 * MS);
+		late = now() - t;
+		audio.worst = late > audio.worst ? late : audio.worst;
+		work(MS);
+		audio.missed += now() > t + 5 * MS;
+	}
+	return arg;
+}
+
+/* A thread de áudio toca a cada 5 ms enquanto a interface e o resto disputam o mesmo núcleo. */
+static void check_audio(void)
+{
+	struct hog hogs[4] = { { .cpu = 7, .nice = -10 }, { .cpu = 7 }, { .cpu = 7 }, { .cpu = 7, .nice = 10 } };
+	pthread_t id;
+	int i;
+
+	audio.rounds = 300;
+	stop = 0;
+	pthread_barrier_init(&gate, NULL, 6);
+	pthread_create(&id, NULL, audio_main, NULL);
+	for (i = 0; i < 4; i++)
+		pthread_create(&hogs[i].id, NULL, hog_main, &hogs[i]);
+	pthread_barrier_wait(&gate);
+	pthread_join(id, NULL);
+	stop = 1;
+	for (i = 0; i < 4; i++)
+		pthread_join(hogs[i].id, NULL);
+	CHECK("audio-com-a-cpu-ocupada", !audio.missed, "%d de %d períodos perdidos, atraso de até %.0f us", audio.missed, audio.rounds, audio.worst / 1e3);
+}
+
+static volatile int forking;
+
+static void *forks_main(void *arg)
+{
+	volatile long *count = arg;
+	char *const argv[] = { "init", "filho", NULL };
+
+	pin(7);
+	prio_set(SCHED_OTHER, 2);
+	while (forking) {
+		pid_t pid = vfork();
+		int status = -1;
+
+		if (!pid) {
+			execv("/proc/self/exe", argv);
+			_exit(99);
+		}
+		waitpid(pid, &status, 0);
+		count[0]++;
+		count[1] += !WIFEXITED(status) || WEXITSTATUS(status);
+	}
+	return arg;
+}
+
+/* O processo filho: confere que fork e exec mantêm a prioridade e faz um pouco de trabalho. */
+static int child_main(void)
+{
+	struct prio p = prio_now();
+
+	work(2 * MS);
+	return p.policy != SCHED_OTHER || p.nice != 2;
+}
+
+/* Processos que nascem e morrem sem parar, como um script, contra a interface no mesmo núcleo. */
+static void measure_forks(void)
+{
+	static const struct scene s = { .name = "interface-e-forks", .period = 8333333, .ui = 1500000, .render = 2500000, .frames = 60 };
+	volatile long count[2] = { 0 };
+	pthread_t id;
+
+	forking = 1;
+	pthread_create(&id, NULL, forks_main, (void *)count);
+	run_scene(&s, 7, "");
+	forking = 0;
+	pthread_join(id, NULL);
+	CHECK("fork-e-exec-mantem-a-prioridade", count[0] > 20 && !count[1], "%ld processos, %ld com outra", count[0], count[1]);
+}
