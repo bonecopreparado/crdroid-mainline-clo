@@ -1,0 +1,6417 @@
+{
+ "schema": 1,
+ "quando": "2027-01-01",
+ "aviso": "Números de uma máquina virtual que conta instruções. Nada aqui é desempenho de telefone.",
+ "kernels": {
+  "reference": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 22,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3256.21,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.312,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.762,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.0,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.002,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      3.056,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      11.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.799,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.753,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      16.086,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.771,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      33.889,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      18.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      48.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      219.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.14,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.778,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      26.118,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      27.232,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      79.167,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      70.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      202.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      57.51,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      31.402,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      122.343,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      53.531,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -23335.5,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.797,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.916,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.849,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.184,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.338,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3479.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.517,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      3485.0,
+      "votos"
+     ],
+     "toque-depois-de-parado-piso30": [
+      29.054,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-piso30": [
+      35.944,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-piso30": [
+      7.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-piso30": [
+      8.852,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-piso30": [
+      14.241,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-piso30": [
+      14.335,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-piso30": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-piso30": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-piso30": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-piso30": [
+      960.0,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-piso60": [
+      19.878,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-piso60": [
+      19.906,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-piso60": [
+      6.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-piso60": [
+      8.848,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-piso60": [
+      14.154,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-piso60": [
+      14.167,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-piso60": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-piso60": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-piso60": [
+      1747.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-piso60": [
+      1747.0,
+      "MHz enquanto roda"
+     ],
+     "subida-frequencia-inicial": [
+      844.8,
+      "MHz"
+     ],
+     "binder-chamada-mesma-prioridade": [
+      45827.0,
+      "ns"
+     ],
+     "binder-chamada-de-nice-10": [
+      45724.0,
+      "ns"
+     ],
+     "quadro-com-binder-p50": [
+      5.296,
+      "ms"
+     ],
+     "quadro-com-binder-p99": [
+      10.677,
+      "ms"
+     ],
+     "quadro-com-binder-atrasados": [
+      21.574,
+      "%"
+     ],
+     "quadro-com-binder-melhor-rodada": [
+      10.0,
+      "% de atrasados"
+     ],
+     "quadro-com-binder-pior-rodada": [
+      31.667,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadro-p50": [
+      5.048,
+      "ms"
+     ],
+     "interface-e-forks-quadro-p99": [
+      8.226,
+      "ms"
+     ],
+     "interface-e-forks-quadro-pior": [
+      9.02,
+      "ms"
+     ],
+     "interface-e-forks-quadros-atrasados": [
+      0.648,
+      "%"
+     ],
+     "interface-e-forks-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-pior-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadros-pulados": [
+      7.0,
+      "quadros"
+     ],
+     "interface-em-grupos-quadro-p50": [
+      7.07,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99": [
+      13.03,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior": [
+      15.824,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados": [
+      11.852,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada": [
+      40.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados": [
+      253.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo": [
+      60.725,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50": [
+      29.853,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99": [
+      40.098,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior": [
+      43.429,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados": [
+      99.722,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada": [
+      97.5,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados": [
+      941.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo": [
+      65.881,
+      "% da CPU"
+     ],
+     "interface-em-grupos-quadro-p50-fundo-5": [
+      4.072,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99-fundo-5": [
+      7.428,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior-fundo-5": [
+      7.7,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados-fundo-5": [
+      0.0,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados-fundo-5": [
+      0.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo-fundo-5": [
+      51.917,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50-fundo-5": [
+      13.121,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99-fundo-5": [
+      16.515,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior-fundo-5": [
+      18.784,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados-fundo-5": [
+      0.556,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada-fundo-5": [
+      2.5,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados-fundo-5": [
+      4.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo-fundo-5": [
+      23.423,
+      "% da CPU"
+     ]
+    }
+   },
+   "memória": {
+    "verificações": 14,
+    "falhas": [],
+    "valores": {
+     "sair-para-a-zram": [
+      32271.202,
+      "instruções por página"
+     ],
+     "voltar-da-zram": [
+      15116.884,
+      "instruções por página"
+     ],
+     "alocar-sob-pressao": [
+      46113.812,
+      "instruções por página"
+     ],
+     "varridas-por-recuperada": [
+      1.003,
+      "páginas"
+     ],
+     "leitor-acordar-p50": [
+      75.085,
+      "µs"
+     ],
+     "leitor-acordar-p95": [
+      1477.677,
+      "µs"
+     ],
+     "leitor-acordar-p99": [
+      2186.634,
+      "µs"
+     ],
+     "leitor-acordar-pior": [
+      2189.749,
+      "µs"
+     ],
+     "leitor-16-paginas-p50": [
+      249.312,
+      "µs"
+     ],
+     "leitor-16-paginas-p95": [
+      277.936,
+      "µs"
+     ],
+     "leitor-16-paginas-p99": [
+      282.768,
+      "µs"
+     ],
+     "leitor-16-paginas-pior": [
+      3084.016,
+      "µs"
+     ],
+     "pgmajfault": [
+      455.777125,
+      "por troca de app",
+      {
+       "1": 535.083,
+       "2": 560.1,
+       "3": 371.933,
+       "4": 495.817,
+       "5": 398.367,
+       "6": 339.55,
+       "7": 463.3,
+       "8": 482.067
+      }
+     ],
+     "pswpin": [
+      454.59575,
+      "por troca de app",
+      {
+       "1": 533.65,
+       "2": 558.8,
+       "3": 371.033,
+       "4": 494.65,
+       "5": 397.15,
+       "6": 338.6,
+       "7": 462.083,
+       "8": 480.8
+      }
+     ],
+     "pswpout": [
+      721.80425,
+      "por troca de app",
+      {
+       "1": 830.767,
+       "2": 857.033,
+       "3": 705.1,
+       "4": 503.083,
+       "5": 609.117,
+       "6": 498.117,
+       "7": 981.067,
+       "8": 790.15
+      }
+     ],
+     "workingset_refault_anon": [
+      454.5605,
+      "por troca de app",
+      {
+       "1": 533.4,
+       "2": 558.8,
+       "3": 371.017,
+       "4": 494.667,
+       "5": 397.15,
+       "6": 338.383,
+       "7": 462.2,
+       "8": 480.867
+      }
+     ],
+     "workingset_refault_file": [
+      702.618875,
+      "por troca de app",
+      {
+       "1": 898.55,
+       "2": 718.517,
+       "3": 613.25,
+       "4": 561.417,
+       "5": 684.75,
+       "6": 530.95,
+       "7": 851.467,
+       "8": 762.05
+      }
+     ],
+     "varridas": [
+      1995.81675,
+      "por troca de app",
+      {
+       "1": 2094.717,
+       "2": 2159.883,
+       "3": 1804.517,
+       "4": 1409.833,
+       "5": 1717.717,
+       "6": 1883.067,
+       "7": 2334.333,
+       "8": 2562.467
+      }
+     ]
+    }
+   }
+  },
+  "sched-balance": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3259.88,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.744,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.011,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.021,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      3.056,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      6.667,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      11.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.902,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.786,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      16.094,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.797,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      37.222,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      23.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      46.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      226.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.544,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.78,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.437,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.183,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      75.0,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      62.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      92.5,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      188.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      56.152,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "sched-slice": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      1334.841,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.814,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.002,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.004,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.778,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      10.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.84,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.018,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.276,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.777,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      26.389,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      11.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      41.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      202.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      69.203,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      20.096,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      25.379,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.647,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      87.083,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      72.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      97.5,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      213.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      58.497,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "sched-pelt": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 21,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3258.004,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.684,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.002,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.011,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.778,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      10.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.863,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.4,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.219,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.134,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      39.722,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      20.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      88.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      237.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.84,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      20.09,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      25.422,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.078,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      88.75,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      75.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      218.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      59.102,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      34.118,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      127.453,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      56.544,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -26669.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      44.147,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      44.195,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      53.75,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      4.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      13.18,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      21.066,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      21.083,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      5.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      18.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1188.209,
+      "MHz enquanto roda"
+     ],
+     "ddr-votos": [
+      2786.0,
+      "votos"
+     ],
+     "subida-primeira-mudanca-x2": [
+      20.7,
+      "ms"
+     ],
+     "subida-ate-o-teto-x2": [
+      67.368,
+      "ms"
+     ],
+     "subida-trabalho-perdido-x2": [
+      31.012,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-x2": [
+      -13327.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-x2": [
+      24.623,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-x2": [
+      38.02,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-x2": [
+      50.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-x2": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-x2": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-x2": [
+      3.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-x2": [
+      13.18,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-x2": [
+      21.062,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-x2": [
+      21.089,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-x2": [
+      5.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-x2": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-x2": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-x2": [
+      18.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-x2": [
+      1224.325,
+      "MHz enquanto roda"
+     ],
+     "subida-primeira-mudanca-x4": [
+      10.788,
+      "ms"
+     ],
+     "subida-ate-o-teto-x4": [
+      37.458,
+      "ms"
+     ],
+     "subida-trabalho-perdido-x4": [
+      16.839,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-x4": [
+      -6671.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-x4": [
+      17.057,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-x4": [
+      29.45,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-x4": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-x4": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-x4": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-x4": [
+      3.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-x4": [
+      13.181,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-x4": [
+      21.062,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-x4": [
+      21.086,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-x4": [
+      5.556,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-x4": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-x4": [
+      6.667,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-x4": [
+      20.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-x4": [
+      1492.531,
+      "MHz enquanto roda"
+     ]
+    }
+   }
+  },
+  "sched-bore": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 22,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3371.757,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      6.58,
+      "ms"
+     ],
+     "fatia-configurada": [
+      3.333,
+      "ms"
+     ],
+     "sched_bore": [
+      1.0,
+      "chave"
+     ],
+     "tarefa-longa": [
+      11.29,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.075,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      7.409,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      7.418,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      1.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.564,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.403,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      10.743,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      10.747,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      2.5,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      16.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      54.985,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      16.452,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      23.115,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      23.125,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      5.0,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      12.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      26.927,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      31.369,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      122.518,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      53.57,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -23343.5,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.776,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.954,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.876,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.274,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      15.295,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      4072.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.491,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      4078.0,
+      "votos"
+     ],
+     "subida-frequencia-inicial": [
+      844.8,
+      "MHz"
+     ],
+     "binder-chamada-mesma-prioridade": [
+      46308.0,
+      "ns"
+     ],
+     "binder-chamada-de-nice-10": [
+      46269.0,
+      "ns"
+     ],
+     "quadro-com-binder-p50": [
+      4.04,
+      "ms"
+     ],
+     "quadro-com-binder-p99": [
+      10.729,
+      "ms"
+     ],
+     "quadro-com-binder-atrasados": [
+      2.5,
+      "%"
+     ],
+     "quadro-com-binder-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "quadro-com-binder-pior-rodada": [
+      8.333,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadro-p50": [
+      5.985,
+      "ms"
+     ],
+     "interface-e-forks-quadro-p99": [
+      8.632,
+      "ms"
+     ],
+     "interface-e-forks-quadro-pior": [
+      9.124,
+      "ms"
+     ],
+     "interface-e-forks-quadros-atrasados": [
+      4.815,
+      "%"
+     ],
+     "interface-e-forks-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-e-forks-pior-rodada": [
+      8.333,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadros-pulados": [
+      52.0,
+      "quadros"
+     ],
+     "interface-em-grupos-quadro-p50": [
+      7.411,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99": [
+      20.739,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior": [
+      20.74,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados": [
+      17.407,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada": [
+      11.667,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada": [
+      23.333,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados": [
+      207.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo": [
+      59.963,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50": [
+      29.976,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99": [
+      44.335,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior": [
+      44.355,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados": [
+      98.472,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados": [
+      974.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo": [
+      66.631,
+      "% da CPU"
+     ],
+     "interface-em-grupos-quadro-p50-fundo-5": [
+      4.077,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99-fundo-5": [
+      7.433,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior-fundo-5": [
+      10.767,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados-fundo-5": [
+      0.463,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada-fundo-5": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados-fundo-5": [
+      5.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo-fundo-5": [
+      52.31,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50-fundo-5": [
+      13.146,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99-fundo-5": [
+      19.796,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior-fundo-5": [
+      19.823,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados-fundo-5": [
+      3.75,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada-fundo-5": [
+      15.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados-fundo-5": [
+      28.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo-fundo-5": [
+      25.851,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "sched-hz1000": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 18,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3258.77,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.003,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.229,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.083,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      7.025,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      7.05,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      51.93,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      8.402,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      12.063,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      12.803,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      51.944,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      41.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      65.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      295.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      72.992,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      21.366,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.179,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      24.541,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      100.0,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      240.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      60.534,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      36.895,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      125.896,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      56.407,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -25002.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.898,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.985,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.881,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.303,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.311,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3146.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.255,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      3152.0,
+      "votos"
+     ]
+    }
+   }
+  },
+  "cpu-rampup": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 22,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3253.592,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.802,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      8.997,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.008,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.5,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      9.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.546,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.814,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      14.481,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.425,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      39.722,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      8.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      81.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      238.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      71.091,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.815,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      25.363,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.155,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      79.583,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      60.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      218.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      58.988,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      31.329,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      121.716,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      53.479,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -23336.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.769,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.836,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.848,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.173,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.23,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3274.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.383,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      3280.0,
+      "votos"
+     ],
+     "subida-primeira-mudanca-rampa32": [
+      7.245,
+      "ms"
+     ],
+     "subida-ate-o-teto-rampa32": [
+      40.58,
+      "ms"
+     ],
+     "subida-trabalho-perdido-rampa32": [
+      15.317,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-rampa32": [
+      -10002.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-rampa32": [
+      25.991,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa32": [
+      26.266,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa32": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa32": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa32": [
+      8.849,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa32": [
+      14.172,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa32": [
+      14.36,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa32": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa32": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa32": [
+      1251.494,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa32": [
+      931.231,
+      "MHz enquanto roda"
+     ],
+     "subida-primeira-mudanca-rampa16": [
+      8.175,
+      "ms"
+     ],
+     "subida-ate-o-teto-rampa16": [
+      28.176,
+      "ms"
+     ],
+     "subida-trabalho-perdido-rampa16": [
+      11.331,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-rampa16": [
+      -6669.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-rampa16": [
+      21.578,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa16": [
+      23.063,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa16": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa16": [
+      5.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa16": [
+      8.856,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa16": [
+      14.172,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa16": [
+      14.3,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa16": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa16": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa16": [
+      1367.841,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa16": [
+      1020.942,
+      "MHz enquanto roda"
+     ],
+     "subida-primeira-mudanca-rampa8": [
+      4.696,
+      "ms"
+     ],
+     "subida-ate-o-teto-rampa8": [
+      18.025,
+      "ms"
+     ],
+     "subida-trabalho-perdido-rampa8": [
+      6.563,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-rampa8": [
+      -6669.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-rampa8": [
+      18.014,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa8": [
+      18.236,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa8": [
+      50.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa8": [
+      5.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa8": [
+      8.848,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa8": [
+      14.182,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa8": [
+      14.224,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa8": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa8": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa8": [
+      1614.035,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa8": [
+      1208.12,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-piso30": [
+      32.1,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-piso30": [
+      35.96,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-piso30": [
+      6.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-piso30": [
+      8.852,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-piso30": [
+      14.259,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-piso30": [
+      14.4,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-piso30": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-piso30": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-piso30": [
+      1075.094,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-piso30": [
+      960.0,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-piso60": [
+      19.879,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-piso60": [
+      19.903,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-piso60": [
+      6.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-piso60": [
+      8.85,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-piso60": [
+      14.184,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-piso60": [
+      14.358,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-piso60": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-piso60": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-piso60": [
+      1747.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-piso60": [
+      1747.0,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-rampa16-piso30": [
+      19.642,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa16-piso30": [
+      21.372,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa16-piso30": [
+      7.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa16-piso30": [
+      8.847,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa16-piso30": [
+      14.198,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa16-piso30": [
+      14.4,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa16-piso30": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa16-piso30": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa16-piso30": [
+      1369.113,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa16-piso30": [
+      1033.02,
+      "MHz enquanto roda"
+     ],
+     "subida-frequencia-inicial": [
+      844.8,
+      "MHz"
+     ]
+    }
+   }
+  },
+  "cpufreq-fast": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 18,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3248.82,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.654,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.07,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.013,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.022,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      4.167,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      6.667,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      15.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      54.318,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.555,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.295,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      15.813,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      34.444,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      10.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      83.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      238.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.923,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.778,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.849,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.144,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      77.083,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      57.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      207.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      57.937,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      0.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      31.461,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      123.208,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      53.842,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -26634.5,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.782,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.908,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.849,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.148,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.303,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3271.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      0.002,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      2414.0,
+      "votos"
+     ],
+     "subida-frequencia-inicial": [
+      844.8,
+      "MHz"
+     ]
+    }
+   }
+  },
+  "zram-lz4": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "memória": {
+    "verificações": 14,
+    "falhas": [],
+    "valores": {
+     "sair-para-a-zram": [
+      32214.829,
+      "instruções por página"
+     ],
+     "voltar-da-zram": [
+      15193.71,
+      "instruções por página"
+     ],
+     "alocar-sob-pressao": [
+      46197.291,
+      "instruções por página"
+     ],
+     "varridas-por-recuperada": [
+      1.003,
+      "páginas"
+     ],
+     "leitor-acordar-p50": [
+      76.927,
+      "µs"
+     ],
+     "leitor-acordar-p95": [
+      1597.08,
+      "µs"
+     ],
+     "leitor-acordar-p99": [
+      2365.725,
+      "µs"
+     ],
+     "leitor-acordar-pior": [
+      3143.062,
+      "µs"
+     ],
+     "leitor-16-paginas-p50": [
+      238.96,
+      "µs"
+     ],
+     "leitor-16-paginas-p95": [
+      250.24,
+      "µs"
+     ],
+     "leitor-16-paginas-p99": [
+      258.448,
+      "µs"
+     ],
+     "leitor-16-paginas-pior": [
+      497.344,
+      "µs"
+     ],
+     "pgmajfault": [
+      492.537625,
+      "por troca de app",
+      {
+       "1": 365.9,
+       "2": 382.9,
+       "3": 434.017,
+       "4": 684.917,
+       "5": 390.15,
+       "6": 481.517,
+       "7": 665.9,
+       "8": 535.0
+      }
+     ],
+     "pswpin": [
+      491.345875,
+      "por troca de app",
+      {
+       "1": 365.0,
+       "2": 381.95,
+       "3": 433.15,
+       "4": 683.417,
+       "5": 389.183,
+       "6": 480.433,
+       "7": 663.567,
+       "8": 534.067
+      }
+     ],
+     "pswpout": [
+      509.75625,
+      "por troca de app",
+      {
+       "1": 449.8,
+       "2": 705.3,
+       "3": 355.083,
+       "4": 398.517,
+       "5": 399.367,
+       "6": 625.45,
+       "7": 599.033,
+       "8": 545.5
+      }
+     ],
+     "workingset_refault_anon": [
+      491.28125,
+      "por troca de app",
+      {
+       "1": 365.017,
+       "2": 381.95,
+       "3": 432.967,
+       "4": 683.367,
+       "5": 389.1,
+       "6": 480.433,
+       "7": 663.333,
+       "8": 534.083
+      }
+     ],
+     "workingset_refault_file": [
+      564.84175,
+      "por troca de app",
+      {
+       "1": 416.65,
+       "2": 467.1,
+       "3": 378.567,
+       "4": 861.517,
+       "5": 415.033,
+       "6": 523.517,
+       "7": 973.1,
+       "8": 483.25
+      }
+     ],
+     "varridas": [
+      1494.4625,
+      "por troca de app",
+      {
+       "1": 1159.933,
+       "2": 1594.333,
+       "3": 1128.9,
+       "4": 1615.067,
+       "5": 1220.75,
+       "6": 1484.017,
+       "7": 2312.283,
+       "8": 1440.417
+      }
+     ]
+    }
+   }
+  },
+  "mglru-fg": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3250.552,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.752,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      8.998,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.003,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.222,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      8.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.46,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.667,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      16.155,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.737,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      30.0,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      16.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      45.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      207.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      69.498,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      18.769,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.459,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      24.76,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      77.917,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      62.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      90.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      192.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      56.47,
+      "% da CPU"
+     ]
+    }
+   },
+   "memória": {
+    "verificações": 14,
+    "falhas": [],
+    "valores": {
+     "sair-para-a-zram": [
+      32284.921,
+      "instruções por página"
+     ],
+     "voltar-da-zram": [
+      15078.703,
+      "instruções por página"
+     ],
+     "alocar-sob-pressao": [
+      46391.769,
+      "instruções por página"
+     ],
+     "varridas-por-recuperada": [
+      1.004,
+      "páginas"
+     ],
+     "leitor-acordar-p50": [
+      77.083,
+      "µs"
+     ],
+     "leitor-acordar-p95": [
+      1552.888,
+      "µs"
+     ],
+     "leitor-acordar-p99": [
+      2299.636,
+      "µs"
+     ],
+     "leitor-acordar-pior": [
+      3056.901,
+      "µs"
+     ],
+     "leitor-16-paginas-p50": [
+      248.896,
+      "µs"
+     ],
+     "leitor-16-paginas-p95": [
+      276.736,
+      "µs"
+     ],
+     "leitor-16-paginas-p99": [
+      282.048,
+      "µs"
+     ],
+     "leitor-16-paginas-pior": [
+      720.304,
+      "µs"
+     ],
+     "pgmajfault": [
+      448.71875,
+      "por troca de app",
+      {
+       "1": 524.933,
+       "2": 426.817,
+       "3": 411.95,
+       "4": 376.717,
+       "5": 378.617,
+       "6": 366.883,
+       "7": 504.75,
+       "8": 599.083
+      }
+     ],
+     "pswpin": [
+      447.26025000000004,
+      "por troca de app",
+      {
+       "1": 523.633,
+       "2": 425.25,
+       "3": 410.533,
+       "4": 374.833,
+       "5": 377.883,
+       "6": 364.8,
+       "7": 503.267,
+       "8": 597.883
+      }
+     ],
+     "pswpout": [
+      602.6625,
+      "por troca de app",
+      {
+       "1": 931.55,
+       "2": 555.5,
+       "3": 485.883,
+       "4": 523.667,
+       "5": 649.0,
+       "6": 531.75,
+       "7": 505.017,
+       "8": 638.933
+      }
+     ],
+     "workingset_refault_anon": [
+      447.175,
+      "por troca de app",
+      {
+       "1": 523.517,
+       "2": 425.267,
+       "3": 410.483,
+       "4": 374.65,
+       "5": 377.667,
+       "6": 364.633,
+       "7": 503.283,
+       "8": 597.9
+      }
+     ],
+     "workingset_refault_file": [
+      544.589625,
+      "por troca de app",
+      {
+       "1": 694.183,
+       "2": 593.167,
+       "3": 368.0,
+       "4": 673.267,
+       "5": 352.5,
+       "6": 603.4,
+       "7": 580.9,
+       "8": 491.3
+      }
+     ],
+     "varridas": [
+      1661.860375,
+      "por troca de app",
+      {
+       "1": 2171.333,
+       "2": 2034.083,
+       "3": 1339.467,
+       "4": 1605.483,
+       "5": 1405.8,
+       "6": 1776.85,
+       "7": 1380.5,
+       "8": 1581.367
+      }
+     ]
+    }
+   }
+  },
+  "mm-prefetch": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "memória": {
+    "verificações": 14,
+    "falhas": [],
+    "valores": {
+     "sair-para-a-zram": [
+      32270.886,
+      "instruções por página"
+     ],
+     "voltar-da-zram": [
+      15116.572,
+      "instruções por página"
+     ],
+     "alocar-sob-pressao": [
+      46074.958,
+      "instruções por página"
+     ],
+     "varridas-por-recuperada": [
+      1.002,
+      "páginas"
+     ],
+     "leitor-acordar-p50": [
+      76.252,
+      "µs"
+     ],
+     "leitor-acordar-p95": [
+      1434.639,
+      "µs"
+     ],
+     "leitor-acordar-p99": [
+      2122.292,
+      "µs"
+     ],
+     "leitor-acordar-pior": [
+      2122.539,
+      "µs"
+     ],
+     "leitor-16-paginas-p50": [
+      248.72,
+      "µs"
+     ],
+     "leitor-16-paginas-p95": [
+      278.16,
+      "µs"
+     ],
+     "leitor-16-paginas-p99": [
+      406.88,
+      "µs"
+     ],
+     "leitor-16-paginas-pior": [
+      4642.672,
+      "µs"
+     ],
+     "pgmajfault": [
+      412.764625,
+      "por troca de app",
+      {
+       "1": 370.817,
+       "2": 422.95,
+       "3": 487.717,
+       "4": 403.033,
+       "5": 396.233,
+       "6": 466.217,
+       "7": 374.7,
+       "8": 380.45
+      }
+     ],
+     "pswpin": [
+      411.600125,
+      "por troca de app",
+      {
+       "1": 369.85,
+       "2": 421.4,
+       "3": 486.683,
+       "4": 401.417,
+       "5": 395.167,
+       "6": 465.2,
+       "7": 373.717,
+       "8": 379.367
+      }
+     ],
+     "pswpout": [
+      593.56675,
+      "por troca de app",
+      {
+       "1": 590.717,
+       "2": 414.433,
+       "3": 649.033,
+       "4": 77.217,
+       "5": 722.95,
+       "6": 735.0,
+       "7": 958.067,
+       "8": 601.117
+      }
+     ],
+     "workingset_refault_anon": [
+      411.495875,
+      "por troca de app",
+      {
+       "1": 369.65,
+       "2": 421.217,
+       "3": 486.433,
+       "4": 401.433,
+       "5": 394.967,
+       "6": 465.15,
+       "7": 373.55,
+       "8": 379.567
+      }
+     ],
+     "workingset_refault_file": [
+      617.166625,
+      "por troca de app",
+      {
+       "1": 351.283,
+       "2": 558.367,
+       "3": 545.767,
+       "4": 1085.05,
+       "5": 709.233,
+       "6": 663.6,
+       "7": 574.583,
+       "8": 449.45
+      }
+     ],
+     "varridas": [
+      1626.7437499999999,
+      "por troca de app",
+      {
+       "1": 1328.05,
+       "2": 1353.283,
+       "3": 1435.4,
+       "4": 1521.667,
+       "5": 1945.283,
+       "6": 2079.85,
+       "7": 1899.35,
+       "8": 1451.067
+      }
+     ]
+    }
+   }
+  },
+  "gpu-fuse4": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3252.546,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.712,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      8.996,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.007,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.5,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      9.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.454,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.837,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      16.137,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.325,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      39.444,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      16.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      86.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      241.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.991,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      18.769,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.745,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      27.208,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      82.5,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      67.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      97.5,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      206.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      57.881,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "gpu-acd": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3257.216,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.312,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.675,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.07,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      8.996,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.001,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.5,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      9.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.541,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.815,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.718,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.148,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      30.833,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      18.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      46.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      224.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.275,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.781,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      25.386,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.685,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      85.0,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      70.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      92.5,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      209.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      58.26,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "gpu-bandwidth": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3256.21,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.312,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.762,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.069,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.0,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.008,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.5,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      9.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.821,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.847,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      14.841,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.516,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      41.389,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      26.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      86.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      238.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.976,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.785,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.905,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      25.361,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      77.5,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      52.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      203.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      57.616,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "gpu-turbo": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3254.596,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.923,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.07,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.005,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.009,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.778,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      10.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.781,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.745,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.099,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.402,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      32.778,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      20.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      43.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      217.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      70.103,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.774,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.797,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      25.342,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      80.417,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      57.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      207.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      57.931,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "thinlto": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 18,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3309.047,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.323,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.873,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.07,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.002,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.027,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      2.222,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      8.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.475,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.475,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.35,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.377,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      30.556,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      18.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      48.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      216.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      69.984,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      19.855,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      26.785,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.804,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      81.667,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      62.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      92.5,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      197.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      56.944,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      0.022,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      127.576,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      56.631,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -26669.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.773,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.832,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.853,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.177,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.242,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      2826.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.289,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      2832.0,
+      "votos"
+     ]
+    }
+   }
+  },
+  "cpu-low-opps": {
+   "cpu": {
+    "verificações": 18,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3250.124,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      3.333,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.8,
+      "ms"
+     ],
+     "tarefa-longa": [
+      27.885,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.07,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      9.002,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      9.012,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      3.889,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      6.667,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      14.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      54.303,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.434,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      15.806,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      16.173,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      32.778,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      20.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      45.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      205.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      69.513,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      18.774,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      24.79,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      26.855,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      82.5,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      72.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      210.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      58.152,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-frequencia-inicial": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca": [
+      31.667,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      122.679,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      53.657,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -23340.5,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.791,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.921,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.851,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.308,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.419,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3190.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.41,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      3195.0,
+      "votos"
+     ]
+    }
+   }
+  },
+  "binder-prio": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 29,
+    "falhas": [],
+    "valores": {
+     "binder-herda-prioridade": [
+      1.0,
+      "chave"
+     ],
+     "binder-chamada-mesma-prioridade": [
+      46360.0,
+      "ns"
+     ],
+     "binder-chamada-de-nice-10": [
+      49804.0,
+      "ns"
+     ],
+     "quadro-com-binder-p50": [
+      4.178,
+      "ms"
+     ],
+     "quadro-com-binder-p99": [
+      6.852,
+      "ms"
+     ],
+     "quadro-com-binder-atrasados": [
+      0.37,
+      "%"
+     ],
+     "quadro-com-binder-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "quadro-com-binder-pior-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadro-p50": [
+      4.791,
+      "ms"
+     ],
+     "interface-e-forks-quadro-p99": [
+      8.344,
+      "ms"
+     ],
+     "interface-e-forks-quadro-pior": [
+      9.038,
+      "ms"
+     ],
+     "interface-e-forks-quadros-atrasados": [
+      1.019,
+      "%"
+     ],
+     "interface-e-forks-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadros-pulados": [
+      11.0,
+      "quadros"
+     ],
+     "interface-em-grupos-quadro-p50": [
+      7.192,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99": [
+      12.345,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior": [
+      15.824,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados": [
+      12.407,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada": [
+      25.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados": [
+      267.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo": [
+      61.243,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50": [
+      29.967,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99": [
+      39.788,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior": [
+      43.429,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados": [
+      99.444,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada": [
+      97.5,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados": [
+      943.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo": [
+      65.951,
+      "% da CPU"
+     ],
+     "interface-em-grupos-quadro-p50-fundo-5": [
+      4.072,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99-fundo-5": [
+      7.428,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior-fundo-5": [
+      7.987,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados-fundo-5": [
+      0.0,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados-fundo-5": [
+      0.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo-fundo-5": [
+      51.867,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50-fundo-5": [
+      13.122,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99-fundo-5": [
+      16.506,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior-fundo-5": [
+      18.783,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados-fundo-5": [
+      0.417,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada-fundo-5": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados-fundo-5": [
+      3.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo-fundo-5": [
+      23.319,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "sched-bore com sched-balance": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 16,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3368.774,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      6.494,
+      "ms"
+     ],
+     "fatia-configurada": [
+      3.333,
+      "ms"
+     ],
+     "sched_bore": [
+      1.0,
+      "chave"
+     ],
+     "tarefa-longa": [
+      11.587,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.075,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      7.409,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      7.416,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      53.383,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.403,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      10.747,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      14.075,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      3.056,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      15.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      54.772,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      16.452,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      23.119,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      23.12,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      5.0,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      12.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      26.998,
+      "% da CPU"
+     ]
+    }
+   }
+  },
+  "sched-bore com sched-hz1000": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 18,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      3372.534,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      2.986,
+      "ms"
+     ],
+     "fatia-configurada": [
+      2.0,
+      "ms"
+     ],
+     "sched_bore": [
+      1.0,
+      "chave"
+     ],
+     "tarefa-longa": [
+      14.577,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.09,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      7.092,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      7.117,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      51.804,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      6.091,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      11.091,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      11.092,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      5.0,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      6.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      18.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      54.044,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      15.325,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      22.367,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      22.386,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      26.25,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      20.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      30.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      64.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      38.619,
+      "% da CPU"
+     ],
+     "threads-sugov": [
+      3.0,
+      "threads"
+     ],
+     "subida-primeira-mudanca": [
+      34.048,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      125.048,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      55.682,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -24002.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.905,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.973,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      9.037,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.47,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.598,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3539.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      5.306,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      3545.0,
+      "votos"
+     ]
+    }
+   }
+  },
+  "série inteira": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 47,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      1338.175,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      6.494,
+      "ms"
+     ],
+     "fatia-configurada": [
+      3.333,
+      "ms"
+     ],
+     "sched_bore": [
+      1.0,
+      "chave"
+     ],
+     "tarefa-longa": [
+      11.67,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.075,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      7.408,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      7.409,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      1.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      52.943,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      7.404,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      10.742,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      10.763,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      2.222,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      15.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      54.778,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      16.452,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      23.12,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      23.129,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      5.0,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      12.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      26.98,
+      "% da CPU"
+     ],
+     "binder-chamada-mesma-prioridade": [
+      46945.0,
+      "ns"
+     ],
+     "binder-chamada-de-nice-10": [
+      50502.0,
+      "ns"
+     ],
+     "quadro-com-binder-p50": [
+      4.026,
+      "ms"
+     ],
+     "quadro-com-binder-p99": [
+      5.363,
+      "ms"
+     ],
+     "quadro-com-binder-atrasados": [
+      0.0,
+      "%"
+     ],
+     "quadro-com-binder-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "quadro-com-binder-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadro-p50": [
+      5.883,
+      "ms"
+     ],
+     "interface-e-forks-quadro-p99": [
+      8.973,
+      "ms"
+     ],
+     "interface-e-forks-quadro-pior": [
+      9.158,
+      "ms"
+     ],
+     "interface-e-forks-quadros-atrasados": [
+      4.722,
+      "%"
+     ],
+     "interface-e-forks-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-pior-rodada": [
+      10.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadros-pulados": [
+      17.0,
+      "quadros"
+     ],
+     "interface-em-grupos-quadro-p50": [
+      7.411,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99": [
+      20.739,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior": [
+      20.74,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados": [
+      18.889,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada": [
+      15.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada": [
+      25.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados": [
+      76.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo": [
+      60.446,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50": [
+      29.996,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99": [
+      44.353,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior": [
+      44.361,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados": [
+      99.167,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada": [
+      95.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados": [
+      333.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo": [
+      67.128,
+      "% da CPU"
+     ],
+     "interface-em-grupos-quadro-p50-fundo-5": [
+      4.077,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99-fundo-5": [
+      10.74,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior-fundo-5": [
+      10.751,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados-fundo-5": [
+      1.667,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada-fundo-5": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada-fundo-5": [
+      1.667,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados-fundo-5": [
+      6.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo-fundo-5": [
+      52.589,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50-fundo-5": [
+      13.141,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99-fundo-5": [
+      19.795,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior-fundo-5": [
+      19.797,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados-fundo-5": [
+      2.5,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada-fundo-5": [
+      5.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados-fundo-5": [
+      7.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo-fundo-5": [
+      25.091,
+      "% da CPU"
+     ],
+     "interface-e-mutex-quadro-p50": [
+      5.163,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p99": [
+      10.749,
+      "ms"
+     ],
+     "interface-e-mutex-quadros-atrasados": [
+      3.333,
+      "%"
+     ],
+     "interface-e-mutex-maior-espera": [
+      6.965,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p50-fundo-5": [
+      5.128,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p99-fundo-5": [
+      11.223,
+      "ms"
+     ],
+     "interface-e-mutex-quadros-atrasados-fundo-5": [
+      1.852,
+      "%"
+     ],
+     "interface-e-mutex-maior-espera-fundo-5": [
+      13.515,
+      "ms"
+     ],
+     "binder-herda-prioridade": [
+      1.0,
+      "chave"
+     ],
+     "threads-sugov": [
+      0.0,
+      "threads"
+     ],
+     "subida-frequencia-inicial": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca": [
+      31.739,
+      "ms"
+     ],
+     "subida-ate-o-teto": [
+      122.653,
+      "ms"
+     ],
+     "subida-trabalho-perdido": [
+      53.767,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr": [
+      -23324.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado": [
+      40.798,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior": [
+      40.907,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50": [
+      8.898,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99": [
+      14.345,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior": [
+      14.388,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "trocas-de-frequencia": [
+      3245.0,
+      "trocas"
+     ],
+     "threads-por-troca": [
+      0.01,
+      "us de CPU"
+     ],
+     "ddr-votos": [
+      2505.0,
+      "votos"
+     ],
+     "subida-frequencia-inicial-pelt16": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca-pelt16": [
+      19.386,
+      "ms"
+     ],
+     "subida-ate-o-teto-pelt16": [
+      66.052,
+      "ms"
+     ],
+     "subida-trabalho-perdido-pelt16": [
+      29.895,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-pelt16": [
+      -13324.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-pelt16": [
+      22.896,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-pelt16": [
+      36.681,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-pelt16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-pelt16": [
+      50.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-pelt16": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-pelt16": [
+      4.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-pelt16": [
+      9.133,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-pelt16": [
+      14.743,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-pelt16": [
+      14.768,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-pelt16": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-pelt16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-pelt16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-pelt16": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-pelt16": [
+      1190.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-pelt16": [
+      844.0,
+      "MHz enquanto roda"
+     ],
+     "subida-frequencia-inicial-pelt8": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca-pelt8": [
+      11.548,
+      "ms"
+     ],
+     "subida-ate-o-teto-pelt8": [
+      36.619,
+      "ms"
+     ],
+     "subida-trabalho-perdido-pelt8": [
+      16.988,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-pelt8": [
+      -6657.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-pelt8": [
+      14.82,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-pelt8": [
+      27.54,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-pelt8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-pelt8": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-pelt8": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-pelt8": [
+      4.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-pelt8": [
+      9.608,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-pelt8": [
+      15.393,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-pelt8": [
+      15.441,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-pelt8": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-pelt8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-pelt8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-pelt8": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-pelt8": [
+      1514.115,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-pelt8": [
+      956.303,
+      "MHz enquanto roda"
+     ],
+     "subida-frequencia-inicial-rampa32": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca-rampa32": [
+      9.842,
+      "ms"
+     ],
+     "subida-ate-o-teto-rampa32": [
+      43.919,
+      "ms"
+     ],
+     "subida-trabalho-perdido-rampa32": [
+      17.348,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-rampa32": [
+      -13323.5,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-rampa32": [
+      26.104,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa32": [
+      29.175,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa32": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa32": [
+      5.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa32": [
+      8.899,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa32": [
+      14.186,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa32": [
+      14.233,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa32": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa32": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa32": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa32": [
+      1234.882,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa32": [
+      936.661,
+      "MHz enquanto roda"
+     ],
+     "subida-frequencia-inicial-rampa16": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca-rampa16": [
+      5.154,
+      "ms"
+     ],
+     "subida-ate-o-teto-rampa16": [
+      27.882,
+      "ms"
+     ],
+     "subida-trabalho-perdido-rampa16": [
+      10.772,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-rampa16": [
+      -6657.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-rampa16": [
+      21.615,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa16": [
+      23.7,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa16": [
+      100.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa16": [
+      5.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa16": [
+      8.874,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa16": [
+      14.226,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa16": [
+      14.922,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa16": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa16": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa16": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa16": [
+      1376.779,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa16": [
+      1037.269,
+      "MHz enquanto roda"
+     ],
+     "subida-frequencia-inicial-rampa8": [
+      844.8,
+      "MHz"
+     ],
+     "subida-primeira-mudanca-rampa8": [
+      4.413,
+      "ms"
+     ],
+     "subida-ate-o-teto-rampa8": [
+      15.829,
+      "ms"
+     ],
+     "subida-trabalho-perdido-rampa8": [
+      6.294,
+      "ms na frequência máxima"
+     ],
+     "subida-voto-da-ddr-rampa8": [
+      -3324.0,
+      "us depois do teto"
+     ],
+     "toque-depois-de-parado-rampa8": [
+      17.992,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa8": [
+      19.505,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa8": [
+      50.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa8": [
+      5.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa8": [
+      8.88,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa8": [
+      14.217,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa8": [
+      14.234,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa8": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa8": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa8": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa8": [
+      1630.58,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa8": [
+      1116.158,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-piso30": [
+      32.112,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-piso30": [
+      35.975,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-piso30": [
+      6.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-piso30": [
+      8.868,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-piso30": [
+      14.328,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-piso30": [
+      14.385,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-piso30": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-piso30": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-piso30": [
+      1075.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-piso30": [
+      960.0,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-piso60": [
+      19.895,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-piso60": [
+      19.944,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-piso60": [
+      6.5,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-piso60": [
+      8.9,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-piso60": [
+      14.233,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-piso60": [
+      14.457,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-piso60": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-piso60": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-piso60": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-piso60": [
+      1747.0,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-piso60": [
+      1747.0,
+      "MHz enquanto roda"
+     ],
+     "toque-depois-de-parado-rampa16-piso30": [
+      19.95,
+      "ms para 12 ms de trabalho"
+     ],
+     "toque-pior-rampa16-piso30": [
+      21.323,
+      "ms para 12 ms de trabalho"
+     ],
+     "rolagem-com-4ms-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-5ms-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-com-6ms-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "rolagem-maior-carga-rampa16-piso30": [
+      7.0,
+      "ms por quadro na frequência máxima"
+     ],
+     "jogo-dvfs-quadro-p50-rampa16-piso30": [
+      8.858,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-p99-rampa16-piso30": [
+      14.18,
+      "ms"
+     ],
+     "jogo-dvfs-quadro-pior-rampa16-piso30": [
+      14.205,
+      "ms"
+     ],
+     "jogo-dvfs-quadros-atrasados-rampa16-piso30": [
+      0.0,
+      "%"
+     ],
+     "jogo-dvfs-melhor-rodada-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-pior-rodada-rampa16-piso30": [
+      0.0,
+      "% de atrasados"
+     ],
+     "jogo-dvfs-quadros-pulados-rampa16-piso30": [
+      0.0,
+      "quadros"
+     ],
+     "carga-leve-a-60hz-rampa16-piso30": [
+      1362.949,
+      "MHz enquanto roda"
+     ],
+     "carga-curta-a-250hz-rampa16-piso30": [
+      1034.28,
+      "MHz enquanto roda"
+     ]
+    }
+   },
+   "memória": {
+    "verificações": 14,
+    "falhas": [],
+    "valores": {
+     "sair-para-a-zram": [
+      32230.038,
+      "instruções por página"
+     ],
+     "voltar-da-zram": [
+      15157.572,
+      "instruções por página"
+     ],
+     "alocar-sob-pressao": [
+      45199.348,
+      "instruções por página"
+     ],
+     "varridas-por-recuperada": [
+      1.0,
+      "páginas"
+     ],
+     "leitor-acordar-p50": [
+      79.26,
+      "µs"
+     ],
+     "leitor-acordar-p95": [
+      1654.649,
+      "µs"
+     ],
+     "leitor-acordar-p99": [
+      2452.092,
+      "µs"
+     ],
+     "leitor-acordar-pior": [
+      4924.318,
+      "µs"
+     ],
+     "leitor-16-paginas-p50": [
+      238.128,
+      "µs"
+     ],
+     "leitor-16-paginas-p95": [
+      249.968,
+      "µs"
+     ],
+     "leitor-16-paginas-p99": [
+      261.504,
+      "µs"
+     ],
+     "leitor-16-paginas-pior": [
+      349.152,
+      "µs"
+     ],
+     "pgmajfault": [
+      456.945875,
+      "por troca de app",
+      {
+       "1": 518.7,
+       "2": 490.9,
+       "3": 630.817,
+       "4": 379.55,
+       "5": 534.3,
+       "6": 511.8,
+       "7": 173.5,
+       "8": 416.0
+      }
+     ],
+     "pswpin": [
+      455.645875,
+      "por troca de app",
+      {
+       "1": 517.5,
+       "2": 489.817,
+       "3": 629.633,
+       "4": 378.05,
+       "5": 532.65,
+       "6": 510.75,
+       "7": 172.1,
+       "8": 414.667
+      }
+     ],
+     "pswpout": [
+      538.6605,
+      "por troca de app",
+      {
+       "1": 546.617,
+       "2": 575.217,
+       "3": 608.283,
+       "4": 551.55,
+       "5": 597.05,
+       "6": 550.367,
+       "7": 551.517,
+       "8": 328.683
+      }
+     ],
+     "workingset_refault_anon": [
+      455.55,
+      "por troca de app",
+      {
+       "1": 517.217,
+       "2": 489.583,
+       "3": 629.65,
+       "4": 378.033,
+       "5": 532.55,
+       "6": 510.767,
+       "7": 172.017,
+       "8": 414.583
+      }
+     ],
+     "workingset_refault_file": [
+      461.787375,
+      "por troca de app",
+      {
+       "1": 406.133,
+       "2": 359.25,
+       "3": 448.683,
+       "4": 690.183,
+       "5": 352.5,
+       "6": 339.55,
+       "7": 448.383,
+       "8": 649.617
+      }
+     ],
+     "varridas": [
+      1422.8875,
+      "por troca de app",
+      {
+       "1": 1327.917,
+       "2": 1365.717,
+       "3": 1513.333,
+       "4": 1676.517,
+       "5": 1345.383,
+       "6": 1265.6,
+       "7": 1506.0,
+       "8": 1382.633
+      }
+     ]
+    }
+   }
+  },
+  "série inteira com sched_proxy_exec=0, só a cena do mutex": {
+   "cpu": {
+    "verificações": 10,
+    "falhas": [],
+    "valores": {
+     "interface-e-mutex-quadro-p50": [
+      5.218,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p99": [
+      11.67,
+      "ms"
+     ],
+     "interface-e-mutex-quadros-atrasados": [
+      9.167,
+      "%"
+     ],
+     "interface-e-mutex-maior-espera": [
+      12.019,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p50-fundo-5": [
+      5.152,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p99-fundo-5": [
+      136.793,
+      "ms"
+     ],
+     "interface-e-mutex-quadros-atrasados-fundo-5": [
+      4.259,
+      "%"
+     ],
+     "interface-e-mutex-maior-espera-fundo-5": [
+      202.806,
+      "ms"
+     ]
+    }
+   }
+  },
+  "série inteira com KASAN, lockdep e kmemleak": {
+   "boot": {
+    "verificações": 99,
+    "falhas": []
+   },
+   "cpu": {
+    "verificações": 39,
+    "falhas": [],
+    "valores": {
+     "grupos-de-balanceamento": [
+      128.0,
+      "grupos"
+     ],
+     "sched_setparam-repetido": [
+      32584.076,
+      "ns por chamada"
+     ],
+     "fatia-medida": [
+      6.639,
+      "ms"
+     ],
+     "fatia-configurada": [
+      3.333,
+      "ms"
+     ],
+     "sched_bore": [
+      1.0,
+      "chave"
+     ],
+     "tarefa-longa": [
+      7.377,
+      "% da CPU"
+     ],
+     "interface-quadro-p50": [
+      4.44,
+      "ms"
+     ],
+     "interface-quadro-p99": [
+      11.037,
+      "ms"
+     ],
+     "interface-quadro-pior": [
+      11.168,
+      "ms"
+     ],
+     "interface-quadros-atrasados": [
+      1.667,
+      "%"
+     ],
+     "interface-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-pior-rodada": [
+      3.333,
+      "% de atrasados"
+     ],
+     "interface-quadros-pulados": [
+      6.0,
+      "quadros"
+     ],
+     "interface-fundo": [
+      45.189,
+      "% da CPU"
+     ],
+     "interface-sem-nice-quadro-p50": [
+      4.444,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-p99": [
+      21.324,
+      "ms"
+     ],
+     "interface-sem-nice-quadro-pior": [
+      21.559,
+      "ms"
+     ],
+     "interface-sem-nice-quadros-atrasados": [
+      11.389,
+      "%"
+     ],
+     "interface-sem-nice-melhor-rodada": [
+      8.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-pior-rodada": [
+      13.333,
+      "% de atrasados"
+     ],
+     "interface-sem-nice-quadros-pulados": [
+      49.0,
+      "quadros"
+     ],
+     "interface-sem-nice-fundo": [
+      50.359,
+      "% da CPU"
+     ],
+     "jogo-quadro-p50": [
+      14.902,
+      "ms"
+     ],
+     "jogo-quadro-p99": [
+      27.522,
+      "ms"
+     ],
+     "jogo-quadro-pior": [
+      29.942,
+      "ms"
+     ],
+     "jogo-quadros-atrasados": [
+      45.417,
+      "%"
+     ],
+     "jogo-melhor-rodada": [
+      37.5,
+      "% de atrasados"
+     ],
+     "jogo-pior-rodada": [
+      55.0,
+      "% de atrasados"
+     ],
+     "jogo-quadros-pulados": [
+      117.0,
+      "quadros"
+     ],
+     "jogo-fundo": [
+      40.55,
+      "% da CPU"
+     ],
+     "binder-chamada-mesma-prioridade": [
+      1312618.0,
+      "ns"
+     ],
+     "binder-chamada-de-nice-10": [
+      1360213.0,
+      "ns"
+     ],
+     "quadro-com-binder-p50": [
+      6.047,
+      "ms"
+     ],
+     "quadro-com-binder-p99": [
+      9.708,
+      "ms"
+     ],
+     "quadro-com-binder-atrasados": [
+      2.5,
+      "%"
+     ],
+     "quadro-com-binder-melhor-rodada": [
+      0.0,
+      "% de atrasados"
+     ],
+     "quadro-com-binder-pior-rodada": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadro-p50": [
+      7.278,
+      "ms"
+     ],
+     "interface-e-forks-quadro-p99": [
+      15.879,
+      "ms"
+     ],
+     "interface-e-forks-quadro-pior": [
+      18.793,
+      "ms"
+     ],
+     "interface-e-forks-quadros-atrasados": [
+      35.0,
+      "%"
+     ],
+     "interface-e-forks-melhor-rodada": [
+      30.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-pior-rodada": [
+      40.0,
+      "% de atrasados"
+     ],
+     "interface-e-forks-quadros-pulados": [
+      146.0,
+      "quadros"
+     ],
+     "interface-em-grupos-quadro-p50": [
+      7.931,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99": [
+      27.792,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior": [
+      31.196,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados": [
+      45.833,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada": [
+      33.333,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada": [
+      53.333,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados": [
+      253.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo": [
+      63.613,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50": [
+      33.189,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99": [
+      41.749,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior": [
+      44.747,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados": [
+      100.0,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada": [
+      100.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados": [
+      362.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo": [
+      62.342,
+      "% da CPU"
+     ],
+     "interface-em-grupos-quadro-p50-fundo-5": [
+      4.461,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-p99-fundo-5": [
+      8.076,
+      "ms"
+     ],
+     "interface-em-grupos-quadro-pior-fundo-5": [
+      11.259,
+      "ms"
+     ],
+     "interface-em-grupos-quadros-atrasados-fundo-5": [
+      0.833,
+      "%"
+     ],
+     "interface-em-grupos-melhor-rodada-fundo-5": [
+      0.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-pior-rodada-fundo-5": [
+      5.0,
+      "% de atrasados"
+     ],
+     "interface-em-grupos-quadros-pulados-fundo-5": [
+      5.0,
+      "quadros"
+     ],
+     "interface-em-grupos-fundo-fundo-5": [
+      43.056,
+      "% da CPU"
+     ],
+     "jogo-em-grupos-quadro-p50-fundo-5": [
+      14.41,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-p99-fundo-5": [
+      21.172,
+      "ms"
+     ],
+     "jogo-em-grupos-quadro-pior-fundo-5": [
+      21.768,
+      "ms"
+     ],
+     "jogo-em-grupos-quadros-atrasados-fundo-5": [
+      25.833,
+      "%"
+     ],
+     "jogo-em-grupos-melhor-rodada-fundo-5": [
+      7.5,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-pior-rodada-fundo-5": [
+      45.0,
+      "% de atrasados"
+     ],
+     "jogo-em-grupos-quadros-pulados-fundo-5": [
+      62.0,
+      "quadros"
+     ],
+     "jogo-em-grupos-fundo-fundo-5": [
+      28.566,
+      "% da CPU"
+     ],
+     "binder-herda-prioridade": [
+      1.0,
+      "chave"
+     ],
+     "interface-e-mutex-quadro-p50": [
+      5.925,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p99": [
+      13.561,
+      "ms"
+     ],
+     "interface-e-mutex-quadros-atrasados": [
+      8.056,
+      "%"
+     ],
+     "interface-e-mutex-maior-espera": [
+      12.885,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p50-fundo-5": [
+      5.344,
+      "ms"
+     ],
+     "interface-e-mutex-quadro-p99-fundo-5": [
+      17.007,
+      "ms"
+     ],
+     "interface-e-mutex-quadros-atrasados-fundo-5": [
+      3.889,
+      "%"
+     ],
+     "interface-e-mutex-maior-espera-fundo-5": [
+      14.274,
+      "ms"
+     ]
+    }
+   },
+   "memória": {
+    "verificações": 9,
+    "falhas": [],
+    "valores": {}
+   }
+  },
+  "binder-prio só com o patch do Google": {
+   "cpu": {
+    "verificações": 24,
+    "falhas": [
+     "binder-herda-mais-alta",
+     "binder-herda-mais-baixa",
+     "binder-tempo-real-sem-permissao-do-no",
+     "binder-sem-espera-nao-herda",
+     "binder-em-seguida",
+     "binder-herda-tempo-real",
+     "binder-piso-do-no",
+     "binder-piso-do-no-com-tempo-real",
+     "binder-respeita-o-limite",
+     "binder-respeita-o-limite-de-tempo-real"
+    ],
+    "valores": {
+     "binder-herda-prioridade": [
+      1.0,
+      "chave"
+     ]
+    }
+   }
+  }
+ }
+}

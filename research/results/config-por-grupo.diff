@@ -1,0 +1,41 @@
+O que cada grupo de kernel muda em reference.config, por scripts/diffconfig.
+
+== sched-bore
++MIN_BASE_SLICE_NS 2000000
++SCHED_BORE y
+
+== sched-hz1000
+ HZ 300 -> 1000
+ HZ_1000 n -> y
+ HZ_300 y -> n
+
+== thinlto
+ LTO_CLANG_THIN n -> y
+ LTO_NONE y -> n
++LTO y
++LTO_CLANG y
+
+== afdo-collect
+ AUTOFDO_CLANG n -> y
+ CORESIGHT n -> y
+ PID_IN_CONTEXTIDR n -> y
++CORESIGHT_CATU n
++CORESIGHT_CPU_DEBUG n
++CORESIGHT_CTCU n
++CORESIGHT_CTI n
++CORESIGHT_DUMMY n
++CORESIGHT_LINKS_AND_SINKS y
++CORESIGHT_LINK_AND_SINK_TMC y
++CORESIGHT_SINK_ETBV10 n
++CORESIGHT_SINK_TPIU n
++CORESIGHT_SOURCE_ETM4X y
++CORESIGHT_STM n
++CORESIGHT_TNOC n
++CORESIGHT_TPDA n
++CORESIGHT_TPDM n
++CORESIGHT_TRBE n
++ETM4X_IMPDEF_FEATURE n
+
+== nada muda em
+sched-balance sched-slice sched-pelt cpu-rampup cpufreq-fast zram-lz4 mglru-fg mm-prefetch
+gpu-fuse4 gpu-acd gpu-bandwidth gpu-turbo cpu-low-opps binder-prio
