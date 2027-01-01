@@ -14,9 +14,10 @@ Partes, cada uma em uma VM:
   politica      domínios, fatia, colocação pelo modelo de energia e cenas com a CPU disputada
   concorrencia  serviço do Binder em núcleo disputado, lock com herança, áudio em tempo real,
                 fork e exec, e as mesmas cenas com os grupos de CPU do Android
-  mutex         a interface espera um mutex do kernel que está com uma tarefa de fundo
-  binder        herança de prioridade caso a caso. Roda sem -icount, com os núcleos em paralelo,
-                porque procura corridas. Só vale como aprovado ou reprovado
+  mutex         a interface espera um mutex do kernel que está com uma tarefa de fundo, e uma
+                disputa por mutex em que os núcleos saem e voltam
+  binder        herança de prioridade caso a caso, e a mesma disputa. Roda sem -icount, com os
+                núcleos em paralelo, porque procura corridas. Só vale como aprovado ou reprovado
   frequencia*   subida da CPU, toque e rolagem, com cada ajuste
 
 Uma rodada só engana: o sistema é caótico. --append r8qvm.rodadas=18 triplica as das cenas.

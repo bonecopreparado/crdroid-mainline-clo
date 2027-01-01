@@ -644,6 +644,113 @@ static void measure_mutex(void)
 	free(all);
 }
 
+static int storm_pipe[2][2];
+static struct stormer { pthread_t id; volatile pid_t tid; volatile long done; } stormers[12];
+
+/* Disputa dois mutex do kernel sem parar. As duas últimas são de tempo real e pedem de vez em quando. */
+static void *storm_main(void *arg)
+{
+	struct stormer *s = arg;
+	int me = s - stormers, n;
+	char data[4096] = { 0 };
+
+	if (me >= 10)
+		prio_set(SCHED_FIFO, 1 + me % 2);
+	s->tid = syscall(SYS_gettid);
+	pthread_barrier_wait(&gate);
+	while (!stop) {
+		int k = (s->done + me) % 2;
+
+		if (me >= 10) {
+			ioctl(storm_pipe[k][0], FIONREAD, &n);
+			usleep(300);
+		} else {
+			n = write(storm_pipe[k][1], data, sizeof(data));
+			n = read(storm_pipe[k][0], data, sizeof(data));
+			ioctl(storm_pipe[!k][0], FIONREAD, &n);
+		}
+		s->done++;
+	}
+	return arg;
+}
+
+/*
+ * Com a execução por procuração, quem espera um mutex continua na fila do processador. Aqui os
+ * núcleos saem e voltam no meio da disputa, como em toda suspensão do telefone, e a prioridade e o
+ * grupo de quem espera mudam, como o Android faz o tempo todo. Ninguém pode se perder no caminho.
+ *
+ * Roda duas vezes: com o relógio da simulação, que repete igual, e com os núcleos da VM em paralelo,
+ * onde as corridas aparecem. O limite de 5 s é folgado porque a máquina de fora pode estar ocupada.
+ */
+static void stress_mutex(void)
+{
+	static const char *const groups[] = { "top-app", "foreground", "background" };
+	const int COUNT = sizeof(stormers) / sizeof(*stormers);
+	int i, cpu, turn, moved = 0, failed = 0, stuck = 0, worst = 0;
+	long before[sizeof(stormers) / sizeof(*stormers)], total = 0;
+	char path[64], tid[16];
+
+	memset(stormers, 0, sizeof(stormers));
+	for (i = 0; i < 2; i++)
+		failed += pipe2(storm_pipe[i], O_NONBLOCK);
+	pin(0);
+	stop = 0;
+	pthread_barrier_init(&gate, NULL, COUNT + 1);
+	for (i = 0; i < COUNT; i++) {
+		cpu_set_t any;
+		pthread_attr_t attr;
+
+		CPU_ZERO(&any);
+		for (cpu = 0; cpu < 8; cpu++)
+			CPU_SET(cpu, &any);
+		pthread_attr_init(&attr);
+		pthread_attr_setaffinity_np(&attr, sizeof(any), &any);
+		failed += pthread_create(&stormers[i].id, &attr, storm_main, &stormers[i]) != 0;
+	}
+	prio_set(SCHED_FIFO, 50);
+	pthread_barrier_wait(&gate);
+	for (turn = 0; turn < 4; turn++) {
+		for (cpu = 1; cpu < 8; cpu++) {
+			for (i = 0; i < COUNT; i++)
+				before[i] = stormers[i].done;
+			snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/online", cpu);
+			failed += put(path, "0") != 0;
+			i = (turn * 7 + cpu) % 10;
+			snprintf(tid, sizeof(tid), "%d", stormers[i].tid);
+			snprintf(path, sizeof(path), "/dev/cpuctl/%s/tasks", groups[(turn + cpu) % 3]);
+			failed += put(path, tid) != 0;
+			failed += setpriority(PRIO_PROCESS, stormers[(i + 3) % 10].tid, (turn * 5 + cpu) % 20 - 10) != 0;
+			usleep(3000);
+			snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/online", cpu);
+			failed += put(path, "1") != 0;
+			/* Uma tarefa do fundo pode esperar a vez dela, mas não para sempre. */
+			for (i = 0; i < 5000; i++) {
+				int k, idle = 0;
+
+				usleep(1000);
+				for (k = 0; k < COUNT; k++)
+					idle += stormers[k].done == before[k];
+				if (!idle)
+					break;
+			}
+			worst = i > worst ? i : worst;
+			stuck += i == 5000;
+			moved++;
+		}
+	}
+	stop = 1;
+	for (i = 0; i < COUNT; i++) {
+		pthread_join(stormers[i].id, NULL);
+		total += stormers[i].done;
+	}
+	prio_set(SCHED_OTHER, 0);
+	CHECK("mutex-com-nucleos-saindo", !failed && !stuck, "%d saídas de núcleo, %d erros, %d vezes com alguém parado por 5 s, o pior andou em %d ms, %ld voltas", moved, failed, stuck, worst, total);
+	for (i = 0; i < 2; i++) {
+		close(storm_pipe[i][0]);
+		close(storm_pipe[i][1]);
+	}
+}
+
 static volatile int forking;
 
 static void *forks_main(void *arg)
