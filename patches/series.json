@@ -41,6 +41,10 @@
     "sched-hz1000": {
       "about": "Tick de 1000 Hz em vez de 300. Para medir com e sem BORE.",
       "kernel": true
+    },
+    "cpu-rampup": {
+      "about": "Otimização própria: a CPU que não para sobe até o topo em 29 ms, não em 122. Gasta mais em carga leve.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -64,7 +68,8 @@
       "groups": [
         "shader-cache",
         "power-hints",
-        "sched-bore"
+        "sched-bore",
+        "cpu-rampup"
       ]
     },
     "extreme-sustained": {
@@ -306,6 +311,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, contra uma thread do mesmo grupo, os quadros de jogo atrasados caem de 79 para 5% e o trabalho longo de 28 para 11% da CPU. Contra outro grupo do Android não muda nada: 99% atrasam com e sem ele. No aparelho: tools/bench_sustained.py contra a referência, e a gravação de vídeo com um jogo aberto, que é onde o trabalho longo aparece.",
           "revert": "Volta o EEVDF. Mudar só o kernel.sched_bore para 0 não é o mesmo: a fatia maior continua.",
           "sha256": "8747f5a8aefa3246348a93b822900c9c372410e009a52c50757aae0b292c13fd"
+        },
+        {
+          "file": "0017-cpufreq-schedutil-Raise-the-frequency-while-a-CPU-st.patch",
+          "group": "cpu-rampup",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O EAS põe a interface em um núcleo lento e o schedutil demora 122 ms para levar um núcleo ocupado ao topo, o tempo de 15 quadros a 120 Hz. A rampa corta pela metade a distância até o topo a cada período sem pausa. Nasceu da medição, depois que encurtar o PELT piorou a rolagem.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, uma carga sem pausa chega ao topo em 29 ms em vez de 122, e a maior rolagem sem atraso sobe de 5,0 para 5,5 ms por quadro. O relógio médio em carga leve sobe 27%. No aparelho: tools/measure.py --option cpu-rampup compara 0 e 16 ms sem outra build.",
+          "revert": "O ajuste rampup_us some e a subida volta a depender só do PELT.",
+          "sha256": "de7f2a258769cd221c185492d5af51cde498af6e2a941a3df76d7832fbeb0592"
         }
       ]
     },
@@ -660,6 +678,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada o jogo disputado atrasa 100% dos quadros, contra 79 do controle. Com o BORE são 26%, contra 5 a 300 Hz. No aparelho: só vale medir para confirmar a recusa, com a build do grupo e tools/bench_sustained.py.",
           "revert": "O tick volta a 300 Hz.",
           "sha256": "e74969dd828ce9e72f981789cfae443d47907f1b7fcd6544dd559c4c696814c8"
+        },
+        {
+          "file": "0024-r8q-init-Raise-the-CPU-clocks-sooner-under-a-steady-.patch",
+          "group": "cpu-rampup",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Liga a rampa em 16 ms nos três clusters. Fica no arquivo de vendor porque a política SELinux não deixa o init do sistema escrever nos ajustes de CPU. Em carga leve o relógio médio sobe 27% na simulação, e isso gasta bateria.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, uma carga sem pausa chega ao topo em 29 ms em vez de 122, e a maior rolagem sem atraso sobe de 5,0 para 5,5 ms por quadro. O relógio médio em carga leve sobe 27%. No aparelho: tools/measure.py --option cpu-rampup compara 0 e 16 ms sem outra build.",
+          "revert": "A rampa volta a ficar desligada.",
+          "sha256": "0656d4c85be779929207ac03f4b270b92863c42596b2237e546a24c7bb2ad592"
         }
       ]
     },
