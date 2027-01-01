@@ -33,6 +33,10 @@
     "sched-pelt": {
       "about": "Memória do PELT ajustável em execução. Resultado negativo na simulação, fica fora de todos os perfis.",
       "kernel": true
+    },
+    "sched-bore": {
+      "about": "BORE 7.0.6 no lugar do EEVDF puro. Ajuda interface e jogo que disputam a CPU com threads do próprio app, e tira tempo do trabalho longo.",
+      "kernel": true
     }
   },
   "profiles": {
@@ -55,14 +59,16 @@
       "about": "Candidato a pico: janela curta, com mais consumo e calor. Escolhido pela simulação, sem medição no aparelho.",
       "groups": [
         "shader-cache",
-        "power-hints"
+        "power-hints",
+        "sched-bore"
       ]
     },
     "extreme-sustained": {
       "about": "Candidato a sessão longa. Fica sem a rampa de CPU, que gasta em carga leve o calor que a GPU usaria. Sem medição no aparelho.",
       "groups": [
         "shader-cache",
-        "power-hints"
+        "power-hints",
+        "sched-bore"
       ]
     },
     "oc-lab": {
@@ -281,6 +287,21 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, com 16 ms o toque cai de 44 para 25 ms e os quadros de 4 ms atrasam 50%, contra 0 no controle. Com 8 ms, 100%. No aparelho: tools/measure.py --option cpu-pelt compara os três sem outra build.",
           "revert": "O sysctl some. O valor padrão já era o de sempre.",
           "sha256": "5f733f214f70ddb987fe8230e7cf568de33de2771f8f393685a9866fe4c31ba1"
+        },
+        {
+          "file": "0016-linux7.4-rc7-bore-7.0.6.patch",
+          "group": "sched-bore",
+          "decision": "opcional",
+          "origin": {
+            "kind": "cherry-pick",
+            "commits": [
+              "09d41733c49af7eaa1709e4cff32166b8097af29"
+            ]
+          },
+          "why": "BORE 7.0.6, do autor, para o 7.4-rc7. Dá vantagem a quem dorme muito e roda pouco, que é o perfil da interface e do áudio. Na simulação, contra uma thread ocupada do próprio app, os quadros atrasados do jogo caem de 79% para 5%. Contra outro grupo de CPU do Android não muda nada. A conta fica com o trabalho longo: ele cai de 28% para 11% da CPU contra quatro tarefas curtas.",
+          "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. Na CPU simulada, contra uma thread do mesmo grupo, os quadros de jogo atrasados caem de 79 para 5% e o trabalho longo de 28 para 11% da CPU. Contra outro grupo do Android não muda nada: 99% atrasam com e sem ele. No aparelho: tools/bench_sustained.py contra a referência, e a gravação de vídeo com um jogo aberto, que é onde o trabalho longo aparece.",
+          "revert": "Volta o EEVDF. Mudar só o kernel.sched_bore para 0 não é o mesmo: a fatia maior continua.",
+          "sha256": "8747f5a8aefa3246348a93b822900c9c372410e009a52c50757aae0b292c13fd"
         }
       ]
     },
