@@ -19,6 +19,9 @@
     "sched-proxy": {
       "SCHED_PROXY_EXEC": {"allowed": ["y"], "why": "é o que o grupo mede, e o cpu-shares depende dele"}
     },
+    "rust-inline": {
+      "RUST_INLINE_HELPERS": {"allowed": ["y"], "why": "o Kconfig recusa sem aviso se o Clang for mais velho que o LLVM do Rust"}
+    },
     "thinlto": {
       "LTO_CLANG_THIN": {"allowed": ["y"], "why": "é o que o grupo mede"},
       "LTO_NONE": {"allowed": ["n"], "why": "o pedido de ThinLTO pode ser recusado sem aviso"}
@@ -70,6 +73,7 @@
     "GENDWARFKSYMS": {"allowed": ["y"], "why": "com MODVERSIONS, o Rust só entra com ele"},
     "LTO_NONE": {"allowed": ["y"], "why": "LTO só no grupo thinlto, para o controle continuar controle"},
     "SCHED_BORE": {"allowed": ["n"], "why": "o patch do BORE liga sozinho a opção; só no grupo sched-bore"},
+    "RUST_INLINE_HELPERS": {"allowed": ["n"], "why": "só no grupo rust-inline"},
     "SCHED_PROXY_EXEC": {"allowed": ["n"], "why": "o 7.4 traz desligado; só no grupo sched-proxy"},
     "HZ": {"allowed": ["300"], "why": "o valor do controle; muda a fatia e as interrupções"},
     "CORESIGHT": {"allowed": ["n"], "why": "em aparelho de loja o acesso ao rastreio pode travar o boot; só no grupo afdo-collect"},

@@ -2,7 +2,7 @@
 
 **Situação em 2027-01-01**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 134 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 136 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
 Os grupos de desempenho do kernel também compilam sem avisos e passam nas mesmas 99 verificações, um a um e todos juntos. O que eles mostraram na VM e o que foi recusado está em [RESEARCH-7.4.md](RESEARCH-7.4.md). Nenhum vem ligado.
 
@@ -31,11 +31,11 @@ O que o autor das árvores relata aparece sempre como relato, nunca como prova.
 | Etapa | Estado | Evidência | O que falta |
 | --- | --- | --- | --- |
 | 1. Fontes | Pronta | Manifesto de 1284 projetos resolvido pelo Repo real, sem caminho repetido. Todo projeto que segue uma branch tem SHA fixo. O último, `prebuilts/kernel-build-tools`, foi fixado em 1º de janeiro na ponta da `main-kernel-2025`, que é de abril de 2026 | O Android inteiro nunca foi baixado |
-| 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 63 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado`. Nomes e dependências dos módulos do port já foram conferidos contra a ROM inteira |
+| 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 64 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado`. Nomes e dependências dos módulos do port já foram conferidos contra a ROM inteira |
 | 3. Imagens | Parcial | Boot, recovery e DTBO de conferência, e uma OTA sintética, passam nas ferramentas. O instalador foi lido linha a linha | Build e OTA de verdade: `bloqueado` |
 | 4. Boot | `não testado` | Coleta, cópia de segurança, diagnóstico e plano de volta prontos | Um aparelho |
 | 5. HALs e ROM | `verificado no código` | [Matriz](hal-matrix.md) com 32 linhas. Digital, energia, modem, Wi-Fi, USB e shaders com teste no host | Um aparelho |
-| 6. Desempenho | `não testado` | [Seis perfis](performance.md#perfis), 19 grupos de kernel, medição curta e de meia hora, e [o que foi recusado](performance.md#rejeitados) | Um aparelho e um medidor de energia |
+| 6. Desempenho | `não testado` | [Seis perfis](performance.md#perfis), 20 grupos de kernel, medição curta e de meia hora, e [o que foi recusado](performance.md#rejeitados) | Um aparelho e um medidor de energia |
 
 ## Primeiro boot
 
@@ -92,10 +92,10 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 
 | Projeto | Branch | Commit | Patches |
 | --- | --- | --- | --- |
-| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 67 |
+| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 68 |
 | `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
 | `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
-| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 31 |
+| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 32 |
 | `device/mainline/common` | `lineage-24.0` | `67bd25b12884` | 2 |
 | `external/v4l2_codec2` | `lineage-24.0` | `6685af1c6546` | 24 |
 | `hardware/interfaces` | `17.0` | `a10a565d478b` | 2 |
@@ -155,7 +155,7 @@ O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
 | Conferência | Resultado | Para repetir |
 | --- | --- | --- |
 | Testes sem rede | 279 testes, 0 falhas | `tests/run.py` |
-| Produto, com e sem os 26 grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
+| Produto, com e sem os 27 grupos | Aprovado em `user` e `userdebug` | `tests/product/run.py` |
 | Kernel do port na VM | 99 verificações, 0 falhas | `tests/vm/run_vm.py` |
 | O mesmo com KASAN, lockdep, kmemleak e falta de memória | 99 verificações, 0 falhas | `tests/vm/run_vm.py`, com `debug.config` |
 | Grupos de desempenho, um a um, todos juntos e com KASAN | 0 falhas. [Até onde cada um chegou](../research/results/README.md) | `tools/build_kernel.sh`, etapas `vm` e `debug` |

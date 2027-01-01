@@ -1,0 +1,55 @@
+From b633f7adc307d6606a4eec1d558c412711376248 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 05:30:05 +0000
+Subject: [PATCH 68/68] rust: Inline C helpers when Clang has a newer LLVM than rustc
+
+RUST_INLINE_HELPERS asks for the same major version of LLVM in Clang and rustc.
+That is wrong in both directions. Clang 21.0.0 passes, but cannot read the
+bitcode of a rustc with LLVM 21.1.8:
+
+  llvm-link: rust/kernel.bc: error: Unknown attribute kind (103)
+
+Clang 22 with the same rustc is refused, although LLVM reads the bitcode of
+older versions. Only Clang reads here, so compare the whole version and ask that
+it is not older.
+
+With Clang 22.0.0 and rustc 1.93.1, a Binder call on a virtual machine goes from
+47031 to 43992 instructions. The CRCs of the exported symbols stay the same.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/Kconfig.debug | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/lib/Kconfig.debug b/lib/Kconfig.debug
+index 71ac7d226..5becb152d 100644
+--- a/lib/Kconfig.debug
++++ b/lib/Kconfig.debug
+@@ -3674,7 +3674,8 @@ config RUST_KERNEL_DOCTESTS
+ 
+ config RUST_INLINE_HELPERS
+ 	bool "Inline C helpers into Rust code (EXPERIMENTAL)"
+-	depends on RUST && RUSTC_CLANG_LLVM_COMPATIBLE
++	# Clang reads the bitcode of rustc, and LLVM only reads that of older versions.
++	depends on RUST && CC_IS_CLANG && CLANG_VERSION >= RUSTC_LLVM_VERSION
+ 	depends on EXPERT
+ 	depends on ARM64 || X86_64
+ 	depends on !UML
+@@ -3683,11 +3684,10 @@ config RUST_INLINE_HELPERS
+ 
+ 	  If this option is enabled, C helper functions declared in
+ 	  rust/helpers/ are inlined into Rust code, which is helpful for
+-	  performance of Rust code. This requires a matching LLVM version for
+-	  Clang and rustc.
++	  performance of Rust code. This requires an LLVM version in Clang that
++	  is not older than the one in rustc.
+ 
+-	  If you are sure that you're using Clang and rustc with matching LLVM
+-	  versions, say Y. Otherwise say N.
++	  If unsure, say N.
+ 
+ endmenu # "Rust"
+ 
+-- 
+2.43.0
+

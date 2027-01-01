@@ -10,7 +10,7 @@ No Mesa a resposta é não. O projeto recusa LTO na configuração e diz que ele
 
 | Execução | O que mudou | Resultado |
 |---|---|---|
-| T0, controle | nada | aprovado: 63 regras, 99 verificações na VM |
+| T0, controle | nada | aprovado: 64 regras, 99 verificações na VM |
 | T1, pedido simples | `CONFIG_LTO_CLANG_THIN=y`, sem patch | **reprovado antes de compilar**: some o Rust, o Binder e o GENDWARFKSYMS |
 | T2, com o patch | o mesmo pedido mais o patch `0064` | aprovado: 17.024 símbolos com o mesmo CRC do T0, 99 verificações na VM |
 | T3, Mesa/Turnip | `b_lto=true`, `b_lto_mode=thin` | **recusado pelo Mesa**. Forçado, compila, cresce 10% e passa nos testes do compilador de shaders |

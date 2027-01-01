@@ -14,7 +14,7 @@ Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel 
 | Pasta | Conteúdo |
 | --- | --- |
 | [manifests](manifests) | Os 33 projetos que o port acrescenta ao crDroid e o manifesto inteiro congelado por SHA |
-| [patches](patches) | 134 patches em 12 projetos, 65 deles em grupos de desempenho desligados por padrão. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
+| [patches](patches) | 136 patches em 12 projetos, 67 deles em grupos de desempenho desligados por padrão. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
 | [tools](tools) | Compilar, conferir imagens, coletar logs, copiar partições e medir |
 | [tests](tests) | Testes sem rede, do produto, do kernel em VM e dos serviços corrigidos |
 | [research](research) | Fontes fixadas, os dez forks comparados, os 385 commits do kernel, firmware e HALs |
@@ -119,7 +119,7 @@ Cada conjunto compila em `out-<variante>-<perfil>-<id>`, então um perfil não s
 | `shader-cache` | Cache de shaders maior. [Experimento](docs/performance.md#perfis) |
 | `power-hints` | Dicas curtas de CPU. [Experimento](docs/performance.md#perfis) |
 | `blur` | Desfoque atrás das janelas. [Custa GPU](docs/performance.md#o-desfoque) |
-| `sched-*`, `cpu-*`, `binder-prio`, `zram-lz4`, `mglru-fg`, `gpu-*`, `thinlto` | Kernel. [O que cada um faz](docs/RESEARCH-7.4.md#o-que-entrou-e-o-que-caiu) |
+| `sched-*`, `cpu-*`, `binder-prio`, `zram-lz4`, `mglru-fg`, `gpu-*`, `rust-inline`, `thinlto` | Kernel. [O que cada um faz](docs/RESEARCH-7.4.md#o-que-entrou-e-o-que-caiu) |
 
 O script não publica, não assina com chave sua e não toca em aparelho nenhum. Sem chaves próprias, a ROM sai com a [chave pública de teste](docs/recovery.md#a-assinatura-da-build).
 

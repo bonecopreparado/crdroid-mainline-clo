@@ -103,6 +103,10 @@
         "sched-proxy"
       ]
     },
+    "rust-inline": {
+      "about": "Embute no Rust as funções de C do kernel. Cada chamada do Binder gasta 6,5% menos instruções.",
+      "kernel": true
+    },
     "afdo-collect": {
       "about": "Laboratório: grava os desvios do kernel para o AutoFDO. Não acelera nada e pode não ligar em aparelho de loja.",
       "kernel": true
@@ -1135,6 +1139,19 @@
           "test": "testado em VM: compila sem aviso e passa nas 99 verificações do boot com o grupo sozinho. O serviço atende com a prioridade certa em todos os casos do teste, inclusive 40.000 chamadas seguidas e 6.000 aninhadas. Com o núcleo do serviço disputado, os quadros atrasados caem de 21,6 para 0,4%. Cada chamada custa 1% a mais com prioridades iguais e 9% com diferentes. No aparelho: o evento rust_binder/binder_set_priority do ftrace mostra cada troca. Depois tools/measure.py --scenario shade com a build do grupo contra a referência.",
           "revert": "Sai junto com o anterior.",
           "sha256": "66c6fdc28ee85b857fefc23002ee5e419daabb583ebf13383a038cd58d45a847"
+        },
+        {
+          "file": "0068-rust-Inline-C-helpers-when-Clang-has-a-newer-LLVM-th.patch",
+          "group": "rust-inline",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O kernel só embute funções de C no Rust se o Clang e o rustc tiverem o mesmo LLVM. A ROM usa 22 e 21, e a regra recusa. O LLVM lê bitcode de versões mais velhas, e aqui só o Clang lê, então basta ele não ser mais velho. A regra antiga também deixa passar 21.0 com 21.1.8, que não compila.",
+          "test": "testado em VM com a série inteira e o Clang e o Rust da ROM: compila sem aviso, passa nas 99 verificações do boot e nas corridas do Binder. Uma chamada do Binder cai de 47.031 para 43.992 instruções, e os símbolos ficam com o mesmo CRC. Não rodou com KASAN. No aparelho: tools/measure.py --scenario shade com a build do grupo contra a referência.",
+          "revert": "A opção volta a ser recusada com os compiladores da ROM. O fragmento do device tem que sair junto.",
+          "sha256": "d0054baaa690490f3472bcf4075ba20274328479b66d468c827d52a546c5f382"
         }
       ]
     },
@@ -1593,6 +1610,19 @@
           "test": "testado no host: a configuração resolve, com CoreSight e AutoFDO, e os arquivos do ETM e do escalonador compilam sem aviso. O coletor tem teste com um aparelho de mentira. No aparelho: só em unidade de laboratório, com a boot.img anterior pronta: o ETM pode estar trancado por fusível.",
           "revert": "As unidades de rastreio voltam a ficar sem driver, e não há como colher perfil.",
           "sha256": "d1fb34436b9e05b5bff3a94ac2c3f488408e78d5de06285634248b0a8a79a4a7"
+        },
+        {
+          "file": "0032-r8q-kernel-Inline-the-C-helpers-into-Rust-code.patch",
+          "group": "rust-inline",
+          "decision": "opcional",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O único Binder deste kernel é em Rust e chama funções pequenas de C por fora, como as de trava e de contagem. Com elas embutidas, cada chamada do Binder gasta menos instruções.",
+          "test": "testado em VM com a série inteira e o Clang e o Rust da ROM: compila sem aviso, passa nas 99 verificações do boot e nas corridas do Binder. Uma chamada do Binder cai de 47.031 para 43.992 instruções, e os símbolos ficam com o mesmo CRC. Não rodou com KASAN. No aparelho: tools/measure.py --scenario shade com a build do grupo contra a referência.",
+          "revert": "O Rust volta a chamar as funções por fora.",
+          "sha256": "db2326fca181f3d012739fa2d85a211638e34c83a7d58f4000f74d4b73adeb73"
         }
       ]
     },

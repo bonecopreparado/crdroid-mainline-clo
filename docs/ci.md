@@ -13,7 +13,7 @@
 
 Uma máquina do GitHub não tem disco para compilar o Android. Por isso o PR verde diz que a estrutura está certa, e só isso.
 
-Compilar o kernel e rodar a VM leva perto de uma hora por conjunto na máquina do GitHub, então fica a pedido. Em repositório privado, esses minutos saem da cota da conta: `cada-grupo-sozinho` são 19 conjuntos. Na sua máquina é mais rápido e de graça, com [build_kernel.sh](COMPILAR-NA-MINHA-MAQUINA.md#4-kernel-rápido).
+Compilar o kernel e rodar a VM leva perto de uma hora por conjunto na máquina do GitHub, então fica a pedido. Em repositório privado, esses minutos saem da cota da conta: `cada-grupo-sozinho` são 20 conjuntos. Na sua máquina é mais rápido e de graça, com [build_kernel.sh](COMPILAR-NA-MINHA-MAQUINA.md#4-kernel-rápido).
 
 ## O mesmo no seu computador
 

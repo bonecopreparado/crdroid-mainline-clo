@@ -13,6 +13,7 @@ Nada aqui foi medido em telefone. Os números vêm de uma máquina virtual que m
 | `sched-bore` | BORE 7.0.6 do autor | candidato a pico e a sessão longa | contra uma thread ocupada **do próprio app**, quadros de jogo atrasados caem de 79 para 5%. Contra outro grupo, não ajuda |
 | `cpu-rampup` | próprio | candidato a pico | a CPU ocupada chega ao topo em 29 ms, não em 122 |
 | `binder-prio` | do Android, com correções próprias | candidato a pico e a sessão longa | o serviço chamado pela interface deixa de disputar como qualquer um: quadros atrasados caem de 21,6 para 0,4% |
+| `rust-inline` | recurso do 7.4, com a regra do Kconfig corrigida | candidato, **fora dos perfis** até rodar com KASAN | uma chamada do Binder gasta 6,5% menos instruções |
 | `cpufreq-fast` | próprio | candidato a pico e a sessão longa | tira três threads de tempo real do caminho. Não muda latência |
 | `zram-lz4` | 17 patches do CachyOS | **fora dos perfis** | o custo por página não muda, e a espera de quem lê cai 4 a 10% |
 | `mglru-fg` | 22 patches do CachyOS | **em observação** | mexe em 22 arquivos da memória e não mostrou ganho em oito sequências de apps |
@@ -177,7 +178,6 @@ Se a thread do app, a `RenderThread` ou o `surfaceflinger` não aparecerem, este
 |---|---|
 | Interrupções | **Merece medida no aparelho.** O 4.19 de fábrica espalha as interrupções com o `msm_irqbalance`. Aqui ninguém faz isso, e o [`irq-gic-v3.c`](https://github.com/torvalds/linux/blob/87b69755cfd30f028f8f8822a7f1ea88036f7d88/drivers/irqchip/irq-gic-v3.c) manda cada uma ao primeiro núcleo ligado, o 0, que é pequeno. UFS, GPU, tela e Wi-Fi disputam o mesmo núcleo. O `soc_map.py` mostra a divisão |
 | Preempção `lazy` | **Vale medir, sem outra build**: `measure.py --option preempt`. Em 18 rodadas ela ajuda a interface que chama um serviço, de 21,6 para 5,7% de atraso, ou de 2,5 para 0% com BORE, e a que divide o núcleo com processos que nascem e morrem. O jogo não muda. Com BORE e os grupos do Android a interface piora, de 17 para 22% |
-| Funções do kernel embutidas no Rust | **O próximo candidato.** O Binder em Rust chama funções pequenas de C por fora, e o `RUST_INLINE_HELPERS` as embute. Uma chamada cai de 46.972 para 43.910 instruções, 6,5% a menos, com Clang 22.1.8 e Rust 1.97. Com os compiladores da ROM o Kconfig recusa, porque pede o mesmo LLVM nos dois. O Google usa essa opção na `android18-7.3` |
 | Espera por disco | O `iowait_boost` do schedutil já vem ligado |
 | Custo de migração | 0,5 ms, o padrão. Nenhuma cena mostrou migração demais |
 | Volta do descanso | O port usa o `teo`. A VM não tem estados de descanso, então só o aparelho responde |
@@ -223,6 +223,17 @@ O mesmo teste reprova a versão do Google em dez pontos e aprova a corrigida em 
 Aqui todas as threads estão no mesmo grupo. A herança muda o `nice`, não o grupo: se o serviço estiver em outro, vale o peso do grupo dele.
 
 Isto não é otimização nova: é trazer de volta o que o telefone já tinha no 4.19. Por isso é o primeiro grupo que eu testaria para o uso diário. No aparelho, o evento `rust_binder/binder_set_priority` do ftrace mostra cada troca.
+
+### O custo de cada chamada
+
+O Binder em Rust chama funções pequenas de C por fora, como as de trava. O `RUST_INLINE_HELPERS` as embute, e o Google o liga na `android18-7.3`. Com o Clang e o Rust da ROM, na série inteira:
+
+| Instruções por chamada | Sem | `rust-inline` |
+|---|---:|---:|
+| Mesma prioridade | 47.031 | **43.992** |
+| Prioridades diferentes | 50.540 | **47.506** |
+
+O Kconfig recusava, porque pede o mesmo LLVM no Clang e no rustc, e a ROM tem 22 e 21. Só o Clang lê o bitcode, e o LLVM lê o de versões mais velhas, então o patch `0068` pede apenas que o Clang não seja mais velho. A regra original erra também para o outro lado: aceita 21.0 com 21.1.8, que não compila.
 
 ## Frequência da CPU
 

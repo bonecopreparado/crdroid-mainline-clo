@@ -111,7 +111,7 @@ Trocar de grupo desfaz o anterior e aplica o novo. Cada conjunto tem pasta próp
 |---|---|---|
 | `sched-balance`, `sched-slice`, `sched-bore`, `sched-pelt`, `sched-hz1000` | - | nenhum |
 | `cpu-rampup`, `cpufreq-fast`, `cpu-low-opps` | - | nenhum |
-| `binder-prio`, `sched-proxy` | - | nenhum |
+| `binder-prio`, `sched-proxy`, `rust-inline` | - | nenhum. O `rust-inline` pede um Clang que não seja mais velho que o LLVM do Rust |
 | `cpu-shares` | `sched-proxy`, que entra junto | nenhum |
 | `zram-lz4`, `mglru-fg`, `mm-prefetch` | - | nenhum |
 | `gpu-fuse4`, `gpu-acd`, `gpu-bandwidth` | - | nenhum |

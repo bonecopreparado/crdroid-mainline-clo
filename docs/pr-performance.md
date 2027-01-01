@@ -6,7 +6,7 @@ Com `R8Q_PROFILE=reference`, que é o padrão, os patches são os mesmos da `mai
 
 ## O que muda
 
-- **19 grupos de kernel e um da ROM**, cada um desligado, com origem, motivo, teste e volta em `patches/series.json`. Onze são próprios e um só liga um recurso do 7.4. Os outros vêm do Android, do CachyOS, do autor do BORE ou são reversão do fork, com autoria preservada.
+- **20 grupos de kernel e um da ROM**, cada um desligado, com origem, motivo, teste e volta em `patches/series.json`. Onze são próprios e dois ligam recursos do 7.4. Os outros vêm do Android, do CachyOS, do autor do BORE ou são reversão do fork, com autoria preservada.
 - **Seis perfis**: `reference`, `daily`, `performance`, `extreme-burst`, `extreme-sustained` e `oc-lab`. Cada conjunto compila em pasta própria, com um identificador que muda com patch, revisão e compilador.
 - **Só o kernel**: `tools/build_kernel.sh` baixa quatro projetos, não 400 GB.
 - **Medição refeita**: uma métrica principal, direção por métrica, ruído A/A, censura, todos os pares na conta e sessões de trinta minutos com a curva inteira.
@@ -23,6 +23,7 @@ Política de escalonador e memória, em uma CPU simulada. **Não é desempenho d
 | `sched-bore` | quadros de jogo atrasados contra uma thread do próprio app: 79 → 5%. Contra outro grupo do Android, **não ajuda**. O trabalho longo cai de 28 para 11% da CPU | pico e sessão longa |
 | `cpu-rampup`, próprio | até a frequência máxima: 122 → 29 ms. Relógio em carga leve: +27% | pico |
 | `binder-prio`, do Android com correções | interface que chama um serviço num núcleo disputado: 21,6 → 0,4% de quadros atrasados. O 4.19 tinha isso, e o 7.4 não | pico e sessão longa |
+| `rust-inline`, recurso do 7.4 com a regra corrigida | cada chamada do Binder gasta 6,5% menos instruções, com os compiladores da ROM. Falta KASAN | fora |
 | `cpufreq-fast`, próprio | três threads de tempo real a menos. Mesma latência | pico e sessão longa |
 | `thinlto`, próprio | 17.024 símbolos com o mesmo CRC, com Rust, Binder e CFI. Folga de boot: 4,1 → 3,0 MB. Ganho: nenhum medido | fora |
 | `sched-hz1000` | piora o jogo disputado | recusado |
@@ -65,16 +66,16 @@ O guia inteiro, com a ROM, é o [COMPILAR-NA-MINHA-MAQUINA.md](COMPILAR-NA-MINHA
 | O quê | Resultado |
 |---|---|
 | Testes sem rede | 279 testes, nenhuma falha |
-| Cada grupo sozinho, no kernel completo | aplica, compila sem aviso, 99 verificações na VM. Exceções: `cpu-low-opps` só muda o DTB, `afdo-collect` só teve configuração e objetos conferidos, e `sched-proxy` só rodou com a série inteira até aqui |
+| Cada grupo sozinho, no kernel completo | aplica, compila sem aviso, 99 verificações na VM. Exceções: `cpu-low-opps` só muda o DTB, `afdo-collect` só teve configuração e objetos conferidos, e `sched-proxy` e `rust-inline` só rodaram com a série inteira até aqui |
 | Tudo junto | 41 combinações sem conflito, 99 verificações |
 | Tudo junto com KASAN, lockdep e kmemleak | 99 verificações do boot, 39 da CPU e 9 da memória. Nenhum relatório além dos provocados |
 | Busca de função com tipo errado (CFI) nos 33 arquivos C mudados que o aparelho compila | nenhuma |
 | Clippy nos arquivos Rust mudados | nenhum aviso |
 | Build só do kernel, do zero, com o LLVM fixo | sem aviso, 9 min 10 s em 4 vCPU. `Image`, DTB e 17.024 CRCs iguais aos do build da pesquisa |
 | DTB contra o esquema, só os avisos novos | nenhum |
-| `extreme-sustained` contra o controle, os dois com o Clang da ROM | nenhum aviso, 64 regras. `Image` 66 KiB maior, `.text` 12 KiB maior, folga de boot 64 KiB menor: 4,03 MB |
+| `extreme-sustained` contra o controle, os dois com o Clang da ROM | nenhum aviso. `Image` 66 KiB maior, `.text` 12 KiB maior, folga de boot 64 KiB menor: 4,03 MB |
 | Produto com os grupos novos, makefiles reais | 62 conferências, nenhuma falha |
-| Clang da ROM, `clang-r584948` e Rust 1.93.1 | o controle compila sem aviso, com a `Image` do mesmo tamanho e os 16.261 símbolos de C com o mesmo CRC. VM e pior caso com ThinLTO ainda rodando |
+| Clang da ROM, `clang-r584948` e Rust 1.93.1 | o controle compila sem aviso, com a `Image` do mesmo tamanho e os 16.261 símbolos de C com o mesmo CRC. O `extreme-burst` passa em 99 verificações do boot, 45 da CPU e 14 da memória na VM. O pior caso com ThinLTO ainda roda |
 | Nomes e dependências dos módulos do port contra os 1.283 projetos da ROM | nenhum repetido, nenhum faltando |
 | Núcleos saindo e voltando com doze threads em dois mutex | ninguém parado, também com KASAN e lockdep |
 
