@@ -5,7 +5,10 @@
     "lab": {
       "CFI_PERMISSIVE": {"allowed": ["y"], "why": "o laboratório registra a violação de CFI e segue"},
       "SOFTLOCKUP_DETECTOR": {"allowed": ["y"], "why": "diagnóstico de travamento"},
-      "DETECT_HUNG_TASK": {"allowed": ["y"], "why": "diagnóstico de travamento"}
+      "DETECT_HUNG_TASK": {"allowed": ["y"], "why": "diagnóstico de travamento"},
+      "DEVMEM": {"allowed": ["y"], "why": "lê o log do bootloader, que fica fora da RAM do kernel"},
+      "STRICT_DEVMEM": {"allowed": ["y"], "why": "não deixa /dev/mem chegar à RAM do kernel"},
+      "IO_STRICT_DEVMEM": {"allowed": ["y"], "why": "nem aos registradores que têm driver"}
     }
   },
   "groups": {

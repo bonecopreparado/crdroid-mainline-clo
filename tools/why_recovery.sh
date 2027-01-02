@@ -23,6 +23,35 @@ hide() {
 # O toybox do recovery tem xxd. O od fica para quem não tem.
 hex() { if command -v xxd >/dev/null; then xxd -g 1; else od -A x -t x1; fi | grep -vE '^[0-9a-f]+:? +(00 ){15}00'; }
 
+# Oito bytes por vez, na ordem em que estão na memória.
+words() {
+    at=$1
+    while [ "$at" -lt "$2" ]; do
+        devmem "$(printf '0x%x' "$at")" 8 || return
+        at=$((at + 8))
+    done | sed -E 's/^0x//; s/^/0000000000000000/; s/.*(.{16})$/\1/; s/(..)(..)(..)(..)(..)(..)(..)(..)/\8\7\6\5\4\3\2\1/' | xxd -r -p
+}
+
+# O kernel da Samsung lê esta mesma memória no boot. Começa com contador, marca "LOGM", posição e posição anterior.
+boot_log() {
+    log=$(tr ' ' '\n' <"$R/proc/cmdline" | sed -n 's/^sec_log=//p' | head -n 1)
+    if [ -z "$log" ] || [ ! -e "$R/dev/mem" ]; then
+        echo "sem /dev/mem ou sem sec_log= na cmdline"
+        return
+    fi
+    size=$((${log%@*})) base=$((${log#*@}))
+    magic=$(devmem "$(printf '0x%x' $((base + 4)))" 4) index=$(($(devmem "$(printf '0x%x' $((base + 8)))" 4)))
+    echo "endereço $log, marca $magic, posição $index"
+    if [ $((magic)) -ne $((0x4d474f4c)) ]; then
+        words "$base" $((base + 256)) | hex
+        return
+    fi
+    last=$(((index % (size - 16) + 7) / 8 * 8)) first=0
+    [ "$last" -le 49152 ] || first=$((last - 49152))
+    words $((base + 16 + first)) $((base + 16 + last)) | tr -c '[:print:]\n\t' '.'
+    echo
+}
+
 part() { printf '\n== %s\n' "$1"; }
 
 main() {
@@ -45,6 +74,9 @@ main() {
         echo
     done
     [ -z "$MINE" ] || umount "$DBG"
+
+    part "log que o bootloader deixa na memória, só o final"
+    boot_log
 
     part "misc, primeiros 2 KiB"
     dd if="$BY/misc" bs=2048 count=1 2>/dev/null | hex | head -n 40

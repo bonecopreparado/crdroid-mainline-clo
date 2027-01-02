@@ -2,9 +2,23 @@
 
 **Situação em 2027-01-01**
 
-**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 138 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
+**O que funciona de fato:** o kernel 7.4 compila sem avisos e passa em 99 verificações em máquina virtual. O produto `lineage_r8q` resolve no crDroid 13.2 para `user` e `userdebug`. Os 140 patches aplicam sem rejeição, sozinhos, por perfil e todos juntos, e a política SELinux compila. As imagens de boot, recovery e DTBO montadas para conferência passam em todas as regras.
 
-**No primeiro aparelho, em 1/1/2027:** a ROM `reference` compilou inteira e instalou. O recovery roda com o kernel 7.4 e mostra tela, botões, USB, UFS e cartão SD. O Android foi tentado e voltou ao recovery, e a causa ainda não se sabe: uma reinicialização a mais apagou o log. O log do recovery mostrou dois defeitos, corrigidos e ainda não testados no aparelho: a bateria não era lida no recovery, e 4 MiB do hipervisor ficavam como RAM livre.
+**No primeiro aparelho, em 1/1/2027:** a ROM `reference` compilou inteira e instalou. O recovery roda com o kernel 7.4 e mostra tela, botões, USB, UFS e cartão SD. O Android foi tentado e voltou ao recovery, e a causa ainda não se sabe: uma reinicialização a mais apagou o log. O log do recovery mostrou dois defeitos: a bateria não era lida no recovery, e 4 MiB do hipervisor ficavam como RAM livre. Os dois estão corrigidos e confirmados no aparelho em 2/1/2027.
+
+**O que impede o Android hoje:** em um SM-G781B vindo da One UI, o bootloader da Samsung abre sempre o recovery e não tenta o `boot`. A cada tentativa o logo aparece uma vez só. O que já foi conferido nele:
+
+| Suspeita | O que se viu |
+|---|---|
+| `boot` mal gravado | o hash da partição é o do `boot.img` do ZIP |
+| Verificação do `vbmeta` | desligada, as marcas valem 3 |
+| Pedido de recovery na `misc` ou no PMIC | a `misc` está vazia e o registro 8f vale 0 |
+| Reinício do nosso kernel | sair pelo Download Mode dá no mesmo |
+| Volume para cima preso | o kernel não o vê apertado, e a configuração do pino é igual à da Samsung |
+| Campo `reboot_recovery_cause` da `param` | `[BootChecker]RebootRecoveryWithKey`, também depois de um reinício sem tocar em botão. Não se sabe se é antigo |
+| Campo `user_partition_flashed` da `param` | ligado. Não se sabe o que o bootloader faz com ele |
+
+Faltam dois testes: reiniciar sem o cabo USB, que o atalho de botões exige, e voltar à One UI para refazer a instalação na ordem do LineageOS. Não escreva na `param` à mão: o IMEI fica nela.
 
 Os grupos de desempenho do kernel também compilam sem avisos e passam nas mesmas 99 verificações, um a um e todos juntos. O que eles mostraram na VM e o que foi recusado está em [RESEARCH-7.4.md](RESEARCH-7.4.md). Nenhum vem ligado.
 
@@ -94,10 +108,10 @@ As revisões de todos os projetos estão em [r8q-sources.json](../research/r8q-s
 
 | Projeto | Branch | Commit | Patches |
 | --- | --- | --- | --- |
-| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 69 |
+| `kernel/mainline/sm8250` | `vanadium/mainline` | `a7ffdddc4caa` | 70 |
 | `external/mesa` | `lineage-24.0` | `f3ac9f68abcf` | 1 |
 | `frameworks/native` | `17.0` | `f69b270f8e79` | 1 |
-| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 33 |
+| `device/samsung/r8q` | `lineage-24.0` | `2f296a475d85` | 34 |
 | `device/mainline/common` | `lineage-24.0` | `67bd25b12884` | 2 |
 | `external/v4l2_codec2` | `lineage-24.0` | `6685af1c6546` | 24 |
 | `hardware/interfaces` | `17.0` | `a10a565d478b` | 2 |

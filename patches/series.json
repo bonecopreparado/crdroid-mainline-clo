@@ -1167,6 +1167,19 @@
           "test": "visto no log do primeiro aparelho: failed to reserve memory for node memory@b0400000. Testado no host: o DTB compila e leva os dois nós. No aparelho: a mensagem ainda aparece para os 20 MiB, que o nó do bootloader reserva, e o nó memory@b1800000 tem que aparecer como nomap, sem falha.",
           "revert": "Os 4 MiB finais voltam a ser usados como RAM comum.",
           "sha256": "97d97df5f16bc6817a11b616b1cbe51a529016f6147aa759c43bb252a33b4d24"
+        },
+        {
+          "file": "0070-arm64-dts-qcom-sm8250-samsung-r8q-Match-the-reboot-m.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "O menu do Android e o do recovery pedem userrequested,recovery, e o DTS só conhecia recovery. O pedido se perdia. No aparelho, esse nome apareceu no log.",
+          "test": "testado no host: o DTB compila com os quatro nomes, e o núcleo de reboot-mode troca a vírgula por hífen antes de comparar. No aparelho: depois de Reboot to recovery, o registro 8f do PMIC tem que ter valido 02 até o bootloader ler.",
+          "revert": "O pedido feito por menu volta a se perder. O de adb reboot recovery continua valendo.",
+          "sha256": "102c12d1cbf1d6185efa24e06670349b46f91d30398ab148b7bcf07268ce9def"
         }
       ]
     },
@@ -1651,6 +1664,19 @@
           "test": "visto no log do primeiro aparelho: healthd repete No battery devices found. No aparelho: no recovery, o log deve mostrar healthd com battery l= e a temperatura.",
           "revert": "O recovery volta a não enxergar a bateria.",
           "sha256": "84bf202f6a4003d20acad2d0247ddfa48efdbb85d1df6dbda06e6e0541a36532"
+        },
+        {
+          "file": "0034-r8q-kernel-Read-the-log-of-the-bootloader-in-the-lab.patch",
+          "group": "base",
+          "decision": "necessário",
+          "origin": {
+            "kind": "próprio",
+            "commits": []
+          },
+          "why": "Só na variante de laboratório. O bootloader da Samsung passa em sec_log= o endereço de um log, e o kernel dela o lê no boot. É onde deve estar o motivo de ele escolher o recovery. O acesso fica restrito à memória que o kernel não usa.",
+          "test": "testado no host: a configuração do laboratório resolve, e as outras variantes continuam sem /dev/mem. Não se sabe se o bootloader escreve mesmo nesse log. No aparelho: tools/why_recovery.sh mostra o trecho final.",
+          "revert": "O laboratório perde a leitura do log do bootloader.",
+          "sha256": "4d491d59a018ce5d3b988ee571976e05aa49c3d2ebe39c4d66f1a6df1d7a200d"
         }
       ]
     },

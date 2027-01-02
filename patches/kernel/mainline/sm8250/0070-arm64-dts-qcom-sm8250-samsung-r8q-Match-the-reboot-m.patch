@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 02:10:11 +0000
+Subject: [PATCH] arm64: dts: qcom: sm8250-samsung-r8q: Match the reboot modes
+ of the menus
+
+"Reboot to recovery" in a menu of Android does not ask for "recovery":
+
+  init: Reboot start, reason: reboot,userrequested,recovery
+  reboot: Restarting system with command 'userrequested,recovery'
+
+No mode has that name, so nothing reached the PMIC register. The reboot mode
+core also tries the command with its commas as dashes. Add those names.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index b3d998535..5fc5f31ea 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -712,6 +712,9 @@ wifi@0 {
+ &pon {
+ 	mode-bootloader = <0x2>;
+ 	mode-recovery = <0x1>;
++	/* What the menus of Android and of its recovery ask for */
++	mode-userrequested-bootloader = <0x2>;
++	mode-userrequested-recovery = <0x1>;
+ };
+ 
+ / {
+-- 
+2.43.0
+
