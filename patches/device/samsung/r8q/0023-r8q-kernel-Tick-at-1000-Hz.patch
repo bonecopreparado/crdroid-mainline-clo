@@ -1,0 +1,39 @@
+From cd7bb3a31f0247193dd3f22a7b75d626f3731db5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 22:08:34 +0000
+Subject: [PATCH 23/30] r8q: kernel: Tick at 1000 Hz
+
+At 300 Hz the scheduler can only end a slice every 3.3 ms, which is 40% of a
+frame at 120 Hz. BORE rounds its slice of 2 ms up to that. With 1000 Hz the
+slice stays 2 ms, and every busy CPU takes 700 more interrupts a second.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfig.mk               | 3 +++
+ configs/kernel/hz1000.config | 3 +++
+ 2 files changed, 6 insertions(+)
+ create mode 100644 configs/kernel/hz1000.config
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index d2dfac2..2b5f592 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -84,6 +84,9 @@ endif
+ TARGET_KERNEL_ADDITIONAL_FLAGS += \
+     KBUILD_BUILD_TIMESTAMP="$(shell TZ=UTC git -C $(TARGET_KERNEL_SOURCE) log -1 --date=format-local:'%a %b %d %H:%M:%S UTC %Y' --format=%cd)"
+ 
++# Tick 1000 times a second
++TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/hz1000.config
++
+ # Kernel modules
+ BOARD_VENDOR_KERNEL_MODULES_LOAD := \
+     $(strip $(shell cat $(DEVICE_PATH)/configs/modprobe/modules.load.basic)) \
+diff --git a/configs/kernel/hz1000.config b/configs/kernel/hz1000.config
+new file mode 100644
+index 0000000..659f822
+--- /dev/null
++++ b/configs/kernel/hz1000.config
+@@ -0,0 +1,3 @@
++# Only for the sched-hz1000 group, applied after crdroid.config
++# CONFIG_HZ_300 is not set
++CONFIG_HZ_1000=y

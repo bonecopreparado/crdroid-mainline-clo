@@ -34,7 +34,8 @@ class Patches(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.top = Path(tmp.name)
         self.ws, self.series = self.top / "ws", self.top / "patches" / "series.json"
-        self.data = {"schema": 1, "groups": {"base": "sempre", "extra": "opcional"}, "projects": []}
+        self.data = {"schema": 2, "groups": {"base": {"about": "sempre"}, "extra": {"about": "opcional"}},
+                     "profiles": {"reference": {"about": "controle", "groups": []}}, "projects": []}  # fmt: skip
         self.tips = {p: self.project(p) for p in ("a/um", "b/dois")}
         self.save()
 
@@ -74,6 +75,32 @@ class Patches(unittest.TestCase):
 
     def tree(self, path, rev="HEAD"):
         return git(self.ws / path, "rev-parse", f"{rev}^{{tree}}")
+
+    def several(self, lines, context=3):
+        """Um projeto com um patch por linha do arquivo, cada um em um grupo. Devolve a base."""
+        tree, out = self.ws / "c/tres", self.series.parent / "c/tres"
+        tree.mkdir(parents=True)
+        git(tree, "init", "-q", "-b", "main")
+        text = [f"linha {n}\n" for n in range(40)]
+        base = commit(tree, "g.txt", "".join(text), "base")
+        git(tree, "checkout", "-q", "-b", "trabalho")
+        patches = []
+        for n, (group, line) in enumerate(lines, 1):
+            text[line] = f"{group}\n"
+            commit(tree, "g.txt", "".join(text), f"grupo {group}")
+            git(tree, "format-patch", "-q", "--no-signature", f"-U{context}", "--start-number", str(n), "-1", "-o", str(out))
+            file = next(out.glob(f"{n:04d}-*.patch"))
+            patches.append({"file": file.name, "group": group, "decision": "necessário" if group == "base" else "opcional", "why": "x", "test": "x",
+                            "revert": "x", "origin": {"kind": "próprio", "commits": []}, "sha256": hashlib.sha256(file.read_bytes()).hexdigest()})  # fmt: skip
+            self.data["groups"].setdefault(group, {"about": group})
+        git(tree, "checkout", "-q", "--detach", base)
+        git(tree, "branch", "-q", "-D", "trabalho")
+        self.data["projects"].append({"path": "c/tres", "base": base, "patches": patches})
+        self.save()
+        return base
+
+    def lines(self):
+        return [x for x in (self.ws / "c/tres/g.txt").read_text().split("\n") if x and not x.startswith("linha")]
 
     def ws_args(self, cmd, *extra):
         return self.run_tool(cmd, "--workspace", str(self.ws), *extra)
@@ -172,6 +199,35 @@ class Patches(unittest.TestCase):
         self.assertIn("não vou removê-los", self.ws_args("revert")[1])
         self.assertEqual(self.head("a/um"), tip)
 
+    def test_serie_que_mudou(self):
+        """Depois de um git pull a árvore tem os patches antigos. Eles saem, e o que é do usuário fica."""
+        base = self.several([("base", 3), ("g1", 20)])
+        self.data["profiles"]["p"] = {"about": "x", "groups": ["g1"]}
+        self.save()
+        self.assertEqual(self.ws_args("apply", "--project", "c/tres", "--profile", "p")[0], 0)
+        patch = self.data["projects"][-1]["patches"][1]
+        file = self.series.parent / "c/tres" / patch["file"]
+        file.write_text(file.read_text().replace("+g1", "+g1 corrigido"))
+        patch["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        self.save()
+        self.assertIn("1 patch(es) de outra versão", self.ws_args("status", "--project", "c/tres")[1])
+        code, out = self.ws_args("apply", "--project", "c/tres", "--profile", "p")
+        self.assertEqual((code, self.lines()), (1, ["base", "g1"]))
+        self.assertIn("de outra versão desta série", out)
+        code, out = self.ws_args("apply", "--project", "c/tres", "--profile", "p", "--switch")
+        self.assertEqual((code, self.lines()), (0, ["base", "g1 corrigido"]), out)
+        # Um commit do usuário por cima impede a volta, mesmo com patches antigos embaixo.
+        file.write_text(file.read_text().replace("corrigido", "de novo"))
+        patch["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        self.save()
+        tip = commit(self.ws / "c/tres", "meu.txt", "x\n", "trabalho meu")
+        for args in (("apply", "--profile", "p", "--switch"), ("revert",)):
+            self.assertEqual(self.ws_args(args[0], "--project", "c/tres", *args[1:])[0], 1)
+            self.assertEqual(self.head("c/tres"), tip)
+        git(self.ws / "c/tres", "reset", "-q", "--hard", "HEAD~1")
+        self.assertEqual(self.ws_args("revert", "--project", "c/tres")[0], 0)
+        self.assertEqual(self.head("c/tres"), base)
+
     def test_conflito_nao_deixa_resto(self):
         path = self.series.parent / "a/um"
         entry = self.data["projects"][0]["patches"][1]
@@ -213,6 +269,155 @@ class Patches(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("já existe uma branch r8q-crdroid", out)
         self.assertEqual(git(tree, "rev-parse", "r8q-crdroid"), tip)
+
+    def test_grupos_com_dependencia_e_exclusao(self):
+        base = self.several([("rapido", 0), ("lento", 10), ("turbo", 20)])
+        groups = self.data["groups"]
+        groups["turbo"]["requires"] = ["rapido"]
+        groups["lento"].update(conflicts=["rapido"], why_not="os dois mexem no relógio")
+        self.save()
+        self.assertEqual(self.run_tool("check")[0], 0)
+        self.assertEqual(self.run_tool("groups", "--group", "turbo")[1], "rapido turbo\n")
+        # O exigido entra junto, na ordem da série.
+        code, out = self.ws_args("apply", "--group", "turbo", "--project", "c/tres")
+        self.assertEqual((code, self.lines()), (0, ["rapido", "turbo"]), out)
+        self.assertIn("grupos: base rapido turbo", out)
+        self.assertIn("já aplicado (2)", self.ws_args("apply", "--group", "turbo", "--project", "c/tres")[1])
+        # Exclusão pedida de uma vez, e também contra o que já está na árvore, nos dois sentidos.
+        for asked in (("lento", "turbo"), ("turbo", "lento")):
+            code, out = self.ws_args("apply", *(x for g in asked for x in ("--group", g)))
+            self.assertEqual(code, 2)
+            self.assertIn("lento e rapido não podem ficar juntos: os dois mexem no relógio", out)
+        code, out = self.ws_args("apply", "--group", "lento", "--project", "c/tres")
+        self.assertEqual((code, self.lines()), (1, ["rapido", "turbo"]))
+        self.assertIn("Rode revert e aplique só um", out)
+        self.assertEqual(self.ws_args("revert", "--project", "c/tres")[0], 0)
+        self.assertEqual(self.head("c/tres"), base)
+        self.assertEqual(self.ws_args("apply", "--group", "lento", "--project", "c/tres")[0], 0)
+        self.assertEqual(self.lines(), ["lento"])
+        code, out = self.ws_args("apply", "--group", "rapido", "--project", "c/tres")
+        self.assertEqual((code, self.lines()), (1, ["lento"]))
+        self.assertEqual(self.ws_args("revert", "--project", "c/tres")[0], 0)
+        self.assertEqual(self.head("c/tres"), base)
+
+    def test_ordem_da_serie_nao_depende_do_pedido(self):
+        self.several([("um", 0), ("dois", 10), ("tres", 20)])
+        heads = set()
+        for asked in (("um", "dois", "tres"), ("tres", "dois", "um")):
+            self.assertEqual(self.ws_args("apply", "--project", "c/tres", *(x for g in asked for x in ("--group", g)))[0], 0)
+            heads.add(self.head("c/tres"))
+            self.ws_args("revert", "--project", "c/tres")
+        self.assertEqual(len(heads), 1)
+        self.assertEqual(self.ws_args("apply", "--project", "c/tres", "--group", "dois")[0], 0)
+        code, out = self.ws_args("apply", "--project", "c/tres", "--group", "um")
+        self.assertEqual(code, 1)
+        self.assertIn("fora de ordem, use revert", out)
+        self.assertEqual(self.lines(), ["dois"])
+
+    def test_patch_com_menos_contexto(self):
+        """Gravado com uma linha de contexto, para conviver com outro na mesma região: ainda é reconhecido."""
+        self.several([("base", 3), ("g1", 20)], context=1)
+        for _ in range(2):
+            code, out = self.ws_args("apply", "--project", "c/tres", "--group", "g1")
+            self.assertEqual((code, self.lines()), (0, ["base", "g1"]), out)
+        self.assertIn("já aplicado (2)", out)
+        code, out = self.ws_args("status", "--project", "c/tres")
+        self.assertEqual(code, 0, out)
+        # A mesma posição com outro texto continua sendo commit de fora.
+        tree = self.ws / "c/tres"
+        text = (tree / "g.txt").read_text().replace("g1\n", "outra coisa\n")
+        commit(tree, "g.txt", text, "de fora")
+        self.assertIn("não são da série", self.ws_args("apply", "--project", "c/tres", "--group", "g1")[1])
+
+    def test_check_recusa_grupos_errados(self):
+        self.several([("um", 0), ("dois", 10), ("tres", 20)])
+        good = json.dumps(self.data)
+
+        def broken(text, **changes):
+            with self.subTest(text):
+                self.data = json.loads(good)
+                for name, value in changes.items():
+                    self.data["groups"][name].update(value)
+                self.save()
+                code, out = self.run_tool("check")
+                self.assertEqual(code, 2, out)
+                self.assertIn(text, out)
+
+        broken("ciclo entre grupos: um → dois → tres → um", um={"requires": ["dois"]}, dois={"requires": ["tres"]}, tres={"requires": ["um"]})
+        broken("requires aponta para 'um'", um={"requires": ["um"]})
+        broken("conflicts aponta para 'quatro'", um={"conflicts": ["quatro"]})
+        broken("requires aponta para 'base'", um={"requires": ["base"]})
+        broken("grupo um: dois e tres não podem", um={"requires": ["dois", "tres"]}, dois={"conflicts": ["tres"]})
+        broken("sem about", um={"about": ""})
+        self.data = json.loads(good)
+        self.data["groups"]["vazio"] = {"about": "nada"}
+        self.save()
+        self.assertIn("grupo vazio: não tem nenhum patch", self.run_tool("check")[1])
+        for profiles, text in (({}, "reference tem que existir"), ({"reference": {"about": "x", "groups": ["um"]}}, "não ter grupos"),
+                               ({"reference": {"about": "x", "groups": []}, "novo": {"about": "x", "groups": ["nada"]}}, "perfil novo: grupo desconhecido")):  # fmt: skip
+            self.data = {**json.loads(good), "profiles": profiles}
+            self.save()
+            self.assertIn(text, self.run_tool("check")[1])
+
+    def test_perfis(self):
+        self.several([("um", 0), ("dois", 10), ("tres", 20)])
+        self.data["groups"]["dois"]["requires"] = ["um"]
+        self.data["profiles"].update(cheio={"about": "x", "groups": ["um", "dois"]}, outro={"about": "x", "groups": ["tres"]},
+                                     falta={"about": "x", "groups": ["dois"]})  # fmt: skip
+        self.save()
+        self.assertIn("perfil falta: escreva também o que ele exige: um", self.run_tool("check")[1])
+        del self.data["profiles"]["falta"]
+        self.save()
+        self.assertEqual(self.ws_args("apply", "--profile", "cheio")[0], 0)
+        self.assertEqual(self.lines(), ["um", "dois"])
+        self.assertEqual(self.ws_args("apply", "--profile", "cheio")[0], 0)
+        # Trocar de perfil sem revert deixaria os grupos do anterior, inclusive em projetos que o novo não usa.
+        for profile in ("outro", "reference"):
+            code, out = self.ws_args("apply", "--profile", profile)
+            self.assertEqual((code, self.lines()), (1, ["um", "dois"]))
+            self.assertIn("a árvore tem dois, um, que não é do perfil", out)
+        code, out = self.ws_args("apply", "--profile", "reference", "--switch")
+        self.assertEqual((code, self.lines()), (0, []), out)
+        self.assertIn("para trocar de perfil", out)
+        # Nada sobra, mas o grupo que falta vem antes do que já está lá.
+        self.data["profiles"]["tudo"] = {"about": "x", "groups": ["um", "dois", "tres"]}
+        self.save()
+        self.assertEqual(self.ws_args("apply", "--profile", "outro")[0], 0)
+        code, out = self.ws_args("apply", "--profile", "tudo")
+        self.assertEqual((code, self.lines()), (1, ["tres"]))
+        self.assertIn("fora de ordem", out)
+        code, out = self.ws_args("apply", "--profile", "tudo", "--switch")
+        self.assertEqual((code, self.lines()), (0, ["um", "dois", "tres"]), out)
+        self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--kernel")[1], "\n")
+        self.data["groups"]["dois"]["kernel"] = True
+        self.save()
+        self.assertEqual(self.run_tool("groups", "--profile", "cheio", "--kernel")[1], "dois\n")
+        self.assertEqual(self.ws_args("revert")[0], 0)
+        self.assertEqual(self.ws_args("apply", "--profile", "outro")[0], 0)
+        self.assertEqual(self.lines(), ["tres"])
+        self.assertEqual(self.ws_args("apply", "--profile", "nenhum")[0], 2)
+
+    def test_identidade(self):
+        self.several([("um", 0), ("dois", 10)])
+        self.data["profiles"]["cheio"] = {"about": "x", "groups": ["um"]}
+        self.save()
+        ident = lambda *a: self.run_tool("id", *a)[1].strip()  # noqa: E731
+        first = ident("--profile", "reference")
+        self.assertRegex(first, r"^[0-9a-f]{12}$")
+        self.assertEqual(first, ident())
+        self.assertEqual(ident("--profile", "cheio"), ident("--group", "um"))
+        self.assertEqual(len({first, ident("--group", "um"), ident("--group", "dois"), ident("--group", "um", "--group", "dois")}), 4)
+        extra = self.top / "manifesto.xml"
+        extra.write_text("a")
+        with_file = ident("--extra", str(extra))
+        extra.write_text("b")
+        self.assertEqual(len({first, with_file, ident("--extra", str(extra))}), 3)
+        entry = self.data["projects"][-1]["patches"][1]
+        file = self.series.parent / "c/tres" / entry["file"]
+        file.write_bytes(file.read_bytes().replace(b"grupo dois", b"grupo  dois"))
+        entry["sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
+        self.save()
+        self.assertEqual(ident(), first)  # o patch mudado não faz parte deste conjunto
 
     def test_projeto_ausente(self):
         (self.ws / "a").rename(self.ws / "z")

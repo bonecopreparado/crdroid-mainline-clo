@@ -1,0 +1,44 @@
+From fe9b4ac1e38bfdb169cc23b157f2c1ad71c53959 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 02:17:15 +0000
+Subject: [PATCH 28/30] r8q: overlay: Add the lowest steps of the small cores
+ to the power profile
+
+The kernel patch of this group gives 300, 403 and 518 MHz back to CPU0. Android
+pairs the steps of the profile with time_in_state by position. Without these
+three, every step would count as a slower one.
+
+The values come from the same file as the others, power_profile.xml in the
+LineageOS device tree (android_device_samsung_r8q 7ef03ed1197a, lineage-24.0).
+They also say why the steps may not pay off: 300 MHz takes 93% of the current of
+614 MHz and does half of the work.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../frameworks/base/core/res/res/xml/power_profile.xml      | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml b/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml
+index 5997fa6..19500d9 100644
+--- a/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml
++++ b/overlays/overlay/frameworks/base/core/res/res/xml/power_profile.xml
+@@ -38,6 +38,9 @@
+         <value>1</value>
+     </array>
+     <array name="cpu.core_speeds.cluster0">
++        <value>300000</value>
++        <value>403200</value>
++        <value>518400</value>
+         <value>614400</value>
+         <value>691200</value>
+         <value>787200</value>
+@@ -54,6 +57,9 @@
+         <value>1804800</value>
+     </array>
+     <array name="cpu.core_power.cluster0">
++        <value>27.8</value>
++        <value>28.4</value>
++        <value>29.2</value>
+         <value>29.8</value>
+         <value>30.2</value>
+         <value>31.4</value>

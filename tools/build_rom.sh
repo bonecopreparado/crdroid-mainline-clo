@@ -12,14 +12,18 @@
 # Variáveis:
 #   R8Q_SOURCE       lock (padrão) usa o manifesto congelado, branch usa a ponta de 17.0
 #   R8Q_VARIANT      userdebug (padrão), user ou lab
-#   R8Q_GROUPS       grupos opcionais da série, separados por espaço
+#   R8Q_PROFILE      perfil de patches/series.json (padrão reference, que é só a base)
+#   R8Q_GROUPS       grupos opcionais além dos do perfil, separados por espaço
 #   R8Q_JOBS         downloads ao mesmo tempo no repo sync (padrão 4)
+#   R8Q_BUILD_JOBS   tarefas ao mesmo tempo na compilação (padrão: o Android decide)
 #   R8Q_CCACHE       diretório do ccache, desligado por padrão
-#   R8Q_REPORT       onde gravar o relatório (padrão <workspace>/relatorios/<build>-<variante>)
+#   R8Q_REPORT       onde gravar o relatório (padrão <workspace>/relatorios/<build>-<variante>-<perfil>)
 #   R8Q_MIN_RAM_GB   mínimo de RAM (padrão 64)
 #   R8Q_MIN_DISK_GB  mínimo de disco livre para começar (padrão 400)
 #
-# Cada variante compila em out-<variante>. Nada é publicado, assinado com chave
+# A saída fica em out, e out/.r8q diz de que conjunto ela é: <variante>-<perfil>-<id>. Ao trocar de
+# conjunto, ela é guardada em out-<conjunto>, e a do novo volta para out. O id muda com os grupos, os
+# patches e o manifesto, que fixa também os compiladores. Nada é publicado, assinado com chave
 # própria nem instalado em aparelho, e nenhum arquivo local é sobrescrito.
 set -euo pipefail
 
@@ -82,6 +86,29 @@ stage_host() {
     echo "OK    $ram GB de RAM, $disk GB livres"
 }
 
+# A pasta tem que se chamar out: o kernel.mk só completa o caminho com esse nome, e o siso recusa um
+# caminho completo. Por isso os conjuntos se revezam nela em vez de cada um ter a sua.
+open_out() {
+    local now=
+    cd "$WS"
+    if [ -e out ] || [ -L out ]; then
+        now=$(cat out/.r8q 2>/dev/null) || die "$WS/out não foi criada por este script. Mova ou apague antes"
+        [ "$now" != "$1" ] || return 0
+        [ ! -e "out-$now" ] || die "out é do conjunto $now, mas out-$now também existe"
+    fi
+    [ ! -e "out-$1" ] || [ "$(cat "out-$1/.r8q" 2>/dev/null)" = "$1" ] || die "$WS/out-$1 é de uma versão antiga deste script. Apague"
+    if [ -n "$now" ]; then
+        mv out "out-$now"
+        echo "OK    a saída de $now ficou guardada em out-$now"
+    fi
+    if [ -e "out-$1" ]; then
+        mv "out-$1" out
+    else
+        mkdir out
+        echo "$1" >out/.r8q
+    fi
+}
+
 stage_init() {
     local head want
     cd "$WS"
@@ -123,9 +150,7 @@ print(*[p["path"] for p in json.load(open(sys.argv[1], encoding="utf-8"))["proje
 }
 
 stage_patch() {
-    local group groups=()
-    for group in ${R8Q_GROUPS:-}; do groups+=(--group "$group"); done
-    tool patches.py apply --workspace "$WS" "${groups[@]}"
+    tool patches.py apply --workspace "$WS" --switch "${CHOICE[@]}"
     tool patches.py status --workspace "$WS"
 }
 
@@ -170,9 +195,9 @@ policy() {
     return $bad
 }
 
-product() { check_vars && policy && m nothing; }
-images() { m kernel dtboimage && m bootimage recoveryimage; }
-rom() { mka bacon; }
+product() { check_vars && policy && m "${LIMIT[@]}" nothing; }
+images() { m "${LIMIT[@]}" kernel dtboimage && m "${LIMIT[@]}" bootimage recoveryimage; }
+rom() { mka "${LIMIT[@]}" bacon; }
 
 stage_product() { android product; }
 stage_images() { android images; }
@@ -181,18 +206,18 @@ stage_rom() { android rom; }
 # A soma continua depois de uma falha para o relatório sair completo.
 checks() {
     local bad=0 kernel=$OUT/obj/KERNEL_OBJ modules lists zip group variant=() groups=()
+    for group in $ACTIVE; do groups+=(--group "$group"); done
     lists=$(mktemp)
     get_build_var BOARD_VENDOR_KERNEL_MODULES_LOAD >"$lists"
     modules=$OUT/obj/PACKAGING/kernel_modules_intermediates/lib/modules/$(cat "$kernel/include/config/kernel.release")
     zip=$(find "$OUT" -maxdepth 1 -name 'crDroidAndroid-*-r8q-*.zip' -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)
     [ "$VARIANT" != lab ] || variant=(--variant lab)
-    tool kernel_config.py check --config "$kernel/.config" "${variant[@]}" || bad=1
+    tool kernel_config.py check --config "$kernel/.config" "${variant[@]}" "${groups[@]}" || bad=1
     tool check_modules.py --modules "$modules" --installed "$OUT/vendor_dlkm/lib/modules" --image "$kernel/arch/arm64/boot/Image" --load "$lists" \
         --dtb "$kernel/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dtb" --options device/samsung/r8q/configs/modprobe/modules.options || bad=1
     [ "$VARIANT" != lab ] || variant=(--lab)
     tool check_boot.py --boot "$OUT/boot.img" --recovery "$OUT/recovery.img" --dtbo "$OUT/dtbo.img" --load "$lists" "${variant[@]}" || bad=1
     tool check_super.py --dir "$OUT" || bad=1
-    for group in ${R8Q_GROUPS:-}; do groups+=(--group "$group"); done
     tool check_hals.py --out "$OUT" "${groups[@]}" || bad=1
     if [ -n "$zip" ]; then
         tool check_ota.py "$zip" || bad=1
@@ -223,7 +248,8 @@ report() {
     (cd "$OUT" && find . -maxdepth 1 \( -name '*.img' -o -name 'crDroidAndroid-*.zip' \) -print0 | sort -z | xargs -0 sha256sum) >"$public/imagens.sha256"
     {
         echo "repositório: $(git -C "$KIT" rev-parse HEAD)$DIRTY"
-        echo "variante: $VARIANT, grupos: base ${R8Q_GROUPS:-}"
+        echo "variante: $VARIANT, perfil: $LABEL, grupos: base $ACTIVE"
+        echo "identidade do conjunto: $SET"
         echo "origem: $SOURCE, manifesto do crDroid $(git -C .repo/manifests rev-parse HEAD)"
         grep -E '^CONFIG_(CC|RUSTC|LD)_VERSION_TEXT|^CONFIG_(RUSTC_LLVM|LLD|PAHOLE|BINDGEN)_VERSION|^CONFIG_LOCALVERSION=' "$kernel/.config"
         grep -ao 'Linux version [^ ]*' "$kernel/arch/arm64/boot/Image" | head -n 1
@@ -277,22 +303,33 @@ main() {
     esac
     BUILD=$VARIANT
     case $VARIANT in
-    user | userdebug) unset R8Q_LAB_BUILD ;;
+    user | userdebug) unset R8Q_LAB_BUILD WITH_ADB_INSECURE ;;
     lab)
         BUILD=userdebug
-        export R8Q_LAB_BUILD=true
+        # Sem isto o crDroid põe ro.debuggable=0 também na userdebug, e nem o recovery dá root ao adb
+        export R8Q_LAB_BUILD=true WITH_ADB_INSECURE=true
         ;;
     *) die "R8Q_VARIANT é userdebug, user ou lab" ;;
     esac
 
+    LABEL=${R8Q_PROFILE:-reference}
+    CHOICE=(--profile "$LABEL")
+    [ -z "${R8Q_GROUPS:-}" ] || LABEL=avulso
+    for stage in ${R8Q_GROUPS:-}; do CHOICE+=(--group "$stage"); done
+    ACTIVE=$(tool patches.py groups "${CHOICE[@]}") || die "$ACTIVE"
+    SET=$(tool patches.py id "${CHOICE[@]}" --extra "${LOCK:-$KIT/manifests/r8q-mainline.xml}")
+    LIMIT=()
+    [ -z "${R8Q_BUILD_JOBS:-}" ] || LIMIT=(-j"$R8Q_BUILD_JOBS")
+    [[ ${R8Q_BUILD_JOBS:-1} =~ ^[1-9][0-9]*$ ]] || die "R8Q_BUILD_JOBS é um número"
+
     # A versão da ROM aponta para o commit deste repositório, sem nome de usuário nem de máquina.
     DIRTY=
     [ -z "$(git -C "$KIT" status --porcelain)" ] || DIRTY=-modificado
-    BUILD_NUMBER=r8q.$(git -C "$KIT" rev-parse --short=12 HEAD)$DIRTY
+    BUILD_NUMBER=r8q.$(git -C "$KIT" rev-parse --short=12 HEAD).$SET$DIRTY
     BUILD_DATETIME=$(git -C "$KIT" log -1 --format=%ct)
     export BUILD_NUMBER BUILD_DATETIME BUILD_USERNAME=r8q BUILD_HOSTNAME=r8q
-    export OUT_DIR=out-$VARIANT
-    REPORT=${R8Q_REPORT:-$WS/relatorios/$BUILD_NUMBER-$VARIANT}
+    export OUT_DIR=out
+    REPORT=${R8Q_REPORT:-$WS/relatorios/$BUILD_NUMBER-$VARIANT-$LABEL}
     if [ -n "${R8Q_CCACHE:-}" ]; then
         # Um cache por conjunto de fontes: o manifesto fixa também os compiladores.
         CCACHE_DIR=$R8Q_CCACHE/$(sha256sum "${LOCK:-$KIT/manifests/r8q-mainline.xml}" | cut -c1-12)-$VARIANT
@@ -306,6 +343,7 @@ main() {
         [[ " ${chosen[*]} " == *" $stage "* ]] || continue
         printf '\n== %s\n' "$stage"
         started=$SECONDS
+        case $stage in product | images | rom | check | report) open_out "$VARIANT-$LABEL-$SET" ;; esac
         "stage_$stage"
         echo "== $stage pronta em $((SECONDS - started)) s"
     done

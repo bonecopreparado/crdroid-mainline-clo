@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 23:38:30 +0000
+Subject: [PATCH] arm64: dts: qcom: sm8250-samsung: Reserve the tail of the uH
+ heap
+
+On the first boot on a phone of this port, the log says:
+
+  OF: reserved mem: Reserved memory: failed to reserve memory for node
+  'memory@b0400000': base 0x00000000b0400000, size 24 MiB
+  OF: reserved mem: OVERLAP DETECTED!
+  uh_heap_region (0xb0400000--0xb1800000) overlaps with memory@b0400000
+
+The bootloader adds uh_heap_region for the first 20 MiB. A no-map node
+that overlaps a reserved region is refused as a whole, so the remaining
+4 MiB go to the page allocator although the hypervisor owns them. Describe
+the tail in a node of its own, which has nothing to overlap with.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-common.dtsi | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-common.dtsi b/arch/arm64/boot/dts/qcom/sm8250-samsung-common.dtsi
+index 041ab0fa7..cf9d3676a 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-common.dtsi
+@@ -141,8 +141,18 @@ tima_mem: memory@b0100000 {
+ 			no-map;
+ 		};
+ 
++		/*
++		 * The bootloader adds its own node for the first 20 MiB of this
++		 * 24 MiB region. The kernel then refuses to reserve a single
++		 * node that overlaps it, and the last 4 MiB become free RAM.
++		 */
+ 		uh_heap_mem: memory@b0400000 {
+-			reg = <0x0 0xb0400000 0x0 0x1800000>;
++			reg = <0x0 0xb0400000 0x0 0x1400000>;
++			no-map;
++		};
++
++		uh_heap_tail_mem: memory@b1800000 {
++			reg = <0x0 0xb1800000 0x0 0x400000>;
+ 			no-map;
+ 		};
+ 	};
+-- 
+2.43.0
+

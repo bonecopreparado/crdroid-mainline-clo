@@ -1,0 +1,179 @@
+From b26b1b95c98de09f9f6a17f5dde6a9a0cc9defce Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:22:15 +0000
+Subject: [PATCH 17/64] cpufreq: schedutil: Raise the frequency while a CPU
+ stays busy
+
+On an SM8250 at 120 Hz, a UI thread and a render thread that need 5 ms per
+frame at full speed miss every frame when they start on a slow CPU, although
+the CPU could do the work in 60% of the time. At 30% of its speed the frame
+takes 17 ms. Then both sleep until the next vsync, so the CPU looks two
+thirds busy, which is less than the 80% that would raise the frequency. It
+stays there.
+
+A shorter PELT half-life does not help. It reacts faster to a single task,
+but it also forgets the UI thread while the render thread runs and then
+underestimates the pair.
+
+What gives it away is how long the CPU has been busy without a pause. Add the
+rampup_us tunable, per policy. While a CPU stays busy, the distance between
+its utilization and its capacity halves in that time. The first idle moment
+starts over, limits from uclamp still apply and 0, the default, turns it off.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ Documentation/admin-guide/pm/cpufreq.rst | 11 +++-
+ kernel/sched/cpufreq_schedutil.c         | 74 +++++++++++++++++++++++-
+ 2 files changed, 81 insertions(+), 4 deletions(-)
+
+diff --git a/Documentation/admin-guide/pm/cpufreq.rst b/Documentation/admin-guide/pm/cpufreq.rst
+index 34baf20cc..832c1c5b6 100644
+--- a/Documentation/admin-guide/pm/cpufreq.rst
++++ b/Documentation/admin-guide/pm/cpufreq.rst
+@@ -434,7 +434,7 @@ is passed by the scheduler to the governor callback which causes the frequency
+ to go up to the allowed maximum immediately and then draw back to the value
+ returned by the above formula over time.
+ 
+-This governor exposes only one tunable:
++This governor exposes the following tunables:
+ 
+ ``rate_limit_us``
+ 	Minimum time (in microseconds) that has to pass between two consecutive
+@@ -444,6 +444,15 @@ This governor exposes only one tunable:
+ 	The purpose of this tunable is to reduce the scheduler context overhead
+ 	of the governor which might be excessive without it.
+ 
++``rampup_us``
++	Time (in microseconds) in which a CPU that does not get idle in between
++	covers half of the distance between its current utilization and its full
++	capacity (default: 0, off).
++
++	The utilization of a busy CPU grows the slower the lower its frequency
++	is. This makes the frequency follow a long burst of work sooner. Short
++	bursts are hardly affected. The time starts over when the CPU gets idle.
++
+ This governor generally is regarded as a replacement for the older `ondemand`_
+ and `conservative`_ governors (described below), as it is simpler and more
+ tightly integrated with the CPU scheduler, its overhead in terms of CPU context
+diff --git a/kernel/sched/cpufreq_schedutil.c b/kernel/sched/cpufreq_schedutil.c
+index 14405a614..43bcf8e2e 100644
+--- a/kernel/sched/cpufreq_schedutil.c
++++ b/kernel/sched/cpufreq_schedutil.c
+@@ -13,6 +13,7 @@
+ struct sugov_tunables {
+ 	struct gov_attr_set	attr_set;
+ 	unsigned int		rate_limit_us;
++	unsigned int		rampup_us;
+ };
+ 
+ struct sugov_policy {
+@@ -247,7 +248,51 @@ unsigned long sugov_effective_cpu_perf(int cpu, unsigned long actual,
+ 	return max(min, max);
+ }
+ 
+-static void sugov_get_util(struct sugov_cpu *sg_cpu, unsigned long boost)
++/**
++ * sugov_rampup() - Raise the utilization of a CPU that stays busy.
++ * @sg_cpu: the sugov data for the CPU
++ * @time: the update time from the caller
++ * @util: utilization of the CPU so far
++ *
++ * The utilization of a CPU cannot tell how much speed it is missing. It is
++ * frequency invariant, so it grows the slower the lower the frequency is. A
++ * chain of tasks that misses its deadline makes this worse: it sleeps until the
++ * next one, which looks like idle time, and the frequency settles too low.
++ *
++ * How long the CPU has been busy without a pause does tell. Cut the distance to
++ * its full capacity by half every rampup_us of that time. A short burst hardly
++ * moves, and the first idle moment starts over.
++ *
++ * Return: the utilization to pick a frequency for.
++ */
++static unsigned long sugov_rampup(struct sugov_cpu *sg_cpu, u64 time, unsigned long util)
++{
++	unsigned int rampup_us = READ_ONCE(sg_cpu->sg_policy->tunables->rampup_us);
++	unsigned long max = arch_scale_cpu_capacity(sg_cpu->cpu);
++	u32 half_life = rampup_us * NSEC_PER_USEC, rest;
++	unsigned long gap;
++	u64 halves;
++	s64 busy;
++
++	if (!half_life || util >= max || idle_cpu(sg_cpu->cpu))
++		return util;
++
++	busy = time - u64_u32_load(cpu_rq(sg_cpu->cpu)->clock_idle);
++	if (busy <= 0)
++		return util;
++
++	halves = div_u64_rem(busy, half_life, &rest);
++	if (halves > SCHED_CAPACITY_SHIFT)
++		return max;
++
++	/* Close enough to 2^-x between two powers: a straight line. */
++	gap = (max - util) >> halves;
++	gap -= div_u64((u64)gap * rest, half_life) / 2;
++
++	return max - gap;
++}
++
++static void sugov_get_util(struct sugov_cpu *sg_cpu, u64 time, unsigned long boost)
+ {
+ 	unsigned long min, max, util = scx_cpuperf_target(sg_cpu->cpu);
+ 
+@@ -255,6 +300,7 @@ static void sugov_get_util(struct sugov_cpu *sg_cpu, unsigned long boost)
+ 		util += cpu_util_cfs_boost(sg_cpu->cpu);
+ 	util = effective_cpu_util(sg_cpu->cpu, util, &min, &max);
+ 	util = max(util, boost);
++	util = sugov_rampup(sg_cpu, time, util);
+ 	sg_cpu->bw_min = min;
+ 	sg_cpu->bw_max = max;
+ 	sg_cpu->util = sugov_effective_cpu_perf(sg_cpu->cpu, util, min, max);
+@@ -436,7 +482,7 @@ static inline bool sugov_update_single_common(struct sugov_cpu *sg_cpu,
+ 		return false;
+ 
+ 	boost = sugov_iowait_apply(sg_cpu, time, max_cap);
+-	sugov_get_util(sg_cpu, boost);
++	sugov_get_util(sg_cpu, time, boost);
+ 
+ 	return true;
+ }
+@@ -529,7 +575,7 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
+ 		unsigned long boost;
+ 
+ 		boost = sugov_iowait_apply(j_sg_cpu, time, max_cap);
+-		sugov_get_util(j_sg_cpu, boost);
++		sugov_get_util(j_sg_cpu, time, boost);
+ 
+ 		util = max(j_sg_cpu->util, util);
+ 	}
+@@ -638,8 +684,30 @@ rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count
+ 
+ static struct governor_attr rate_limit_us = __ATTR_RW(rate_limit_us);
+ 
++static ssize_t rampup_us_show(struct gov_attr_set *attr_set, char *buf)
++{
++	return sysfs_emit(buf, "%u\n", to_sugov_tunables(attr_set)->rampup_us);
++}
++
++static ssize_t
++rampup_us_store(struct gov_attr_set *attr_set, const char *buf, size_t count)
++{
++	unsigned int rampup_us;
++
++	/* In nanoseconds it has to fit 32 bits. A longer one would do nothing anyway. */
++	if (kstrtouint(buf, 10, &rampup_us) || rampup_us > USEC_PER_SEC)
++		return -EINVAL;
++
++	WRITE_ONCE(to_sugov_tunables(attr_set)->rampup_us, rampup_us);
++
++	return count;
++}
++
++static struct governor_attr rampup_us = __ATTR_RW(rampup_us);
++
+ static struct attribute *sugov_attrs[] = {
+ 	&rate_limit_us.attr,
++	&rampup_us.attr,
+ 	NULL
+ };
+ ATTRIBUTE_GROUPS(sugov);

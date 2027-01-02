@@ -16,6 +16,12 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ["check_sources", "patches", "kernel_config", "check_modules", "check_boot", "check_super", "check_hals", "check_ota", "check_sepolicy"]
 STUB = '''import os, sys
 name = os.path.basename(sys.argv[0])[:-3]
+if name == "patches" and sys.argv[1] in ("id", "groups"):  # só respondem, não fazem nada
+    given = [b for a, b in zip(sys.argv, sys.argv[1:]) if a == "--group"] + ["udfps"] * ("performance" in sys.argv)
+    if "nenhum" in given:
+        sys.exit("ERRO  grupo desconhecido: nenhum")
+    print(" ".join(given) if sys.argv[1] == "groups" else "0123456789ab")
+    sys.exit()
 open(os.environ["LOG"], "a").write(" ".join([name, *sys.argv[1:]]) + "\\n")
 print(f"{name} rodou")
 sys.exit(name + " " + sys.argv[1] in os.environ.get("FAIL", "").split(",") or name in os.environ.get("FAIL", "").split(","))
@@ -40,7 +46,7 @@ esac
 '''
 ENVSETUP = '''export OUT=$PWD/$OUT_DIR/target/product/r8q
 false  # o envsetup de verdade tem comandos que falham
-breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR" >>"$LOG"; BUILT=$2; }
+breakfast() { echo "breakfast $* dryrun=$ROOMSERVICE_DRYRUN lab=$R8Q_LAB_BUILD number=$BUILD_NUMBER user=$BUILD_USERNAME out=$OUT_DIR set=$(cat "$OUT_DIR/.r8q")${WITH_ADB_INSECURE:+ insecure}" >>"$LOG"; BUILT=$2; }
 get_build_var() {
     case $1 in
     TARGET_PRODUCT) echo "${PRODUCT:-lineage_r8q}" ;;
@@ -122,14 +128,14 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(log[1], "repo init -m recorte.xml")
         self.assertEqual(log[4], "repo sync -c -j4 --no-tags --no-clone-bundle --fail-fast")
         self.assertNotRegex(" ".join(log), "force|no-repo-verify")
-        self.assertRegex(log[9], r"breakfast r8q userdebug dryrun=true lab= number=r8q\.[0-9a-f]{12} user=r8q out=out-userdebug$")
+        self.assertRegex(log[9], r"breakfast r8q userdebug dryrun=true lab= number=r8q\.[0-9a-f]{12}\.0123456789ab user=r8q out=out set=userdebug-reference-0123456789ab$")
         self.assertTrue(log[10].endswith(" TARGET_RESTRICTS_ASHMEM_USAGE RELEASE_A RELEASE_B"))
         self.assertTrue(log[-3].endswith("-r8q-v13.2.zip"))
         modules = next(line for line in log if line.startswith("check_modules"))
         self.assertIn("/kernel_modules_intermediates/lib/modules/7.4.0-teste --installed ", modules)
         self.assertIn("/r8q/vendor_dlkm/lib/modules --image ", modules)
 
-        public = next(self.ws.glob("relatorios/r8q.*-userdebug/publico"))
+        public = next(self.ws.glob("relatorios/r8q.*-userdebug-reference/publico"))
         names = {f.relative_to(public).as_posix() for f in public.rglob("*") if f.is_file()}
         self.assertEqual(names, {"manifesto.xml", "kernel.config", "series.json", "patches.sha256", "patches.txt", "imagens.sha256", "imagens.txt",
                                  "versoes.txt", "erros.txt", "licencas/vendor.xml.gz"})  # fmt: skip
@@ -191,16 +197,49 @@ class BuildRom(unittest.TestCase):
         self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
         log = " ".join(self.run_it("product", "rom", "check", R8Q_VARIANT="lab", R8Q_GROUPS="udfps")[2])
         self.assertIn("breakfast r8q userdebug dryrun=true lab=true", log)
-        self.assertIn("out=out-lab", log)
-        self.assertRegex(log, r"kernel_config check --config \S+ --variant lab .* check_boot .* --lab ")
+        self.assertIn("out=out set=lab-avulso-0123456789ab insecure", log)
+        self.assertRegex(log, r"kernel_config check --config \S+ --variant lab --group udfps .* check_boot .* --lab ")
         self.assertRegex(log, r"check_hals --out \S+ --group udfps ")
         log = self.run_it("patch", "product", R8Q_VARIANT="user", R8Q_GROUPS="udfps ims", R8Q_LAB_BUILD="true")[2]
-        self.assertEqual(log[0], f"patches apply --workspace {self.ws} --group udfps --group ims")
+        self.assertEqual(log[0], f"patches apply --workspace {self.ws} --switch --profile reference --group udfps --group ims")
         self.assertIn("breakfast r8q user dryrun=true lab= ", log[2])
+
+    def test_conjuntos_se_revezam_em_out(self):
+        self.assertEqual(self.run_it("host", "init", "sync", "product")[0], 0)
+        ref, perf = "userdebug-reference-0123456789ab", "userdebug-performance-0123456789ab"
+        out = self.ws / "out"
+        (out / "marca").write_text("reference")
+        self.assertEqual(self.run_it("product", R8Q_PROFILE="performance")[0], 0)
+        self.assertEqual((out / ".r8q").read_text().strip(), perf)
+        self.assertEqual((self.ws / f"out-{ref}/marca").read_text(), "reference")
+        self.assertEqual(self.run_it("product")[0], 0)
+        self.assertEqual((out / "marca").read_text(), "reference")
+        self.assertTrue((self.ws / f"out-{perf}").is_dir())
+        self.assertFalse((self.ws / f"out-{ref}").exists())
+        (self.ws / f"out-{perf}/.r8q").unlink()
+        self.refuse("versão antiga", "product", R8Q_PROFILE="performance")
+        self.assertEqual((out / "marca").read_text(), "reference")
+        (out / ".r8q").unlink()
+        self.refuse("não foi criada por este script", "product")
+
+    def test_perfil(self):
+        self.assertEqual(self.run_it("host", "init", "sync")[0], 0)
+        code, out, log = self.run_it("patch", "product", "images", "rom", "check", "report", R8Q_PROFILE="performance", R8Q_BUILD_JOBS="6")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(log[0], f"patches apply --workspace {self.ws} --switch --profile performance")
+        text = " ".join(log)
+        for part in ("out=out set=userdebug-performance-0123456789ab", "m -j6 nothing", "m -j6 kernel dtboimage", "mka -j6 bacon", "check_hals --out"):
+            self.assertIn(part, text)
+        self.assertRegex(text, r"kernel_config check --config \S+ --group udfps ")
+        versions = next(self.ws.glob("relatorios/*-userdebug-performance/publico/versoes.txt")).read_text()
+        self.assertIn("perfil: performance, grupos: base udfps", versions)
+        self.assertIn("identidade do conjunto: 0123456789ab", versions)
+        self.refuse("grupo desconhecido: nenhum", "patch", R8Q_GROUPS="nenhum")
+        self.refuse("R8Q_BUILD_JOBS é um número", "patch", R8Q_BUILD_JOBS="4; reboot")
 
     def test_repositorio_modificado(self):
         (self.kit / "novo").write_text("x")
-        self.assertRegex(" ".join(self.run_it("host", "init", "sync", "product")[2]), r"number=r8q\.[0-9a-f]{12}-modificado ")
+        self.assertRegex(" ".join(self.run_it("host", "init", "sync", "product")[2]), r"number=r8q\.[0-9a-f]{12}\.0123456789ab-modificado ")
 
     def test_maquina_e_diretorio(self):
         self.refuse("o mínimo é 999999", "host", R8Q_MIN_RAM_GB="999999")

@@ -1,0 +1,47 @@
+From 06e83c40180e7878a18310411d77fcc80062b7ef Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:47:53 +0000
+Subject: [PATCH 63/64] arm64: dts: qcom: sm8250-samsung-r8q: Add 670 MHz for
+ the lab on slow grades
+
+The Snapdragon 865 of this phone is fused for 587 MHz. Qualcomm rates other
+grades of the same GPU for 670 MHz at the NOM_L1 level, and both the stock
+and this device tree describe that point for them.
+
+Offer it to the 587 MHz grade too, marked "turbo-mode", so the driver does
+not touch it until somebody asks. Whether a given chip takes it has to be
+tested on that chip.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index 770100670..289e3dd75 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -181,6 +181,23 @@ &gpu_zap_shader {
+ 	firmware-name = "qcom/sm8250/a650_zap.mbn";
+ };
+ 
++/*
++ * For the lab: the 670 MHz that Qualcomm rates other speed grades of this chip
++ * for, with the voltage level of those, on the 587 MHz grade. The driver only
++ * uses it after "echo 1 > /sys/bus/platform/devices/3d00000.gpu/turbo".
++ * Samsung's TrustZone takes ten points at most. This makes seven.
++ */
++&gpu_opp_table {
++	opp-670000000-1 {
++		opp-hz = /bits/ 64 <670000000>;
++		opp-level = <RPMH_REGULATOR_LEVEL_NOM_L1>;
++		opp-peak-kBps = <10944000>;
++		opp-supported-hw = <0x1>;
++		qcom,opp-acd-level = <0x802b5ffd>;
++		turbo-mode;
++	};
++};
++
+ / {
+ 	/*
+ 	 * TSP power: discrete LDO switched by TLMM 92 (downstream

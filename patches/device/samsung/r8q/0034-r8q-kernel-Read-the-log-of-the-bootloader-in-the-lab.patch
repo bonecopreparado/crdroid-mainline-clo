@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 02:10:11 +0000
+Subject: [PATCH] r8q: kernel: Read the log of the bootloader in the lab
+
+The Samsung bootloader passes the address of a log buffer in sec_log=, and the
+stock kernel maps it for /proc/last_kmsg. On the first phone the bootloader
+always starts recovery, and only its own log can tell why. Allow /dev/mem in
+the lab variant, limited to memory that the kernel does not use.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/kernel/lab.config | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/configs/kernel/lab.config b/configs/kernel/lab.config
+index 3c39fcb..620cf57 100644
+--- a/configs/kernel/lab.config
++++ b/configs/kernel/lab.config
+@@ -8,3 +8,9 @@ CONFIG_SOFTLOCKUP_DETECTOR=y
+ CONFIG_HARDLOCKUP_DETECTOR=y
+ CONFIG_DETECT_HUNG_TASK=y
+ CONFIG_WQ_WATCHDOG=y
++
++# Read the log that the bootloader leaves at the address in sec_log=. Only
++# memory that is neither RAM of the system nor claimed by a driver.
++CONFIG_DEVMEM=y
++CONFIG_STRICT_DEVMEM=y
++CONFIG_IO_STRICT_DEVMEM=y
+-- 
+2.43.0
+

@@ -1,11 +1,39 @@
 {
   "schema": 1,
-  "why": "Regras da configuração final do kernel do r8q, verificadas por tools/kernel_config.py check. Só entram opções cuja ausência quebra o Android 17, o boot deste aparelho ou uma proteção que o 7.4 suporta.",
+  "why": "Regras da configuração final do kernel do r8q, verificadas por tools/kernel_config.py check. Só entram opções cuja ausência quebra o Android 17, o boot deste aparelho ou uma proteção que o 7.4 suporta, e as que separam um grupo de desempenho do controle.",
   "variants": {
     "lab": {
       "CFI_PERMISSIVE": {"allowed": ["y"], "why": "o laboratório registra a violação de CFI e segue"},
       "SOFTLOCKUP_DETECTOR": {"allowed": ["y"], "why": "diagnóstico de travamento"},
-      "DETECT_HUNG_TASK": {"allowed": ["y"], "why": "diagnóstico de travamento"}
+      "DETECT_HUNG_TASK": {"allowed": ["y"], "why": "diagnóstico de travamento"},
+      "DEVMEM": {"allowed": ["y"], "why": "lê o log do bootloader, que fica fora da RAM do kernel"},
+      "STRICT_DEVMEM": {"allowed": ["y"], "why": "não deixa /dev/mem chegar à RAM do kernel"},
+      "IO_STRICT_DEVMEM": {"allowed": ["y"], "why": "nem aos registradores que têm driver"}
+    }
+  },
+  "groups": {
+    "sched-bore": {
+      "SCHED_BORE": {"allowed": ["y"], "why": "é o que o grupo mede"},
+      "MIN_BASE_SLICE_NS": {"allowed": ["2000000"], "why": "a fatia pedida; com HZ=300 ela vira 3,33 ms"}
+    },
+    "sched-hz1000": {
+      "HZ": {"allowed": ["1000"], "why": "é o que o grupo mede"}
+    },
+    "sched-proxy": {
+      "SCHED_PROXY_EXEC": {"allowed": ["y"], "why": "é o que o grupo mede, e o cpu-shares depende dele"}
+    },
+    "rust-inline": {
+      "RUST_INLINE_HELPERS": {"allowed": ["y"], "why": "o Kconfig recusa sem aviso se o Clang for mais velho que o LLVM do Rust"}
+    },
+    "thinlto": {
+      "LTO_CLANG_THIN": {"allowed": ["y"], "why": "é o que o grupo mede"},
+      "LTO_NONE": {"allowed": ["n"], "why": "o pedido de ThinLTO pode ser recusado sem aviso"}
+    },
+    "afdo-collect": {
+      "AUTOFDO_CLANG": {"allowed": ["y"], "why": "sem ele o rastreio não volta à linha do código"},
+      "CORESIGHT": {"allowed": ["y"], "why": "unidades de rastreio da CPU"},
+      "CORESIGHT_SOURCE_ETM4X": {"allowed": ["y"], "why": "é quem grava os desvios"},
+      "CORESIGHT_LINK_AND_SINK_TMC": {"allowed": ["y"], "why": "é onde o rastreio fica na RAM"}
     }
   },
   "symbols": {
@@ -43,7 +71,15 @@
     "BPF_JIT": {"allowed": ["y"], "why": "NetBpfLoad exige o JIT"},
     "CGROUP_BPF": {"allowed": ["y"], "why": "netd e NetBpfLoad"},
     "NETFILTER_XT_MATCH_BPF": {"allowed": ["y"], "why": "contagem de dados por aplicativo"},
+    "RUST": {"allowed": ["y"], "why": "o Binder do fork é em Rust"},
     "ANDROID_BINDER_IPC_RUST": {"allowed": ["y"], "why": "único Binder do fork no 7.4"},
+    "GENDWARFKSYMS": {"allowed": ["y"], "why": "com MODVERSIONS, o Rust só entra com ele"},
+    "LTO_NONE": {"allowed": ["y"], "why": "LTO só no grupo thinlto, para o controle continuar controle"},
+    "SCHED_BORE": {"allowed": ["n"], "why": "o patch do BORE liga sozinho a opção; só no grupo sched-bore"},
+    "RUST_INLINE_HELPERS": {"allowed": ["n"], "why": "só no grupo rust-inline"},
+    "SCHED_PROXY_EXEC": {"allowed": ["n"], "why": "o 7.4 traz desligado; só no grupo sched-proxy"},
+    "HZ": {"allowed": ["300"], "why": "o valor do controle; muda a fatia e as interrupções"},
+    "CORESIGHT": {"allowed": ["n"], "why": "em aparelho de loja o acesso ao rastreio pode travar o boot; só no grupo afdo-collect"},
     "MEMFD_CREATE": {"allowed": ["y"], "why": "substitui o ashmem"},
     "DMABUF_HEAPS_SYSTEM": {"allowed": ["y"], "why": "alocação de buffers gráficos e de vídeo"},
     "USERFAULTFD": {"allowed": ["y"], "why": "coletor de lixo do ART"},

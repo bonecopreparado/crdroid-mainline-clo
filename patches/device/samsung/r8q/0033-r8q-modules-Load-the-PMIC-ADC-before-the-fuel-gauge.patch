@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 23:38:31 +0000
+Subject: [PATCH] r8q: modules: Load the PMIC ADC before the fuel gauge
+
+The fuel gauge reads the battery thermistor through the PM8150L ADC and
+waits for it to probe. Its driver was only in vendor_dlkm, so in recovery
+the gauge never appeared: healthd logs "No battery devices found", and the
+battery charges with nobody reading its level or temperature.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/modprobe/modules.load.basic | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/configs/modprobe/modules.load.basic b/configs/modprobe/modules.load.basic
+index 54e5e23..b76e399 100644
+--- a/configs/modprobe/modules.load.basic
++++ b/configs/modprobe/modules.load.basic
+@@ -4,4 +4,5 @@ qcom-refgen-regulator.ko
+ max77705.ko
+ max77705_charger.ko
+ max77705_usbc.ko
++qcom-spmi-adc5.ko
+ max17042_battery.ko
+-- 
+2.43.0
+

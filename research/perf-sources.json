@@ -1,0 +1,283 @@
+{
+ "schema": 1,
+ "checked": "2027-01-01",
+ "why": "Arquivos externos lidos na pesquisa de docs/RESEARCH-7.4.md, na revisão exata. A soma é do conteúdo bruto.",
+ "files": [
+  {
+   "repo": "https://github.com/CachyOS/kernel-patches",
+   "revision": "cd5ed777eacadaf8b95e5ca8ed8881aba0453080",
+   "path": "7.4/sched/0001-bore-cachy.patch",
+   "why": "BORE 7.0.4 adaptado. Não aplica",
+   "sha256": "6c9002da1f726f40f4e56be2565d343e72b15c20b99f2a2edc55d0e48815ccaf"
+  },
+  {
+   "repo": "https://github.com/firelzrd/bore-scheduler",
+   "revision": "09d41733c49af7eaa1709e4cff32166b8097af29",
+   "path": "patches/stable/0001-linux7.4-rc7-bore-7.0.6.patch",
+   "why": "BORE 7.0.6 do autor. Patch 0016",
+   "sha256": "e7d5730aaf96ccbdbc284d5c7dedfad03ac9adcd38248928c8da5d536557b561"
+  },
+  {
+   "repo": "https://github.com/notkernel-oss/not_samsung.sm8250-4.19",
+   "revision": "9cebaa0d375a0499c1967fe9ab6311961edf2428",
+   "path": "arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi",
+   "why": "840 MHz na classe 0, nível 278",
+   "sha256": "6af20c5c7ad4f715486a3cd3e44a8d88a71836c0011ac4828be1d75875809e80"
+  },
+  {
+   "repo": "https://github.com/notkernel-oss/not_samsung.sm8250-4.19",
+   "revision": "c95764ec094ec0b54b0202cb457a984e63f8febc",
+   "path": "arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi",
+   "why": "862 MHz na classe 0, nível 280",
+   "sha256": "5cede25ba27e9046d74db58a43a832703656124398393cdae8f11703e1adefc0"
+  },
+  {
+   "repo": "https://github.com/notkernel-oss/not_samsung.sm8250-4.19",
+   "revision": "c95764ec094ec0b54b0202cb457a984e63f8febc",
+   "path": "arch/arm64/configs/vendor/kona-perf_defconfig",
+   "why": "configuração do kernel comunitário",
+   "sha256": "f57828f2668e71f9b2d54121583f6277e3c6d4aedf57293fb1ffec4ffbafb4d9"
+  },
+  {
+   "repo": "https://github.com/LineageOS/android_kernel_samsung_sm8250",
+   "revision": "9ac73d6d2540da4708564b26e6e8a800136523e4",
+   "path": "arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi",
+   "why": "tabela da Samsung: pares de frequência e tensão, ACD e banda",
+   "sha256": "cf3eee73a239df274c713bbd6a91905e80cc01c6af53291d6d977b1c64939fd9"
+  },
+  {
+   "repo": "https://github.com/LineageOS/android_kernel_samsung_sm8250",
+   "revision": "9ac73d6d2540da4708564b26e6e8a800136523e4",
+   "path": "arch/arm64/boot/dts/vendor/qcom/kona-gpu.dtsi",
+   "why": "tabela de banda da GPU",
+   "sha256": "a65d6734432145ec9906c2fb2178de7280c0776d2322de298d9b484a665650dc"
+  },
+  {
+   "repo": "https://github.com/LineageOS/android_kernel_oneplus_sm8250",
+   "revision": "9d8231c0b867d2f40b64c9f0faaf36f895f713f3",
+   "branch": "lineage-23.0",
+   "path": "arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi",
+   "why": "as mesmas cinco classes de chip",
+   "sha256": "cf3eee73a239df274c713bbd6a91905e80cc01c6af53291d6d977b1c64939fd9"
+  },
+  {
+   "repo": "https://github.com/LineageOS/android_kernel_xiaomi_sm8250",
+   "revision": "3a0fc935fe41b56669466a1ef17420d099c2eeb2",
+   "branch": "lineage-23.0",
+   "path": "arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi",
+   "why": "as mesmas cinco classes de chip",
+   "sha256": "cf3eee73a239df274c713bbd6a91905e80cc01c6af53291d6d977b1c64939fd9"
+  },
+  {
+   "repo": "https://github.com/ROCKNIX/distribution",
+   "revision": "434bb0281d03eecbca42fcb17e7d8da65f0d2fbe",
+   "path": "projects/ROCKNIX/devices/SM8250/patches/linux/9998-gpu-tuning.patch",
+   "why": "650 a 925 MHz com o driver mainline",
+   "sha256": "a25a6b39bac7892cbffed28bc92316465d98e147c99fc993bbabf7b4862f800d"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "arch/arm64/configs/gki_defconfig",
+   "why": "Rust, CFI e MODVERSIONS sem LTO",
+   "sha256": "89e4924add45bab94cca428a9308d6fdcc74a991f8973b926744981fc33d4e6c"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "kernel/module/Kconfig",
+   "why": "GENDWARFKSYMS e LTO",
+   "sha256": "1b2b84be1e51c1242f0dad6b260005c904fb656bc27c8b4788fc8381c9723d27"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "1afe39edbe66c201d26f23f2e3396583238f6842",
+   "branch": "android17-6.18",
+   "path": "arch/arm64/configs/gki_defconfig",
+   "why": "Rust, CFI e MODVERSIONS sem LTO",
+   "sha256": "fb4fba6de88b17dbb0f669d8213164aec77b4cb63363858910b3452382feabaf"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "1afe39edbe66c201d26f23f2e3396583238f6842",
+   "branch": "android17-6.18",
+   "path": "kernel/module/Kconfig",
+   "why": "GENDWARFKSYMS e LTO",
+   "sha256": "4c6333172bb83045f19cf635f3cbfec3f0ca7298d3d726656b86ce4cfbddd10d"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "9592f280229ade39addedb401857d4593deabd04",
+   "branch": "android-mainline",
+   "path": "arch/arm64/configs/gki_defconfig",
+   "why": "Rust, CFI e MODVERSIONS sem LTO",
+   "sha256": "c9e70c2c90b66cf90f797b8c83a8aaa877255d27a64ca153fc80f7f388a13ec3"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "9592f280229ade39addedb401857d4593deabd04",
+   "branch": "android-mainline",
+   "path": "kernel/module/Kconfig",
+   "why": "GENDWARFKSYMS e LTO",
+   "sha256": "aaf649097258e6ff103347be4403bccc8c00449036f8468e2c66bc5ff64cd448"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "kernel/sched/pelt.c",
+   "why": "multiplicador do PELT, que saiu no 6.18",
+   "sha256": "3ca43e6a52f629e400e685f03f21d554b7233aa5310e4ad7d277894c807275bb"
+  },
+  {
+   "repo": "https://github.com/LineageOS/android_kernel_samsung_sm8250",
+   "revision": "9ac73d6d2540da4708564b26e6e8a800136523e4",
+   "path": "drivers/android/binder.c",
+   "why": "herança de prioridade no Binder do 4.19",
+   "sha256": "ec9c0423f1b92ef29e58890cfc55a8628baadededbd591dc581669711ac26341"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "drivers/android/binder/prio.rs",
+   "why": "herança de prioridade no Binder do Android",
+   "sha256": "5d30bb016caecde8a3aaf065e28d35baf28e2b995b9e1473ea2d95aa7d745365"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "drivers/android/binder/thread.rs",
+   "why": "herança de prioridade no Binder do Android",
+   "sha256": "cfc33884b6e7fbdd67e17ae31f00ac7ebff416373d401e6eedb5bab5eae835ec"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "drivers/android/binder/transaction.rs",
+   "why": "herança de prioridade no Binder do Android",
+   "sha256": "e4b10d7fee0444bcfbefb8f773b405d987d6b632f4cde6f4a0ae8331e455a2e2"
+  },
+  {
+   "repo": "https://github.com/aosp-mirror/kernel_common",
+   "revision": "105b5745f1d771060aa9fb7f75821f69bb2298fd",
+   "branch": "android16-6.12",
+   "path": "drivers/android/binder.c",
+   "why": "herança de prioridade no Binder do Android",
+   "sha256": "1a09546a7d9e9e3bafc7945c8fea34c99662b0094dd14cb65f6976b07c9b00e3"
+  },
+  {
+   "repo": "https://android.googlesource.com/kernel/common",
+   "revision": "af63e347589d2845d9db5a2775388cdc966b2a12",
+   "branch": "android18-7.3",
+   "path": "drivers/android/binder/node.rs",
+   "why": "quatro das seis correções do binder-prio, feitas também pelo Google",
+   "sha256": "55c9f0cca1faed2d7cc4bc8adf96673a66f646746c4d60c49fdecb6d640e547d"
+  },
+  {
+   "repo": "https://android.googlesource.com/kernel/common",
+   "revision": "af63e347589d2845d9db5a2775388cdc966b2a12",
+   "branch": "android18-7.3",
+   "path": "drivers/android/binder/thread.rs",
+   "why": "quatro das seis correções do binder-prio, feitas também pelo Google",
+   "sha256": "afb71ee5793dacaceb9cb5d6627c3375d119b59188074090fe1ba2d6c2aeabde"
+  },
+  {
+   "repo": "https://android.googlesource.com/kernel/common",
+   "revision": "af63e347589d2845d9db5a2775388cdc966b2a12",
+   "branch": "android18-7.3",
+   "path": "drivers/android/binder/transaction.rs",
+   "why": "quatro das seis correções do binder-prio, feitas também pelo Google",
+   "sha256": "ad2854b343d21fc97b7edb0a1536030cac7eb531fa5e00cbfce0d5710765bbc1"
+  },
+  {
+   "repo": "https://github.com/LineageOS/android_device_google_gs101",
+   "revision": "04140bb2f4cf908f47327d7fbb596876398f72bf",
+   "branch": "lineage-22.2",
+   "path": "conf/init.gs101.rc",
+   "why": "peso dos grupos de CPU no Pixel 6",
+   "sha256": "dab5f65e30e2d6123323624ea17fe5bccece5dd5b9ca1918f71100f8fe9a6fee"
+  },
+  {
+   "repo": "https://github.com/crdroidandroid/android_system_core",
+   "revision": "0fdeb7fa0751da34ba766671bb653d99c282bc65",
+   "path": "rootdir/init.rc",
+   "why": "os grupos de CPU nascem iguais",
+   "sha256": "f0d5016b3068ad9b5e33c9123bc4cbcff5d2f6dcb9e4cda0c588564d6b60329a"
+  },
+  {
+   "repo": "https://github.com/crdroidandroid/android_system_core",
+   "revision": "0fdeb7fa0751da34ba766671bb653d99c282bc65",
+   "path": "libprocessgroup/profiles/task_profiles.json",
+   "why": "quem entra em cada grupo",
+   "sha256": "c7395e2366edc0292c8d8ecb2b19d9e71cf1ac451fe34c30d6029a9eba72f6dc"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "init/Kconfig",
+   "why": "comparação com o fork",
+   "sha256": "c00949a7b49241e17f46923ba30c9bbf95e5fad5e711f4c5c23ea9f15c2be023"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "kernel/module/Kconfig",
+   "why": "comparação com o fork",
+   "sha256": "51ea83a92492d699d3c7ba8673668446fc6d7f85e227850875eef6aa0913481c"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "drivers/cpufreq/qcom-cpufreq-hw.c",
+   "why": "comparação com o fork",
+   "sha256": "fe43594562c16e27eb0597d5fe85277fb4262cc0743623169ee098513c70e97e"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "drivers/interconnect/qcom/osm-l3.c",
+   "why": "comparação com o fork",
+   "sha256": "cd3e452bc1bc8bb5285e06686de8e688e83330102992242ed93ec61fe59c4129"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "drivers/soc/qcom/icc-bwmon.c",
+   "why": "comparação com o fork",
+   "sha256": "3fa9f34a992bb4ca25835aaead53393ffcde8767a210e13f631209a0f570e4ef"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "drivers/interconnect/qcom/sm8250.c",
+   "why": "comparação com o fork",
+   "sha256": "a8e8219be89e6e88c5cccf4207431a5d727678f614cc750e78fed4da08ce0c22"
+  },
+  {
+   "repo": "https://github.com/torvalds/linux",
+   "revision": "87b69755cfd30f028f8f8822a7f1ea88036f7d88",
+   "path": "drivers/gpu/drm/msm/adreno/a6xx_gmu.c",
+   "why": "comparação com o fork",
+   "sha256": "259f34c7f4e9a317cc127905d903bcadb0752ef68d594638bcd93d09139b3ddd"
+  },
+  {
+   "repo": "https://github.com/samsung-sm8250-aosp-mainline/android_external_mesa",
+   "revision": "f3ac9f68abcfa64688280c68c38faaa4cb2fccee",
+   "path": "meson.build",
+   "why": "o Mesa recusa LTO",
+   "sha256": "10475aa11a23db040c65bf56d02a00b2ee11dec6cc085f20146c4689190b98bb"
+  },
+  {
+   "repo": "https://github.com/crdroidandroid/android_build_soong",
+   "revision": "e683740d0d4b2ff4791af1ec7f52d8f4f97a990b",
+   "path": "cc/lto.go",
+   "why": "o que o Soong já aplica",
+   "sha256": "79c8dcc181f2410e42a24f0242fe665359c9a83ccaf0721bf319e0499d9a43a8"
+  }
+ ]
+}

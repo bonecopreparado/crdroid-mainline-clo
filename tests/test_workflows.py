@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Regras de segurança dos workflows que o actionlint não cobra."""
+import json
 import re
 import unittest
 from pathlib import Path
@@ -43,17 +44,23 @@ def problems(text):
 
 class Workflows(unittest.TestCase):
     def test_reais(self):
-        self.assertEqual(set(FILES), {"build.yml", "check.yml", "remotes.yml"})
+        self.assertEqual(set(FILES), {"build.yml", "check.yml", "kernel.yml", "remotes.yml"})
         for name, text in FILES.items():
             with self.subTest(name):
                 self.assertEqual(problems(text), [])
 
     def test_groups_da_serie(self):
-        """Cada grupo opcional da série tem o próprio botão."""
-        import json
-        groups = json.loads((ROOT / "patches/series.json").read_text(encoding="utf-8"))["groups"]
-        for group in set(groups) - {"base"}:
-            self.assertIn(f"groups+=({group})", FILES["build.yml"])
+        """Cada grupo opcional e cada perfil da série podem ser pedidos, e nenhum pedido é inventado."""
+        series = json.loads((ROOT / "patches/series.json").read_text(encoding="utf-8"))
+        options = {name: re.search(rf"^      {name}:\n(?:        .*\n)*?        options: \[(.+)\]$", FILES[file], re.M)[1].split(", ")
+                   for file, name in (("build.yml", "profile"), ("build.yml", "extra_group"), ("kernel.yml", "alvo"))}  # fmt: skip
+        buttons = set(re.findall(r"groups\+=\(([a-z-]+)\)", FILES["build.yml"]))
+        listed = [name for name in series["groups"] if name not in {"base", *buttons}]
+        self.assertEqual(options["extra_group"], ["nenhum", *listed])
+        self.assertLessEqual({name for name, group in series["groups"].items() if group.get("kernel")}, set(listed))
+        self.assertEqual(options["profile"], list(series["profiles"]))
+        self.assertLessEqual(set(options["alvo"]) - {"cada-grupo-sozinho"}, set(series["profiles"]))
+        self.assertLessEqual(buttons, set(series["groups"]))
 
     def test_defeitos(self):
         check, build = FILES["check.yml"], FILES["build.yml"]

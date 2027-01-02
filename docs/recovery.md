@@ -82,6 +82,8 @@ O aparelho recusa um firmware com a revisão menor que a dele. O arquivo guardad
 
 Siga a página do LineageOS para o [modelo 4G](https://wiki.lineageos.org/devices/r8q/variant1/) ou para o [5G](https://wiki.lineageos.org/devices/r8q/variant2/). Ela cobre o desbloqueio, o `vbmeta` e o recovery, e usa a [samloader-rs](https://github.com/topjohnwu/samloader-rs) no Download Mode.
 
+**Siga a ordem dela quando vier da One UI.** Primeiro só o `vbmeta`. O aparelho reinicia e pede para apagar os dados: aceite, e deixe a One UI ligar uma vez. Só depois grave o recovery. No primeiro aparelho, `vbmeta` e recovery foram juntos, e o bootloader passou a abrir só o recovery. Não está provado que foi por isso.
+
 ### 5. Faça as cópias privadas
 
 Reinicie no recovery e rode:
@@ -89,6 +91,8 @@ Reinicie no recovery e rode:
 ```bash
 tools/backup.py --out ~/backup-r8q
 ```
+
+O recovery precisa aceitar `adb root`. **O da build normal deste port não aceita**, só o da [variante de laboratório](diagnosis.md#a-variante-de-laboratório). Por isso, faça a cópia antes de gravar o recovery do port.
 
 Ela copia `efs`, `sec_efs`, `persist`, as três memórias do modem, `boot`, `recovery` e `dtbo`, e confere cada uma com um segundo hash calculado no aparelho. Também mede todas as partições e compara com o que o port espera. **Se ela disser "não instale", não instale.**
 

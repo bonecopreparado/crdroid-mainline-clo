@@ -1,0 +1,291 @@
+From 5c2f35aea7aa717e7bdb1e0f12c2539119b7b34f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 21:26:51 +0000
+Subject: [PATCH 61/64] drm/msm: Give a saturated GPU the bandwidth that the
+ stock kernel allows
+
+On SM8250 every GPU clock votes for one fixed memory bandwidth. The stock
+driver treats that as the starting point. It counts how long the GPU waits
+for memory and moves the vote between two limits: at 525 MHz between DDR at
+1555 and 2736 MHz, below that up to 1804 MHz.
+
+Normally the difference is small, because a busy GPU gets a higher clock and
+more bandwidth with it. A phone that has warmed up is different. The thermal
+governor holds the clock at 525 MHz or less for the rest of the game, and the
+GPU has to live with the lower vote however much it waits.
+
+Vote for the upper limit when the GPU was busy for 90% of five samples in a
+row and is not allowed to go any faster. Take it back when the load falls
+below 75%, when the clock may go up again and when the GPU suspends. This
+does not look at the memory counters, so it can also spend power on a GPU
+that only computes. That is why it is off unless msm.bw_boost is set, and
+why it has to be measured with a long game.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../bindings/opp/opp-v2-qcom-adreno.yaml      |   7 +
+ .../boot/dts/qcom/sm8250-samsung-r8q.dts      |  29 +++++
+ drivers/gpu/drm/msm/msm_gpu.h                 |  14 ++
+ drivers/gpu/drm/msm/msm_gpu_devfreq.c         | 121 ++++++++++++++++++
+ 4 files changed, 171 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml b/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml
+index 0bd7d6b69..d881d724d 100644
+--- a/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml
++++ b/Documentation/devicetree/bindings/opp/opp-v2-qcom-adreno.yaml
+@@ -49,6 +49,13 @@ patternProperties:
+           via 'HFI_H2F_MSG_ACD' packet.
+         $ref: /schemas/types.yaml#/definitions/uint32
+ 
++      qcom,opp-busy-peak-kBps:
++        description: |
++          Memory bandwidth that the GPU may ask for at this OPP while it is
++          saturated and cannot use a faster one. It is higher than
++          opp-peak-kBps, which is enough for most of the work.
++        maxItems: 1
++
+     required:
+       - opp-hz
+       - opp-level
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index 3c29b5f7f..770100670 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -1913,3 +1913,32 @@ &cpu0_opp_table {
+ 	/delete-node/ opp-403200000;
+ 	/delete-node/ opp-518400000;
+ };
++
++/*
++ * The highest bus level that the stock kernel lets the GPU reach at each clock
++ * (kona-v2-gpu.dtsi, qcom,bus-max-ddr8). Its usual level, qcom,bus-freq, is what
++ * opp-peak-kBps in sm8250.dtsi has. Only used with msm.bw_boost=1.
++ */
++&gpu_opp_table {
++	compatible = "operating-points-v2-adreno", "operating-points-v2";
++
++	opp-525000000 {
++		qcom,opp-busy-peak-kBps = <10944000>;
++	};
++
++	opp-490000000 {
++		qcom,opp-busy-peak-kBps = <7216000>;
++	};
++
++	opp-441600000 {
++		qcom,opp-busy-peak-kBps = <7216000>;
++	};
++
++	opp-400000000 {
++		qcom,opp-busy-peak-kBps = <7216000>;
++	};
++
++	opp-305000000 {
++		qcom,opp-busy-peak-kBps = <7216000>;
++	};
++};
+diff --git a/drivers/gpu/drm/msm/msm_gpu.h b/drivers/gpu/drm/msm/msm_gpu.h
+index 985a394ab..4c7411ec9 100644
+--- a/drivers/gpu/drm/msm/msm_gpu.h
++++ b/drivers/gpu/drm/msm/msm_gpu.h
+@@ -20,6 +20,7 @@
+ #include "msm_ringbuffer.h"
+ #include "msm_gem.h"
+ 
++struct icc_path;
+ struct msm_gem_submit;
+ struct msm_gem_vm_log_entry;
+ struct msm_gpu_state;
+@@ -164,6 +165,19 @@ struct msm_gpu_devfreq {
+ 	 */
+ 	struct msm_hrtimer_work boost_work;
+ 
++	/**
++	 * @bw_path:
++	 * A second vote for memory bandwidth, on top of the one that belongs
++	 * to the operating point.
++	 */
++	struct icc_path *bw_path;
++	/** @bw_busy: Bandwidth for a saturated GPU, per frequency, in kBps */
++	u32 *bw_busy;
++	/** @bw_vote: What bw_path votes for now, in kBps */
++	u32 bw_vote;
++	/** @bw_streak: Samples in a row with a saturated GPU */
++	unsigned int bw_streak;
++
+ 	/** @suspended: tracks if we're suspended */
+ 	bool suspended;
+ 	/** @use_adreno_tz: TrustZone controls frequency scaling */
+diff --git a/drivers/gpu/drm/msm/msm_gpu_devfreq.c b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+index 21e363261..f9bba6697 100644
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -9,12 +9,18 @@
+ 
+ #include <linux/devfreq.h>
+ #include <linux/devfreq_cooling.h>
++#include <linux/interconnect.h>
+ #include <linux/math64.h>
++#include <linux/moduleparam.h>
+ #include <linux/units.h>
+ 
+ #include <linux/devfreq/governor_adreno_tz.h>
+ #include <linux/firmware/qcom/qcom_scm.h>
+ 
++static bool bw_boost;
++MODULE_PARM_DESC(bw_boost, "Vote for more memory bandwidth while the GPU is saturated at its highest allowed frequency (default: off)");
++module_param(bw_boost, bool, 0600);
++
+ /*
+  * Power Management:
+  */
+@@ -77,6 +83,76 @@ static unsigned long get_freq(struct msm_gpu *gpu)
+ 	return clk_get_rate(gpu->core_clk);
+ }
+ 
++/* Load in percent that counts as saturated, and the one that ends it */
++#define BW_BUSY_UP	90
++#define BW_BUSY_DOWN	75
++/* 50 ms with the poll interval of the TZ governor */
++#define BW_BUSY_SAMPLES	5
++
++/*
++ * Tell whether the GPU should get the bandwidth of a saturated GPU.
++ *
++ * Every operating point votes for a fixed bandwidth. A higher clock brings more
++ * of it, so there is nothing to do while the clock can still go up. A GPU at the
++ * end of its table, or one that the thermal governor holds back, has to live
++ * with the vote of that point, no matter how much of its time it waits for
++ * memory.
++ */
++static bool msm_devfreq_saturated(unsigned int *streak, bool boosted, bool at_limit,
++				  u64 busy_time, u64 total_time)
++{
++	u64 load = total_time ? div64_u64(busy_time * 100, total_time) : 0;
++
++	if (at_limit && load >= BW_BUSY_UP)
++		*streak = min(*streak + 1, BW_BUSY_SAMPLES);
++	else if (!at_limit || load < BW_BUSY_DOWN || !boosted)
++		*streak = 0;
++
++	return boosted ? *streak > 0 : *streak >= BW_BUSY_SAMPLES;
++}
++
++static void msm_devfreq_vote_bw(struct msm_gpu_devfreq *df, u32 kBps)
++{
++	if (kBps == df->bw_vote)
++		return;
++	if (!icc_set_bw(df->bw_path, 0, kBps_to_icc(kBps)))
++		df->bw_vote = kBps;
++}
++
++/* Called with the lock of the devfreq device, like the governor */
++static void msm_devfreq_update_bw(struct msm_gpu *gpu, struct devfreq_dev_status *status)
++{
++	struct msm_gpu_devfreq *df = &gpu->devfreq;
++	struct devfreq_dev_profile *profile;
++	unsigned long limit;
++	bool at_limit;
++	int level;
++
++	if (!df->bw_busy || !df->devfreq)
++		return;
++
++	if (!READ_ONCE(bw_boost)) {
++		df->bw_streak = 0;
++		msm_devfreq_vote_bw(df, 0);
++		return;
++	}
++
++	profile = df->devfreq->profile;
++	for (level = 0; level < profile->max_state - 1; level++)
++		if (profile->freq_table[level] >= status->current_frequency)
++			break;
++
++	limit = dev_pm_qos_read_value(&gpu->pdev->dev, DEV_PM_QOS_MAX_FREQUENCY);
++	at_limit = level == profile->max_state - 1 ||
++		   profile->freq_table[level + 1] / HZ_PER_KHZ > limit;
++
++	if (msm_devfreq_saturated(&df->bw_streak, df->bw_vote, at_limit,
++				  status->busy_time, status->total_time))
++		msm_devfreq_vote_bw(df, df->bw_busy[level]);
++	else
++		msm_devfreq_vote_bw(df, 0);
++}
++
+ static int msm_devfreq_get_dev_status(struct device *dev,
+ 		struct devfreq_dev_status *status)
+ {
+@@ -114,6 +190,8 @@ static int msm_devfreq_get_dev_status(struct device *dev,
+ 
+ 	status->busy_time = busy_time;
+ 
++	msm_devfreq_update_bw(gpu, status);
++
+ 	return 0;
+ }
+ 
+@@ -170,6 +248,42 @@ static int msm_configure_adreno_tz_dfgov(struct msm_gpu *gpu)
+ 	return ret;
+ }
+ 
++/* The bandwidths are optional. Without them the votes stay as they are. */
++static void msm_devfreq_init_bw(struct msm_gpu *gpu)
++{
++	struct msm_gpu_devfreq *df = &gpu->devfreq;
++	struct device *dev = &gpu->pdev->dev;
++	bool found = false;
++	u32 *bw_busy;
++	int i;
++
++	bw_busy = devm_kcalloc(dev, msm_devfreq_profile.max_state, sizeof(*bw_busy), GFP_KERNEL);
++	if (!bw_busy)
++		return;
++
++	for (i = 0; i < msm_devfreq_profile.max_state; i++) {
++		struct dev_pm_opp *opp;
++		struct device_node *np;
++
++		opp = dev_pm_opp_find_freq_exact(dev, msm_devfreq_profile.freq_table[i], true);
++		if (IS_ERR(opp))
++			return;
++		np = dev_pm_opp_get_of_node(opp);
++		if (!of_property_read_u32(np, "qcom,opp-busy-peak-kBps", &bw_busy[i]))
++			found = true;
++		of_node_put(np);
++		dev_pm_opp_put(opp);
++	}
++	if (!found)
++		return;
++
++	df->bw_path = devm_of_icc_get(dev, "gfx-mem");
++	if (IS_ERR_OR_NULL(df->bw_path))
++		return;
++
++	df->bw_busy = bw_busy;
++}
++
+ static void msm_configure_simple_ondemand_dfgov(struct msm_gpu *gpu)
+ {
+ 	struct msm_drm_private *priv = gpu->dev->dev_private;
+@@ -259,6 +373,8 @@ void msm_devfreq_init(struct msm_gpu *gpu)
+ 		gpu->cooling = NULL;
+ 	}
+ 
++	msm_devfreq_init_bw(gpu);
++
+ 	msm_hrtimer_work_init(&df->boost_work, gpu->worker, msm_devfreq_boost_work,
+ 			      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 	msm_hrtimer_work_init(&df->idle_work, gpu->worker, msm_devfreq_idle_work,
+@@ -318,6 +434,11 @@ void msm_devfreq_suspend(struct msm_gpu *gpu)
+ 
+ 	devfreq_suspend_device(df->devfreq);
+ 
++	/* The poll is stopped, nobody else touches the vote */
++	df->bw_streak = 0;
++	if (df->bw_busy)
++		msm_devfreq_vote_bw(df, 0);
++
+ 	cancel_idle_work(df);
+ 	cancel_boost_work(df);
+ }

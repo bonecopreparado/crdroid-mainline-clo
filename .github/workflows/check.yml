@@ -60,8 +60,8 @@ jobs:
 
       - name: Aplica a série inteira e resolve o produto com o build/make do crDroid
         run: |
-          python3 tests/product/run.py "$RUNNER_TEMP/produto" \
-            --group udfps --group camera-labels --group ims --group shader-cache --group power-hints --group blur
+          mapfile -t groups < <(python3 -c 'import json; print(*(f"--group={g}" for g in json.load(open("patches/series.json"))["groups"] if g != "base"), sep="\n")')
+          python3 tests/product/run.py "$RUNNER_TEMP/produto" "${groups[@]}"
 
       - name: Testa no host a digital, o modem, o Wi-Fi e a GPU, já com a série
         run: |

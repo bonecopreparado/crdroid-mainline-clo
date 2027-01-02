@@ -1,0 +1,54 @@
+From 46c130923f829f918c9ff9303dee8b08c066713b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 01:30:23 +0000
+Subject: [PATCH 30/31] r8q: init: Leave a small share of a busy CPU to background
+ work
+
+Android puts each process in a CPU group, and the kernel divides a busy CPU
+between the groups first. Here all groups have the same weight. The nice value
+of a thread only counts inside of its group, so a single background thread takes
+as much of a CPU as the whole app on the screen. On this phone that happens on
+the four small cores. Background work stays there, and so do the threads of an
+interface while they are light.
+
+Lower background apps, background services and dex2oat to 5% of the other
+groups. The Pixel 6 has about the same ratio. It raises the other groups
+instead, which also puts the kernel threads behind the apps.
+
+On a simulated SM8250, an interface at 120 Hz shares its core with two busy
+background threads. Late frames go from 11.9% to none, and from 17.4% to 0.5%
+with the BORE scheduler. An app update takes longer while the phone is in use.
+
+A small share has a dark side. When a background thread loses the CPU while it
+holds a mutex of the kernel, whoever waits for that mutex waits for its next
+turn. In the same simulation, an interface waited up to 203 ms instead of 12.
+Do not use this without proxy execution in the kernel, which lends the time of
+the waiting thread to the owner and brings the wait down to 14 ms.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ configs/init/init.r8q.rc | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/configs/init/init.r8q.rc b/configs/init/init.r8q.rc
+index b617d89..61d9621 100644
+--- a/configs/init/init.r8q.rc
++++ b/configs/init/init.r8q.rc
+@@ -57,6 +57,14 @@ on property:vendor.r8q.modem.simslotcount=2
+     setprop ro.vendor.multisim.simslotcount 2
+     setprop persist.radio.multisim.config dsds
+ 
++# Every CPU group starts with the same weight, and a busy CPU is divided between
++# the groups before the threads in them. Leave 5% to each group of background
++# work, as the Pixel 6 does. An idle CPU is still all theirs.
++on boot
++    write /dev/cpuctl/background/cpu.shares 51
++    write /dev/cpuctl/system-background/cpu.shares 51
++    write /dev/cpuctl/dex2oat/cpu.shares 51
++
+ # Mount
+ on fs
+     mkdir /mnt/vendor/efs 0771 system system
+-- 
+2.43.0
+

@@ -32,7 +32,7 @@ class Remotes(unittest.TestCase):
         (self.top / name).mkdir(exist_ok=True)
         return subprocess.run(["git", *args], cwd=self.top / name, env={**os.environ, **ID}, check=True, capture_output=True, text=True).stdout.strip()
 
-    def run_tool(self, add="a"):
+    def run_tool(self, *args, add="a"):
         lock = self.top / "lock.xml"
         lock.write_text(f"""<manifest>
           <remote name="github" fetch=".." /><remote name="r" fetch="file://{self.top}" /><default remote="github" />
@@ -44,11 +44,11 @@ class Remotes(unittest.TestCase):
         </manifest>""")
         out = io.StringIO()
         with mock.patch.object(check_remotes.time, "sleep"), contextlib.redirect_stdout(out), \
-             mock.patch.object(sys, "argv", ["x", "--lock", str(lock), "--manifest-url", f"file://{self.top}/x/android"]):  # fmt: skip
+             mock.patch.object(sys, "argv", ["x", "--lock", str(lock), "--manifest-url", f"file://{self.top}/x/android", *args]):  # fmt: skip
             return check_remotes.main(), out.getvalue()
 
     def test_pontas_iguais(self):
-        self.assertEqual(self.run_tool(), (0, "3 ok, 0 avançou, 0 sumiu, 0 sem resposta\n"))
+        self.assertEqual(self.run_tool(), (0, "3 ok, 0 avançou, 0 sumiu, 0 sem acesso, 0 sem resposta\n"))
 
     def test_branch_que_avancou_so_avisa(self):
         self.git("a", "commit", "-q", "--allow-empty", "-m", "dois")
@@ -69,6 +69,31 @@ class Remotes(unittest.TestCase):
             code, out = self.run_tool(add="nao-existe")
         self.assertEqual(code, 3, out)
         self.assertIn("SEM RESPOSTA p/a", out)
+
+    def test_so_os_projetos_pedidos_com_tag(self):
+        self.git("a", "tag", "android-17.0.0_r1")
+        self.assertEqual(self.run_tool("--project", "p/a"), (0, "1 ok, 0 avançou, 0 sumiu, 0 sem acesso, 0 sem resposta\n"))
+        code, out = self.run_tool("--project", "tag")
+        self.assertEqual(code, 1, out)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_tool("--project", "outro")
+
+    def test_tres_motivos_diferentes(self):
+        """Mensagens reais do git, e cada uma pede uma providência diferente."""
+        for text, state, code in (
+            ("fatal: could not read Username for 'https://github.com': terminal prompts disabled", "SEM ACESSO", 4),
+            ("remote: HTTP Basic: Access denied\nfatal: Authentication failed for 'https://gitlab.com/x/y.git/'", "SEM ACESSO", 4),
+            ("remote: Repository not found.\nfatal: repository 'https://github.com/x/y/' not found", "SEM ACESSO", 4),
+            ("fatal: unable to access 'https://github.com/x/y/': The requested URL returned error: 403", "SEM ACESSO", 4),
+            ("fatal: unable to access 'https://android.googlesource.com/x/': CONNECT tunnel failed, response 403", "SEM RESPOSTA", 3),
+            ("fatal: unable to access 'https://github.com/x/y/': Could not resolve host: github.com", "SEM RESPOSTA", 3),
+            ("fatal: unable to access 'https://github.com/x/y/': The requested URL returned error: 502", "SEM RESPOSTA", 3),
+            ("fatal: remote error: upload-pack: not our ref 0123456789", "SUMIU", 1),
+        ):  # fmt: skip
+            with self.subTest(text[:60]), mock.patch.object(check_remotes, "git", lambda *a, cwd=None, t=text: subprocess.CompletedProcess(a, 128, "", t)):
+                got, out = self.run_tool("--project", "p/a")
+                self.assertEqual(got, code, out)
+                self.assertTrue(out.startswith(f"{state:12} p/a"), out)
 
 
 if __name__ == "__main__":

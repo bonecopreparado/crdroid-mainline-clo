@@ -1,0 +1,784 @@
+From 427d8eeb21deb9efc978adb517091d0dc3c4d2df Mon Sep 17 00:00:00 2001
+From: Alice Ryhl <aliceryhl@google.com>
+Date: Tue, 29 Aug 2023 13:28:13 +0000
+Subject: [PATCH 66/67] ANDROID: rust_binder: add priority inheritance
+
+This implements priority inheritance in the same way as how it is
+implemented in Android Linux.
+
+Signed-off-by: Alice Ryhl <aliceryhl@google.com>
+(cherry picked from commit 2e4f09314cedd8936fcf20656b6807be6185b211)
+[r8q: Linux 7.4 has the Rust driver without this, and no C driver, so a
+thread that serves a call from the UI or from an audio thread runs at
+its own priority. The code is the one of android16-6.12 at 105b5745f1d7,
+without the vendor hooks, with the binder_set_priority event of
+bf400013472f and adapted to the transaction and debug code of 7.4.]
+---
+ drivers/android/binder/defs.rs              |   8 ++
+ drivers/android/binder/node.rs              |  18 ++++
+ drivers/android/binder/prio.rs              |  80 ++++++++++++++
+ drivers/android/binder/process.rs           |   7 ++
+ drivers/android/binder/rust_binder_events.h |  22 ++++
+ drivers/android/binder/rust_binder_main.rs  |   5 +
+ drivers/android/binder/thread.rs            | 110 ++++++++++++++++++++
+ drivers/android/binder/trace.rs             |   7 ++
+ drivers/android/binder/transaction.rs       |  84 +++++++++++++++
+ include/uapi/linux/android/binder.h         |  48 +++++++++
+ rust/bindings/bindings_helper.h             |   1 +
+ rust/helpers/task.c                         |   7 ++
+ rust/kernel/task.rs                         |  67 ++++++++++++
+ 13 files changed, 464 insertions(+)
+ create mode 100644 drivers/android/binder/prio.rs
+
+diff --git a/drivers/android/binder/defs.rs b/drivers/android/binder/defs.rs
+index cc4becd6e..bd4fc8fd8 100644
+--- a/drivers/android/binder/defs.rs
++++ b/drivers/android/binder/defs.rs
+@@ -66,9 +66,17 @@ macro_rules! pub_no_prefix {
+     BC_FREEZE_NOTIFICATION_DONE,
+ );
+ 
++pub_no_prefix!(
++    flat_binder_object_shifts_,
++    FLAT_BINDER_FLAG_SCHED_POLICY_SHIFT
++);
++
+ pub_no_prefix!(
+     flat_binder_object_flags_,
+     FLAT_BINDER_FLAG_ACCEPTS_FDS,
++    FLAT_BINDER_FLAG_INHERIT_RT,
++    FLAT_BINDER_FLAG_PRIORITY_MASK,
++    FLAT_BINDER_FLAG_SCHED_POLICY_MASK,
+     FLAT_BINDER_FLAG_TXN_SECURITY_CTX
+ );
+ 
+diff --git a/drivers/android/binder/node.rs b/drivers/android/binder/node.rs
+index b77464adb..d9efb629a 100644
+--- a/drivers/android/binder/node.rs
++++ b/drivers/android/binder/node.rs
+@@ -15,6 +15,7 @@
+ use crate::{
+     defs::*,
+     error::BinderError,
++    prio,
+     process::{NodeRefInfo, Process, ProcessInner},
+     thread::Thread,
+     transaction::Transaction,
+@@ -326,6 +327,23 @@ pub(crate) unsafe fn remove_node_info(
+         }
+     }
+ 
++    /// The lowest scheduler policy and priority that transactions to this node run with.
++    pub(crate) fn node_prio(&self) -> prio::BinderPriority {
++        let flags = self.flags;
++        let priority = (flags & FLAT_BINDER_FLAG_PRIORITY_MASK) as prio::Nice;
++        let sched_policy =
++            (flags & FLAT_BINDER_FLAG_SCHED_POLICY_MASK) >> FLAT_BINDER_FLAG_SCHED_POLICY_SHIFT;
++
++        prio::BinderPriority {
++            sched_policy,
++            prio: prio::to_kernel_prio(sched_policy, priority),
++        }
++    }
++
++    pub(crate) fn inherit_rt(&self) -> bool {
++        (self.flags & FLAT_BINDER_FLAG_INHERIT_RT) != 0
++    }
++
+     /// An id that is unique across all binder nodes on the system. Used as the key in the
+     /// `by_node` map.
+     pub(crate) fn global_id(&self) -> usize {
+diff --git a/drivers/android/binder/prio.rs b/drivers/android/binder/prio.rs
+new file mode 100644
+index 000000000..d8b6ee5cc
+--- /dev/null
++++ b/drivers/android/binder/prio.rs
+@@ -0,0 +1,80 @@
++// SPDX-License-Identifier: GPL-2.0
++
++// Copyright (C) 2024 Google LLC.
++
++//! This module defines the types and methods relevant to priority inheritance.
++
++use kernel::bindings;
++
++pub(crate) type Policy = kernel::ffi::c_uint;
++pub(crate) type Priority = kernel::ffi::c_int;
++pub(crate) type Nice = kernel::ffi::c_int;
++
++pub(crate) const SCHED_NORMAL: Policy = bindings::SCHED_NORMAL;
++pub(crate) const SCHED_FIFO: Policy = bindings::SCHED_FIFO;
++pub(crate) const MIN_NICE: Nice = bindings::MIN_NICE as Nice;
++pub(crate) const MAX_NICE: Nice = bindings::MAX_NICE as Nice;
++pub(crate) const DEFAULT_PRIO: Priority = bindings::DEFAULT_PRIO as Priority;
++pub(crate) const MAX_RT_PRIO: Priority = bindings::MAX_RT_PRIO as Priority;
++
++/// Scheduler policy and priority.
++///
++/// The binder driver supports inheriting the following scheduler policies:
++/// * SCHED_NORMAL
++/// * SCHED_BATCH
++/// * SCHED_FIFO
++/// * SCHED_RR
++#[derive(Copy, Clone, Default)]
++pub(crate) struct BinderPriority {
++    pub(crate) sched_policy: Policy,
++    pub(crate) prio: Priority,
++}
++
++#[derive(Copy, Clone, Eq, PartialEq)]
++pub(crate) enum PriorityState {
++    Set,
++    Pending,
++    Abort,
++}
++
++pub(crate) fn get_default_prio_from_task(task: &kernel::task::Task) -> BinderPriority {
++    if is_supported_policy(task.policy()) {
++        BinderPriority {
++            sched_policy: task.policy(),
++            prio: task.normal_prio(),
++        }
++    } else {
++        BinderPriority {
++            sched_policy: SCHED_NORMAL,
++            prio: DEFAULT_PRIO,
++        }
++    }
++}
++
++pub(crate) fn is_rt_policy(policy: Policy) -> bool {
++    policy == bindings::SCHED_FIFO || policy == bindings::SCHED_RR
++}
++
++pub(crate) fn is_fair_policy(policy: Policy) -> bool {
++    policy == bindings::SCHED_NORMAL || policy == bindings::SCHED_BATCH
++}
++
++pub(crate) fn is_supported_policy(policy: Policy) -> bool {
++    is_fair_policy(policy) || is_rt_policy(policy)
++}
++
++pub(crate) fn to_userspace_prio(policy: Policy, prio: Priority) -> Nice {
++    if is_fair_policy(policy) {
++        prio - DEFAULT_PRIO
++    } else {
++        MAX_RT_PRIO - 1 - prio
++    }
++}
++
++pub(crate) fn to_kernel_prio(policy: Policy, prio: Nice) -> Priority {
++    if is_fair_policy(policy) {
++        prio + DEFAULT_PRIO
++    } else {
++        MAX_RT_PRIO - 1 - prio
++    }
++}
+diff --git a/drivers/android/binder/process.rs b/drivers/android/binder/process.rs
+index 14289655c..c2f150d49 100644
+--- a/drivers/android/binder/process.rs
++++ b/drivers/android/binder/process.rs
+@@ -47,6 +47,7 @@
+     error::{BinderError, BinderResult},
+     node::{CouldNotDeliverCriticalIncrement, CritIncrWrapper, Node, NodeDeath, NodeRef},
+     page_range::ShrinkablePageRange,
++    prio::{self, BinderPriority},
+     range_alloc::{RangeAllocator, ReserveNew, ReserveNewArgs},
+     stats::BinderStats,
+     thread::{PushWorkRes, Thread},
+@@ -190,6 +191,8 @@ pub(crate) fn push_work(
+ 
+         // Try to find a ready thread to which to push the work.
+         if let Some(thread) = self.ready_threads.pop_front() {
++            work.on_thread_selected(&thread);
++
+             // Push to thread while holding state lock. This prevents the thread from giving up
+             // (for example, because of a signal) when we're about to deliver work.
+             match thread.push_work_inner(work, sync) {
+@@ -478,6 +481,9 @@ pub(crate) struct Process {
+     #[pin]
+     defer_work: Work<Process>,
+ 
++    // The priority that the threads of this process go back to when they are idle.
++    pub(crate) default_priority: BinderPriority,
++
+     // Links for process list in Context.
+     #[pin]
+     links: ListLinks,
+@@ -531,6 +537,7 @@ fn new(ctx: Arc<Context>, cred: ARef<Credential>) -> Result<Arc<Self>> {
+                 freeze_wait <- kernel::new_condvar!("Process::freeze_wait"),
+                 task: current.group_leader().into(),
+                 defer_work <- kernel::new_work!("Process::defer_work"),
++                default_priority: prio::get_default_prio_from_task(current),
+                 links <- ListLinks::new(),
+                 stats: BinderStats::new(),
+                 poll: SetOnce::new(),
+diff --git a/drivers/android/binder/rust_binder_events.h b/drivers/android/binder/rust_binder_events.h
+index 045ab77aa..8f666f5fb 100644
+--- a/drivers/android/binder/rust_binder_events.h
++++ b/drivers/android/binder/rust_binder_events.h
+@@ -51,6 +51,28 @@ DEFINE_RBINDER_FUNCTION_RETURN_EVENT(binder_ioctl_done);
+ DEFINE_RBINDER_FUNCTION_RETURN_EVENT(binder_read_done);
+ DEFINE_RBINDER_FUNCTION_RETURN_EVENT(binder_write_done);
+ 
++TRACE_EVENT(binder_set_priority,
++	TP_PROTO(struct task_struct *thread, int desired_prio, int new_prio),
++	TP_ARGS(thread, desired_prio, new_prio),
++	TP_STRUCT__entry(
++		__field(int, proc)
++		__field(int, thread)
++		__field(unsigned int, old_prio)
++		__field(unsigned int, new_prio)
++		__field(unsigned int, desired_prio)
++	),
++	TP_fast_assign(
++		__entry->proc = thread->tgid;
++		__entry->thread = thread->pid;
++		__entry->old_prio = thread->normal_prio;
++		__entry->new_prio = new_prio;
++		__entry->desired_prio = desired_prio;
++	),
++	TP_printk("proc=%d thread=%d old=%d => new=%d desired=%d",
++		  __entry->proc, __entry->thread, __entry->old_prio,
++		  __entry->new_prio, __entry->desired_prio)
++);
++
+ TRACE_EVENT(binder_wait_for_work,
+ 	TP_PROTO(bool proc_work, bool transaction_stack, bool thread_todo),
+ 	TP_ARGS(proc_work, transaction_stack, thread_todo),
+diff --git a/drivers/android/binder/rust_binder_main.rs b/drivers/android/binder/rust_binder_main.rs
+index 6be62d27d..e89e001fe 100644
+--- a/drivers/android/binder/rust_binder_main.rs
++++ b/drivers/android/binder/rust_binder_main.rs
+@@ -38,6 +38,7 @@
+ mod netlink;
+ mod node;
+ mod page_range;
++mod prio;
+ mod process;
+ mod range_alloc;
+ mod stats;
+@@ -157,6 +158,10 @@ fn do_work(
+     /// won't be delivered.
+     fn cancel(self: DArc<Self>);
+ 
++    /// Called when a work item is delivered directly to a specific thread, rather than to the
++    /// process work list.
++    fn on_thread_selected(&self, _thread: &Thread) {}
++
+     /// Should we use `wake_up_interruptible_sync` or `wake_up_interruptible` when scheduling this
+     /// work item?
+     ///
+diff --git a/drivers/android/binder/thread.rs b/drivers/android/binder/thread.rs
+index 62351ce1b..a9b4bf37f 100644
+--- a/drivers/android/binder/thread.rs
++++ b/drivers/android/binder/thread.rs
+@@ -27,6 +27,7 @@
+     allocation::{Allocation, AllocationView, BinderObject, BinderObjectRef, NewAllocation},
+     defs::*,
+     error::BinderResult,
++    prio::{self, BinderPriority, PriorityState},
+     process::{GetWorkOrRegister, Process},
+     ptr_align,
+     stats::GLOBAL_STATS,
+@@ -433,6 +434,11 @@ fn poll(&mut self) -> u32 {
+     }
+ }
+ 
++pub(crate) struct ThreadPrioState {
++    pub(crate) state: PriorityState,
++    pub(crate) next: BinderPriority,
++}
++
+ /// This represents a thread that's used with binder.
+ #[pin_data]
+ pub(crate) struct Thread {
+@@ -442,6 +448,8 @@ pub(crate) struct Thread {
+     #[pin]
+     inner: SpinLock<InnerThread>,
+     #[pin]
++    pub(crate) prio_lock: SpinLock<ThreadPrioState>,
++    #[pin]
+     work_condvar: CondVar,
+     /// Used to insert this thread into the process' `ready_threads` list.
+     ///
+@@ -467,12 +475,18 @@ impl Thread {
+     pub(crate) fn new(id: i32, process: Arc<Process>) -> Result<Arc<Self>> {
+         let inner = InnerThread::new(process.task.pid())?;
+ 
++        let prio = ThreadPrioState {
++            state: PriorityState::Set,
++            next: BinderPriority::default(),
++        };
++
+         Arc::pin_init(
+             try_pin_init!(Thread {
+                 id,
+                 process,
+                 task: ARef::from(&**kernel::current!()),
+                 inner <- kernel::new_spinlock!(inner, "Thread::inner"),
++                prio_lock <- kernel::new_spinlock!(prio, "Thread::prio_lock"),
+                 work_condvar <- kernel::new_condvar!("Thread::work_condvar"),
+                 links <- ListLinks::new(),
+                 links_track <- AtomicTracker::new(),
+@@ -637,6 +651,8 @@ fn get_work(self: &Arc<Self>, wait: bool) -> Result<Option<DLArc<dyn DeliverToRe
+                 return Ok(Some(work));
+             }
+ 
++            self.restore_priority(&self.process.default_priority);
++
+             inner.looper_flags |= LooperFlag::Waiting | LooperFlag::WaitingProc;
+             let signal_pending = self.work_condvar.wait_interruptible_freezable(&mut inner);
+             inner.looper_flags &= !(LooperFlag::Waiting | LooperFlag::WaitingProc);
+@@ -725,6 +741,97 @@ pub(crate) fn pop_work_even_if_deferred(&self) -> Option<DLArc<dyn DeliverToRead
+         thread_inner.pop_work()
+     }
+ 
++    fn do_set_priority(&self, desired: &BinderPriority, verify: bool) {
++        let task = &*self.task;
++        let mut policy = desired.sched_policy;
++        let mut priority;
++
++        if task.policy() == policy && task.normal_prio() == desired.prio {
++            let mut prio_state = self.prio_lock.lock();
++            if prio_state.state == PriorityState::Pending {
++                prio_state.state = PriorityState::Set;
++            }
++            return;
++        }
++
++        let has_cap_nice = task.has_capability_noaudit(bindings::CAP_SYS_NICE as i32);
++        priority = prio::to_userspace_prio(policy, desired.prio);
++
++        if verify && prio::is_rt_policy(policy) && !has_cap_nice {
++            // For rt_policy, we store the rt priority as a nice. (See to_userspace_prio and
++            // to_kernel_prio impls.)
++            let max_rtprio: prio::Nice = task.rlimit_rtprio();
++            if max_rtprio == 0 {
++                policy = prio::SCHED_NORMAL;
++                priority = prio::MIN_NICE;
++            } else if priority > max_rtprio {
++                priority = max_rtprio;
++            }
++        }
++
++        if verify && prio::is_fair_policy(policy) && !has_cap_nice {
++            let min_nice = task.rlimit_nice();
++
++            if min_nice > prio::MAX_NICE {
++                binder_debug!(pid = task.pid(), UserError, "RLIMIT_NICE not set");
++                return;
++            } else if priority < min_nice {
++                priority = min_nice;
++            }
++        }
++
++        if policy != desired.sched_policy || prio::to_kernel_prio(policy, priority) != desired.prio
++        {
++            binder_debug!(
++                PriorityCap,
++                "{}: priority {} not allowed, using {} instead",
++                task.pid(),
++                desired.prio,
++                prio::to_kernel_prio(policy, priority)
++            );
++        }
++
++        crate::trace::trace_set_priority(
++            task,
++            desired.prio,
++            prio::to_kernel_prio(policy, priority),
++        );
++
++        let mut prio_state = self.prio_lock.lock();
++        if !verify && prio_state.state == PriorityState::Abort {
++            // A new priority has been set by an incoming nested
++            // transaction. Abort this priority restore and allow
++            // the transaction to run at the new desired priority.
++            drop(prio_state);
++            binder_debug!(PriorityCap, "{}: aborting priority restore", task.pid());
++            return;
++        }
++
++        // Set the actual priority.
++        if task.policy() != policy || prio::is_rt_policy(policy) {
++            let prio = if prio::is_rt_policy(policy) {
++                priority
++            } else {
++                0
++            };
++            task.sched_setscheduler_nocheck(policy as i32, prio, true);
++        }
++
++        if prio::is_fair_policy(policy) {
++            task.set_user_nice(priority);
++        }
++
++        prio_state.state = PriorityState::Set;
++    }
++
++    pub(crate) fn set_priority(&self, desired: &BinderPriority) {
++        self.do_set_priority(desired, true);
++    }
++
++    pub(crate) fn restore_priority(&self, desired: &BinderPriority) {
++        self.do_set_priority(desired, false);
++    }
++
+     fn translate_object(
+         &self,
+         obj_index: usize,
+@@ -1482,6 +1589,9 @@ fn reply_inner(self: &Arc<Self>, info: &mut TransactionInfo) -> BinderResult {
+             info.error_line = Some(err.line);
+         }
+ 
++        // Restore the priority even on failure.
++        self.restore_priority(&orig.saved_priority());
++
+         Ok(())
+     }
+ 
+diff --git a/drivers/android/binder/trace.rs b/drivers/android/binder/trace.rs
+index de2894bcb..6fb2f2f00 100644
+--- a/drivers/android/binder/trace.rs
++++ b/drivers/android/binder/trace.rs
+@@ -17,6 +17,7 @@
+     unsafe fn binder_ioctl_done(ret: c_int);
+     unsafe fn binder_read_done(ret: c_int);
+     unsafe fn binder_write_done(ret: c_int);
++    unsafe fn binder_set_priority(thread: *mut task_struct, desired_prio: c_int, new_prio: c_int);
+     unsafe fn binder_wait_for_work(proc_work: bool, transaction_stack: bool, thread_todo: bool);
+     unsafe fn binder_transaction(reply: bool, t: rust_binder_transaction, thread: *mut task_struct);
+     unsafe fn binder_transaction_received(t: rust_binder_transaction);
+@@ -66,6 +67,12 @@ pub(crate) fn trace_write_done(ret: Result) {
+     unsafe { binder_write_done(to_errno(ret)) }
+ }
+ 
++#[inline]
++pub(crate) fn trace_set_priority(thread: &Task, desired_prio: c_int, new_prio: c_int) {
++    // SAFETY: The pointer to the task is valid for the duration of this call.
++    unsafe { binder_set_priority(thread.as_ptr(), desired_prio, new_prio) }
++}
++
+ #[inline]
+ pub(crate) fn trace_wait_for_work(proc_work: bool, transaction_stack: bool, thread_todo: bool) {
+     // SAFETY: Always safe to call.
+diff --git a/drivers/android/binder/transaction.rs b/drivers/android/binder/transaction.rs
+index 48ac942bb..384da0040 100644
+--- a/drivers/android/binder/transaction.rs
++++ b/drivers/android/binder/transaction.rs
+@@ -22,6 +22,7 @@
+     error::{BinderError, BinderResult, ErrorLocation},
+     netlink::Report,
+     node::{Node, NodeRef},
++    prio::{self, BinderPriority, PriorityState},
+     process::{Process, ProcessInner},
+     ptr_align,
+     thread::{PushWorkRes, Thread},
+@@ -348,6 +349,10 @@ pub(crate) struct Transaction {
+     sender_euid: Kuid,
+     txn_security_ctx_off: Option<usize>,
+     start_time: Instant<Monotonic>,
++    set_priority_called: Atomic<bool>,
++    priority: BinderPriority,
++    #[pin]
++    saved_priority: SpinLock<BinderPriority>,
+ }
+ 
+ kernel::list::impl_list_arc_safe! {
+@@ -386,6 +391,15 @@ pub(crate) fn new(
+         alloc.set_info_target_node(node_ref);
+         let data_address = alloc.ptr;
+ 
++        let priority = if !info.is_oneway() && prio::is_supported_policy(from.task.policy()) {
++            BinderPriority {
++                sched_policy: from.task.policy(),
++                prio: from.task.normal_prio(),
++            }
++        } else {
++            from.process.default_priority
++        };
++
+         Ok(DTRWrap::arc_pin_init(pin_init!(Transaction {
+             debug_id: info.debug_id,
+             target_node: Some(target_node),
+@@ -402,6 +416,12 @@ pub(crate) fn new(
+             is_outstanding: Atomic::new(false),
+             txn_security_ctx_off,
+             start_time: Instant::now(),
++            set_priority_called: Atomic::new(false),
++            priority,
++            saved_priority <- kernel::new_spinlock!(
++                BinderPriority::default(),
++                "Transaction::saved_priority"
++            ),
+         }))?)
+     }
+ 
+@@ -432,6 +452,12 @@ pub(crate) fn new_reply(
+             is_outstanding: Atomic::new(false),
+             txn_security_ctx_off: None,
+             start_time: Instant::now(),
++            set_priority_called: Atomic::new(false),
++            priority: BinderPriority::default(),
++            saved_priority <- kernel::new_spinlock!(
++                BinderPriority::default(),
++                "Transaction::saved_priority"
++            ),
+         }))?)
+     }
+ 
+@@ -455,6 +481,10 @@ pub(crate) fn debug_print_inner(&self, m: &SeqFile, prefix: &str) {
+         seq_print!(m, " size {}:{}\n", self.data_size, self.offsets_size);
+     }
+ 
++    pub(crate) fn saved_priority(&self) -> BinderPriority {
++        *self.saved_priority.lock()
++    }
++
+     /// Determines if the transaction is stacked on top of the given transaction.
+     pub(crate) fn is_stacked_on(&self, onext: &Option<DArc<Self>>) -> bool {
+         match (&self.from_parent, onext) {
+@@ -657,6 +687,10 @@ fn do_work(
+             self.drop_outstanding_txn();
+         });
+ 
++        // Update thread priority. This only has an effect if the transaction is delivered via the
++        // process work list, since the priority has otherwise already been updated.
++        self.on_thread_selected(thread);
++
+         let files = if let Ok(list) = self.prepare_file_list() {
+             list
+         } else {
+@@ -758,6 +792,56 @@ fn cancel(self: DArc<Self>) {
+         self.drop_outstanding_txn();
+     }
+ 
++    fn on_thread_selected(&self, to_thread: &Thread) {
++        // Return immediately if reply.
++        let target_node = match self.target_node.as_ref() {
++            Some(target_node) => target_node,
++            None => return,
++        };
++
++        // We only need to do this once.
++        if self.set_priority_called.xchg(true, Relaxed) {
++            return;
++        }
++
++        let node_prio = target_node.node_prio();
++        let mut desired = self.priority;
++
++        if !target_node.inherit_rt() && prio::is_rt_policy(desired.sched_policy) {
++            desired.prio = prio::DEFAULT_PRIO;
++            desired.sched_policy = prio::SCHED_NORMAL;
++        }
++
++        if node_prio.prio < self.priority.prio
++            || (node_prio.prio == self.priority.prio && node_prio.sched_policy == prio::SCHED_FIFO)
++        {
++            // In case the minimum priority on the node is
++            // higher (lower value), use that priority. If
++            // the priority is the same, but the node uses
++            // SCHED_FIFO, prefer SCHED_FIFO, since it can
++            // run unbounded, unlike SCHED_RR.
++            desired = node_prio;
++        }
++
++        let mut prio_state = to_thread.prio_lock.lock();
++        if prio_state.state == PriorityState::Pending {
++            // Task is in the process of changing priorities
++            // saving its current values would be incorrect.
++            // Instead, save the pending priority and signal
++            // the task to abort the priority restore.
++            prio_state.state = PriorityState::Abort;
++            *self.saved_priority.lock() = prio_state.next;
++        } else {
++            let task = &*self.to.task;
++            let mut saved_priority = self.saved_priority.lock();
++            saved_priority.sched_policy = task.policy();
++            saved_priority.prio = task.normal_prio();
++        }
++        drop(prio_state);
++
++        to_thread.set_priority(&desired);
++    }
++
+     fn should_sync_wakeup(&self) -> bool {
+         !self.flags.is_oneway()
+     }
+diff --git a/include/uapi/linux/android/binder.h b/include/uapi/linux/android/binder.h
+index 96e5b0184..a647dc21b 100644
+--- a/include/uapi/linux/android/binder.h
++++ b/include/uapi/linux/android/binder.h
+@@ -38,10 +38,58 @@ enum {
+ 	BINDER_TYPE_PTR		= B_PACK_CHARS('p', 't', '*', B_TYPE_LARGE),
+ };
+ 
++/**
++ * enum flat_binder_object_shifts: shift values for flat_binder_object_flags
++ * @FLAT_BINDER_FLAG_SCHED_POLICY_SHIFT: shift for getting scheduler policy.
++ *
++ */
++enum flat_binder_object_shifts {
++	FLAT_BINDER_FLAG_SCHED_POLICY_SHIFT = 9,
++};
++
++/**
++ * enum flat_binder_object_flags - flags for use in flat_binder_object.flags
++ */
+ enum flat_binder_object_flags {
++	/**
++	 * @FLAT_BINDER_FLAG_PRIORITY_MASK: bit-mask for min scheduler priority
++	 *
++	 * These bits can be used to set the minimum scheduler priority
++	 * at which transactions into this node should run. Valid values
++	 * in these bits depend on the scheduler policy encoded in
++	 * @FLAT_BINDER_FLAG_SCHED_POLICY_MASK.
++	 *
++	 * For SCHED_NORMAL/SCHED_BATCH, the valid range is between [-20..19]
++	 * For SCHED_FIFO/SCHED_RR, the value can run between [1..99]
++	 */
+ 	FLAT_BINDER_FLAG_PRIORITY_MASK = 0xff,
++	/**
++	 * @FLAT_BINDER_FLAG_ACCEPTS_FDS: whether the node accepts fds.
++	 */
+ 	FLAT_BINDER_FLAG_ACCEPTS_FDS = 0x100,
+ 
++	/**
++	 * @FLAT_BINDER_FLAG_SCHED_POLICY_MASK: bit-mask for scheduling policy
++	 *
++	 * These two bits can be used to set the min scheduling policy at which
++	 * transactions on this node should run. These match the UAPI
++	 * scheduler policy values, eg:
++	 * 00b: SCHED_NORMAL
++	 * 01b: SCHED_FIFO
++	 * 10b: SCHED_RR
++	 * 11b: SCHED_BATCH
++	 */
++	FLAT_BINDER_FLAG_SCHED_POLICY_MASK =
++		3U << FLAT_BINDER_FLAG_SCHED_POLICY_SHIFT,
++
++	/**
++	 * @FLAT_BINDER_FLAG_INHERIT_RT: whether the node inherits RT policy
++	 *
++	 * Only when set, calls into this node will inherit a real-time
++	 * scheduling policy from the caller (for synchronous transactions).
++	 */
++	FLAT_BINDER_FLAG_INHERIT_RT = 0x800,
++
+ 	/**
+ 	 * @FLAT_BINDER_FLAG_TXN_SECURITY_CTX: request security contexts
+ 	 *
+diff --git a/rust/bindings/bindings_helper.h b/rust/bindings/bindings_helper.h
+index 3791af0aa..ddb669320 100644
+--- a/rust/bindings/bindings_helper.h
++++ b/rust/bindings/bindings_helper.h
+@@ -86,6 +86,7 @@
+ #include <linux/refcount.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/sched.h>
++#include <linux/sched/prio.h>
+ #include <linux/security.h>
+ #include <linux/serdev.h>
+ #include <linux/slab.h>
+diff --git a/rust/helpers/task.c b/rust/helpers/task.c
+index b46b1433a..fbd315000 100644
+--- a/rust/helpers/task.c
++++ b/rust/helpers/task.c
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0
+ 
+ #include <linux/kernel.h>
++#include <linux/sched/signal.h>
+ #include <linux/sched/task.h>
+ 
+ __rust_helper void rust_helper_might_resched(void)
+@@ -55,3 +56,9 @@ __rust_helper pid_t rust_helper_task_tgid_nr_ns(struct task_struct *tsk,
+ {
+ 	return task_tgid_nr_ns(tsk, ns);
+ }
++
++__rust_helper unsigned long rust_helper_task_rlimit(const struct task_struct *task,
++						    unsigned int limit)
++{
++	return task_rlimit(task, limit);
++}
+diff --git a/rust/kernel/task.rs b/rust/kernel/task.rs
+index 3336df493..601663c6f 100644
+--- a/rust/kernel/task.rs
++++ b/rust/kernel/task.rs
+@@ -268,6 +268,73 @@ pub fn wake_up(&self) {
+         // running.
+         unsafe { bindings::wake_up_process(self.as_ptr()) };
+     }
++
++    /// Check if the task has the given capability without logging to the audit log.
++    pub fn has_capability_noaudit(&self, capability: i32) -> bool {
++        // SAFETY: By the type invariant, we know that `self.0.get()` is valid.
++        unsafe { bindings::has_capability_noaudit(self.as_ptr(), capability) }
++    }
++
++    /// Returns the current scheduling policy.
++    pub fn policy(&self) -> u32 {
++        // SAFETY: The task is valid because the shared reference guarantees a nonzero refcount.
++        //
++        // This uses a volatile read because C code may be modifying this field in parallel using
++        // non-atomic unsynchronized writes. This corresponds to how the C macro READ_ONCE is
++        // implemented.
++        unsafe { ptr::addr_of!((*self.as_ptr()).policy).read_volatile() }
++    }
++
++    /// Returns the current normal priority.
++    pub fn normal_prio(&self) -> i32 {
++        // SAFETY: The task is valid because the shared reference guarantees a nonzero refcount.
++        //
++        // This uses a volatile read because C code may be modifying this field in parallel using
++        // non-atomic unsynchronized writes. This corresponds to how the C macro READ_ONCE is
++        // implemented.
++        unsafe { ptr::addr_of!((*self.as_ptr()).normal_prio).read_volatile() }
++    }
++
++    /// Get the rlimit value for RTPRIO.
++    pub fn rlimit_rtprio(&self) -> i32 {
++        // SAFETY: By the type invariant, we know that `self.0.get()` is valid, and RLIMIT_RTPRIO
++        // is a valid limit type.
++        unsafe { bindings::task_rlimit(self.as_ptr(), bindings::RLIMIT_RTPRIO) as i32 }
++    }
++
++    /// Get the rlimit value for NICE, converted to a nice value.
++    pub fn rlimit_nice(&self) -> i32 {
++        // SAFETY: By the type invariant, we know that `self.0.get()` is valid, and RLIMIT_NICE
++        // is a valid limit type.
++        let prio = unsafe { bindings::task_rlimit(self.as_ptr(), bindings::RLIMIT_NICE) as i32 };
++        // Convert rlimit style value [1,40] to nice value [-20, 19].
++        bindings::MAX_NICE as i32 - prio + 1
++    }
++
++    /// Set the scheduling properties for this task without checking whether the task is allowed to
++    /// set them.
++    pub fn sched_setscheduler_nocheck(
++        &self,
++        policy: i32,
++        sched_priority: i32,
++        reset_on_fork: bool,
++    ) {
++        let params = bindings::sched_param { sched_priority };
++
++        let mut policy = policy;
++        if reset_on_fork {
++            policy |= bindings::SCHED_RESET_ON_FORK as i32;
++        }
++        // SAFETY: By the type invariant, we know that `self.0.get()` is valid, and `params` lives
++        // until the call returns.
++        unsafe { bindings::sched_setscheduler_nocheck(self.as_ptr(), policy, &params) };
++    }
++
++    /// Set the nice value of this task.
++    pub fn set_user_nice(&self, nice: i32) {
++        // SAFETY: By the type invariant, we know that `self.0.get()` is valid.
++        unsafe { bindings::set_user_nice(self.as_ptr(), nice as crate::ffi::c_long) };
++    }
+ }
+ 
+ impl CurrentTask {

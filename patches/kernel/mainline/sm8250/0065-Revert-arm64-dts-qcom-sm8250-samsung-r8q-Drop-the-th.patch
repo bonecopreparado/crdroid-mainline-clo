@@ -1,0 +1,32 @@
+From 4e284bbce0b24f6021687ae4b5e7d66207f478c2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 00:29:08 +0000
+Subject: [PATCH] Revert "arm64: dts: qcom: sm8250-samsung-r8q: Drop the three
+ lowest CPU0 OPPs"
+
+This reverts commit b26f214fa0acd1960b24a5ee7dfbacfe5a6ba9ad.
+
+The commit does not say why the little cores lost 300, 403.2 and 518.4 MHz.
+Background work that could run there now runs at 614.4 MHz, which costs
+battery when idle and heat that a game could use elsewhere.
+
+It may also change nothing. The energy model marks a point as inefficient
+when a faster one has the same voltage, and schedutil skips those. Only the
+phone knows the voltages, in /sys/kernel/debug/energy_model/cpu0.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+index af0c8cfa7..81bc67ed7 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
++++ b/arch/arm64/boot/dts/qcom/sm8250-samsung-r8q.dts
+@@ -1872,5 +1872,3 @@ &mc_virt SLAVE_EBI_CH0 QCOM_ICC_TAG_ACTIVE_ONLY>,
+ &cpu0_opp_table {
+-	/delete-node/ opp-300000000;
+-	/delete-node/ opp-403200000;
+-	/delete-node/ opp-518400000;
++	/* The little cores may use every point that the hardware has */
+ };

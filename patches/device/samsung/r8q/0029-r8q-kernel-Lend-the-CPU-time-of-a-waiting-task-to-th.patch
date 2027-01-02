@@ -1,0 +1,63 @@
+From 2772ba9d5db2c0eb03dd81c334aa95a4012d34f1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 04:20:31 +0000
+Subject: [PATCH 29/31] r8q: kernel: Lend the CPU time of a waiting task to the owner
+ of a mutex
+
+A thread that loses the CPU while it holds a mutex of the kernel stops everyone
+who wants that mutex. The thread of an interface then waits for the turn of
+some background task, whatever its own priority and CPU group are. The smaller
+the share of the background groups, the later that turn comes.
+
+With proxy execution the scheduler runs the owner on the time of the waiting
+task, with its priority and its group. Google enables it in the Android kernel
+based on 7.3 (android18-7.3, gki_defconfig).
+
+On a simulated SM8250 with BORE, an interface at 120 Hz wants a mutex once per
+frame, and a background thread that shares a busy core holds it 40% of the time.
+Over 1080 frames each:
+
+                                      off       on
+  same weight for all groups
+    late frames                      9.2%     3.3%
+    longest wait                    12 ms     7 ms
+  background groups at 5%
+    late frames                      4.3%     1.9%
+    longest wait                   203 ms    14 ms
+
+It does nothing for reader-writer locks, such as the one of an address space,
+or for an owner that sleeps. sched_proxy_exec=0 in the kernel command line turns
+it off.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ BoardConfig.mk                   | 3 +++
+ configs/kernel/proxy-exec.config | 2 ++
+ 2 files changed, 5 insertions(+)
+ create mode 100644 configs/kernel/proxy-exec.config
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index c628b15..0b4a368 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -76,6 +76,9 @@ TARGET_KERNEL_CONFIG_EXT := \
+     $(DEVICE_PATH)/configs/kernel/fixups.config \
+     $(DEVICE_PATH)/configs/kernel/crdroid.config
+ 
++# Let a task that waits for a mutex lend its CPU time to the owner
++TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/proxy-exec.config
++
+ ifeq ($(R8Q_LAB_BUILD),true)
+ TARGET_KERNEL_CONFIG_EXT += $(DEVICE_PATH)/configs/kernel/lab.config
+ endif
+diff --git a/configs/kernel/proxy-exec.config b/configs/kernel/proxy-exec.config
+new file mode 100644
+index 0000000..d076c0e
+--- /dev/null
++++ b/configs/kernel/proxy-exec.config
+@@ -0,0 +1,2 @@
++# Only for the sched-proxy group. sched_proxy_exec=0 in the command line turns it off.
++CONFIG_SCHED_PROXY_EXEC=y
+-- 
+2.43.0
+

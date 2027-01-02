@@ -65,15 +65,22 @@ def kconfig_symbols(kernel):
 
 
 def board_fragments(device):
-    """Extrai TARGET_KERNEL_CONFIG e TARGET_KERNEL_CONFIG_EXT do BoardConfig.mk."""
-    text = Path(device, "BoardConfig.mk").read_text(encoding="utf-8")
-    text = re.sub(r"\\\n", " ", text)
-    found = {}
+    """Extrai TARGET_KERNEL_CONFIG e TARGET_KERNEL_CONFIG_EXT do BoardConfig.mk.
+
+    O que está dentro de um ifeq fica de fora: é o fragmento da variante de laboratório.
+    """
+    text = re.sub(r"\\\n", " ", Path(device, "BoardConfig.mk").read_text(encoding="utf-8"))
+    found, depth = {}, 0
+    for line in text.splitlines():
+        if re.match(r"\s*(ifeq|ifneq|ifdef|ifndef)\b", line):
+            depth += 1
+        elif re.match(r"\s*endif\b", line):
+            depth -= 1
+        elif not depth and (m := re.match(r"(TARGET_KERNEL_CONFIG(?:_EXT)?)\s*(\+=|:?=)\s*(.*)$", line)):
+            found[m[1]] = (found.get(m[1], []) if m[2] == "+=" else []) + m[3].split()
     for var in ("TARGET_KERNEL_CONFIG", "TARGET_KERNEL_CONFIG_EXT"):
-        m = re.search(rf"^{var}\s*:?=\s*(.*)$", text, re.M)
-        if not m:
+        if var not in found:
             raise SystemExit(f"{var} não encontrado em {device}/BoardConfig.mk")
-        found[var] = m.group(1).split()
     return found["TARGET_KERNEL_CONFIG"], found["TARGET_KERNEL_CONFIG_EXT"]
 
 
@@ -185,6 +192,8 @@ def check(args):
         if args.variant not in policy.get("variants", {}):
             raise SystemExit(f"variante desconhecida: {args.variant}")
         rules.update(policy["variants"][args.variant])
+    for group in args.group:  # um grupo sem opção própria não tem regra
+        rules.update(policy.get("groups", {}).get(group, {}))
     failures = 0
     for symbol, rule in sorted(rules.items()):
         allowed = rule["allowed"]
@@ -216,6 +225,7 @@ def main():
     chk.add_argument("--config", required=True)
     chk.add_argument("--policy", default=str(Path(__file__).resolve().parent.parent / "research" / "kernel-policy.json"))
     chk.add_argument("--variant", help="aplica também as regras desta variante, como lab")
+    chk.add_argument("--group", action="append", default=[], help="aplica também as regras deste grupo da série")
     chk.add_argument("--verbose", action="store_true")
     chk.set_defaults(func=check)
     args = parser.parse_args()

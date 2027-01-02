@@ -2,7 +2,7 @@
 
 O bootloader da Samsung inicia o kernel direto, sem U-Boot, GRUB, partições A/B ou `vendor_boot`. Esta página diz o que ele espera encontrar, o que já foi conferido e o que o ZIP de instalação faz no aparelho.
 
-**Situação em 2026-12-31.** Um `boot.img` montado com o kernel e os módulos compilados aqui passa em todas as verificações de [check_boot.py](../tools/check_boot.py). Ele serve só para conferir o formato: o `init` do ramdisk é um texto qualquer, porque a ROM não foi compilada. **Nada iniciou em um aparelho.**
+**Situação em 2/1/2027.** O `boot.img` e o `recovery.img` da ROM compilada passam em todas as verificações de [check_boot.py](../tools/check_boot.py). Em um SM-G781B, o recovery inicia e o Android não: o bootloader abre sempre o recovery. Ver [ESTADO.md](ESTADO.md#o-problema-aberto).
 
 ## boot.img
 
@@ -51,7 +51,7 @@ No aparelho, compare com o que chegou de verdade. O coletor de logs grava isso e
 
 ## Primeiro estágio
 
-UFS, PHY, relógios, IOMMU, device mapper, EROFS, EXT4 e F2FS estão dentro do `Image`. O ramdisk leva 14 módulos, que puxam mais 9, para barramento I2C, carga, tela, toque e watchdog. [check_modules.py](../tools/check_modules.py) segue o UFS no DTB até a raiz e confere que os 19 dispositivos do caminho têm driver antes da montagem.
+UFS, PHY, relógios, IOMMU, device mapper, EROFS, EXT4 e F2FS estão dentro do `Image`. O ramdisk leva 15 módulos, que puxam mais 10, para barramento I2C, carga, tela, toque e watchdog. [check_modules.py](../tools/check_modules.py) segue o UFS no DTB até a raiz e confere que os 19 dispositivos do caminho têm driver antes da montagem.
 
 O recovery compilado pela ROM leva a mesma lista.
 
