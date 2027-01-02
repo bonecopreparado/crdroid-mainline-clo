@@ -1,6 +1,6 @@
 # r8q: experimentos de desempenho no Linux 7.4
 
-**Rascunho. Nada aqui rodou em telefone**, e nenhum ganho é afirmado. O PR traz grupos de patches desligados por padrão, um jeito rápido de compilar e comparar o kernel, e as ferramentas para medir no aparelho.
+**Rascunho. Os grupos deste PR não rodaram em telefone**, e nenhum ganho é afirmado. O PR traz grupos de patches desligados por padrão, um jeito rápido de compilar e comparar o kernel, e as ferramentas para medir no aparelho.
 
 Com `R8Q_PROFILE=reference`, que é o padrão, os patches são os mesmos da `main`.
 
