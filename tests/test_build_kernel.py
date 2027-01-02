@@ -190,6 +190,47 @@ class BuildKernel(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Use um workspace novo", out)
 
+    def rom(self, version):
+        """Servidores com o que a etapa prebuilts lê. O crDroid pede `version`, e o Soong diz outra."""
+        tool = "print(open('vendor/lineage/release/flag_values/v').read().strip())"
+        files = {"vendor/lineage": {"tools/get_clang_version.py": tool, "release/flag_values/v": version, "vars/x": "", "build/tools/select_kernel_libclang.sh": 'echo "$3/clang-r1/lib"\n'},
+                 "build/soong": {"cc/config/global.go": '\tClangDefaultVersion = "clang-r1"\n', "rust/config/global.go": '\tRustDefaultVersion = "1.0"\n', "rust/bindgen.go": '\tbindgenClangVersion = "clang-r1"\n'},
+                 "prebuilts/clang/host/linux-x86": {f"clang-{v}/bin/{n}": f"#!/bin/sh\necho {n} {v} $LIBCLANG_PATH\n" for v in ("r1", "r2", "stable") for n in ("clang", "ld.lld", "llvm-nm")},
+                 "prebuilts/rust-toolchain/linux-x86": {"1.0/bin/rustc": "#!/bin/sh\necho rustc da ROM\n"},
+                 "prebuilts/clang-tools": {"linux-x86/bin/bindgen": "#!/bin/sh\necho bindgen da ROM\n"}}  # fmt: skip
+        for path, content in files.items():
+            repo = self.top / "servidor" / path
+            for name, text in content.items():
+                (repo / name).parent.mkdir(parents=True, exist_ok=True)
+                self.program(repo / name, text)
+            self.git(repo, "init", "-q")
+            for option in ("allowFilter", "allowAnySHA1InWant"):
+                self.git(repo, "config", f"uploadpack.{option}", "true")
+            self.git(repo, "add", "-A")
+            self.git(repo, "commit", "-q", "--allow-empty", "-m", path)
+            self.heads[path] = self.git(repo, "rev-parse", "HEAD")
+        self.lock()
+
+    def test_prebuilts_segue_o_clang_do_crdroid(self):
+        self.rom("clang-r2")
+        code, out, _ = self.run_it("fetch", "prebuilts", "config")
+        self.assertEqual(code, 0, out)
+        self.assertIn("a ROM usa clang-r2 e Rust 1.0", out)
+        clangs = self.ws / "prebuilts/clang/host/linux-x86"
+        self.assertEqual(sorted(p.name for p in clangs.glob("clang-*")), ["clang-r1", "clang-r2"])
+        self.assertIn(f"clang r2 {clangs}/clang-r1/lib", (self.out(out) / "identidade.txt").read_text())
+        # Um workspace antigo, só com a pasta errada, recebe a que falta.
+        self.git(clangs, "sparse-checkout", "set", "--cone", "clang-r1")
+        self.assertFalse((clangs / "clang-r2").exists())
+        self.assertEqual(self.run_it("prebuilts")[0], 0)
+        self.assertTrue((clangs / "clang-r2/bin/clang").exists())
+
+    def test_prebuilts_sem_troca_usa_o_do_soong(self):
+        self.rom("")
+        code, out, _ = self.run_it("fetch", "prebuilts")
+        self.assertEqual(code, 0, out)
+        self.assertIn("a ROM usa clang-r1 e Rust 1.0", out)
+
     def test_checkout_completo_nao_baixa_nada(self):
         self.assertEqual(self.run_it("fetch")[0], 0)
         (self.ws / ".repo").mkdir()

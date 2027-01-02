@@ -78,6 +78,10 @@ fetch_one() {
     shift 3
     if [ -d "$WS/$path/.git" ]; then
         if git -C "$WS/$path" merge-base --is-ancestor "$revision^{commit}" HEAD 2>/dev/null; then
+            # Um workspace de uma versão antiga deste script pode não ter todas as pastas
+            for have in "$@"; do
+                [ -e "$WS/$path/$have" ] || GIT_TERMINAL_PROMPT=0 git -C "$WS/$path" sparse-checkout add "$have" || die "não baixei $have de $path"
+            done
             echo "OK    $path já está em $(git -C "$WS/$path" rev-parse --short=12 HEAD)"
             return
         fi
@@ -109,18 +113,29 @@ stage_fetch() {
     while read -r path url revision; do fetch_one "$path" "$url" "$revision"; done <<<"$rows"
 }
 
-# As versões saem do código do Soong no manifesto, não daqui.
+# O Clang da ROM. O crDroid troca o padrão do Soong, e o envsetup.sh dele lê a versão com este mesmo programa.
+rom_clang() {
+    local script=$WS/vendor/lineage/tools/get_clang_version.py version=
+    [ ! -f "$script" ] || version=$(cd "$WS" && python3 -B "$script")
+    [ -n "$version" ] || version=$(sed -n 's/.*ClangDefaultVersion *= *"\(.*\)".*/\1/p' "$WS/build/soong/cc/config/global.go" 2>/dev/null) || true
+    echo "$version"
+}
+
+# As versões saem do código do Soong e do crDroid no manifesto, não daqui.
 stage_prebuilts() {
-    local clang rust path url revision
+    local clang rust bindgen path url revision
     [ ! -d "$WS/.repo" ] || return 0
+    read -r path url revision < <(locked vendor/lineage)
+    fetch_one "$path" "$url" "$revision" build/tools tools vars release/flag_values
     read -r path url revision < <(locked build/soong)
-    fetch_one "$path" "$url" "$revision" cc/config rust/config
-    clang=$(sed -n 's/.*ClangDefaultVersion *= *"\(.*\)".*/\1/p' "$WS/$path/cc/config/global.go")
+    fetch_one "$path" "$url" "$revision" cc/config rust
+    clang=$(rom_clang)
     rust=$(sed -n 's/.*RustDefaultVersion *= *"\(.*\)".*/\1/p' "$WS/$path/rust/config/global.go")
-    [ -n "$clang" ] && [ -n "$rust" ] || die "não achei as versões em $path"
-    echo "      a ROM usa $clang e Rust $rust"
+    bindgen=$(sed -n 's/.*bindgenClangVersion *= *"\(.*\)".*/\1/p' "$WS/$path/rust/bindgen.go")
+    [ -n "$clang" ] && [ -n "$rust" ] && [ -n "$bindgen" ] || die "não achei as versões em $path"
+    echo "      a ROM usa $clang e Rust $rust, com o libclang de $bindgen se o dela não servir ao bindgen"
     read -r path url revision < <(locked prebuilts/clang/host/linux-x86)
-    fetch_one "$path" "$url" "$revision" "$clang"
+    fetch_one "$path" "$url" "$revision" "$clang" "$bindgen"
     read -r path url revision < <(locked prebuilts/rust-toolchain/linux-x86)
     fetch_one "$path" "$url" "$revision" "$rust"
     read -r path url revision < <(locked prebuilts/clang-tools)
@@ -129,7 +144,7 @@ stage_prebuilts() {
 
 # Os compiladores, na ordem que a ajuda diz. O mesmo PATH do BoardConfigKernel.mk do crDroid.
 toolchain() {
-    local clang rust host=$WS/prebuilts
+    local clang rust select host=$WS/prebuilts
     if [ -n "${R8Q_LLVM:-}" ]; then
         if [ "$R8Q_LLVM" != system ]; then
             [ -x "$R8Q_LLVM/bin/clang" ] || die "não há bin/clang em R8Q_LLVM=$R8Q_LLVM"
@@ -137,12 +152,16 @@ toolchain() {
             export LIBCLANG_PATH=$R8Q_LLVM/lib
         fi
     else
+        clang=$host/clang/host/linux-x86/$(rom_clang)/bin/clang
         # Sem a pasta, o find sai com erro, e isso não é uma falha.
-        clang=$({ find "$host/clang/host/linux-x86" -maxdepth 3 -path '*/bin/clang' 2>/dev/null || true; } | sort | tail -n 1)
+        [ -x "$clang" ] || clang=$({ find "$host/clang/host/linux-x86" -maxdepth 3 -path '*/clang-r*/bin/clang' 2>/dev/null || true; } | sort | tail -n 1)
         rust=$({ find "$host/rust-toolchain/linux-x86" -maxdepth 3 -path '*/bin/rustc' 2>/dev/null || true; } | sort | tail -n 1)
         if [ -n "$clang" ]; then
             PATH=$(dirname "$clang")${rust:+:$(dirname "$rust")}:$host/clang-tools/linux-x86/bin:$PATH
             export LIBCLANG_PATH=${clang%/bin/clang}/lib
+            # O libclang 22.0.2 perde campos de struct no bindgen. O crDroid testa e escolhe outro.
+            select=$WS/vendor/lineage/build/tools/select_kernel_libclang.sh
+            [ ! -f "$select" ] || LIBCLANG_PATH=$(bash "$select" "$host/clang-tools/linux-x86/bin/bindgen" "${clang%/bin/clang}" "$host/clang/host/linux-x86")
         fi
     fi
     export PATH
