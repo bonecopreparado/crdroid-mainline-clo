@@ -18,17 +18,13 @@
 | Campo `reboot_recovery_cause` da `param` | `[BootChecker]RebootRecoveryWithKey`, também depois de um reinício sem tocar em botão. Não se sabe se é antigo |
 | Campo `user_partition_flashed` da `param` | ligado. Não se sabe o que o bootloader faz com ele |
 
-Faltam dois testes: reiniciar sem o cabo USB, que o atalho de botões exige, e voltar à One UI para refazer a instalação na ordem do LineageOS. Não escreva na `param` à mão: o IMEI fica nela.
+Com o OrangeFox acontece o mesmo. O próximo teste é o do [U-Boot antigo](ESTADO.md#próximo-passo-o-teste-do-u-boot). Não escreva na `param` à mão: o IMEI fica nela.
 
 Os grupos de desempenho do kernel também compilam sem avisos e passam nas mesmas 99 verificações, um a um e todos juntos. O que eles mostraram na VM e o que foi recusado está em [RESEARCH-7.4.md](RESEARCH-7.4.md). Nenhum vem ligado.
 
-**O que não existe:** uma build da ROM, um telefone em que ela tenha iniciado e qualquer medida de desempenho.
+**O que não existe:** um telefone em que o Android deste port tenha iniciado, e qualquer medida de desempenho no aparelho.
 
-**O primeiro bloqueio** é compilar a ROM. Faltam aqui disco e RAM. O próximo comando, em uma máquina com 64 GB de RAM e 400 GB livres:
-
-```bash
-tools/build_rom.sh ~/r8q
-```
+**O primeiro bloqueio** é o bootloader. O próximo teste e as saídas possíveis estão em [ESTADO.md](ESTADO.md).
 
 ## Como ler os rótulos
 
@@ -37,7 +33,7 @@ tools/build_rom.sh ~/r8q
 | `verificado no código` | Alguém leu o caminho inteiro, com commit e linha |
 | `compilado` | O compilador aceitou, com a configuração deste port |
 | `testado no host` | Rodou no computador ou em máquina virtual |
-| `testado no aparelho` | Rodou no r8q. **Nada aqui tem este rótulo** |
+| `testado no aparelho` | Rodou no r8q. Por enquanto, só o que o recovery usa |
 | `falhou`, `bloqueado`, `não testado` | O que o nome diz |
 
 O que o autor das árvores relata aparece sempre como relato, nunca como prova.
@@ -46,10 +42,10 @@ O que o autor das árvores relata aparece sempre como relato, nunca como prova.
 
 | Etapa | Estado | Evidência | O que falta |
 | --- | --- | --- | --- |
-| 1. Fontes | Pronta | Manifesto de 1284 projetos resolvido pelo Repo real, sem caminho repetido. Todo projeto que segue uma branch tem SHA fixo. O último, `prebuilts/kernel-build-tools`, foi fixado em 1º de janeiro na ponta da `main-kernel-2025`, que é de abril de 2026 | O Android inteiro nunca foi baixado |
-| 2. Produto e kernel | `compilado` e `testado no host` | Produto resolvido com o `build/make` real, `.config` com 64 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | O grafo do Soong: `bloqueado`. Nomes e dependências dos módulos do port já foram conferidos contra a ROM inteira |
-| 3. Imagens | Parcial | Boot, recovery e DTBO de conferência, e uma OTA sintética, passam nas ferramentas. O instalador foi lido linha a linha | Build e OTA de verdade: `bloqueado` |
-| 4. Boot | `não testado` | Coleta, cópia de segurança, diagnóstico e plano de volta prontos | Um aparelho |
+| 1. Fontes | Pronta | Manifesto de 1284 projetos resolvido pelo Repo real, sem caminho repetido. Todo projeto que segue uma branch tem SHA fixo. O último, `prebuilts/kernel-build-tools`, foi fixado em 1º de janeiro na ponta da `main-kernel-2025`, que é de abril de 2026. A árvore inteira foi baixada em 1/1/2027 | Commits que saem da branch pedem o `fetch_pinned.py` |
+| 2. Produto e kernel | `compilado` e `testado no host` | O grafo inteiro do Soong e o kernel, com o Clang da ROM. `.config` com 64 regras, 275 módulos do mesmo kernel, revisão de root, depuração e ABI | Nada |
+| 3. Imagens | `compilado` | A ROM `reference` completa. Boot, recovery, DTBO, `super`, HALs e OTA passam nas ferramentas. O ZIP instalou com status 0 em um SM-G781B | Nada para o `reference`. Os outros perfis não foram compilados como ROM |
+| 4. Boot | Recovery: `testado no aparelho`. Android: **bloqueado** | O recovery com Linux 7.4 liga em um SM-G781B. O bootloader não chega ao `boot` | [O próximo teste](ESTADO.md#próximo-passo-o-teste-do-u-boot) |
 | 5. HALs e ROM | `verificado no código` | [Matriz](hal-matrix.md) com 32 linhas. Digital, energia, modem, Wi-Fi, USB e shaders com teste no host | Um aparelho |
 | 6. Desempenho | `não testado` | [Seis perfis](performance.md#perfis), 20 grupos de kernel, medição curta e de meia hora, e [o que foi recusado](performance.md#rejeitados) | Um aparelho e um medidor de energia |
 

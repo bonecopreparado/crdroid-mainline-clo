@@ -2,7 +2,7 @@
 
 O bootloader da Samsung inicia o kernel direto, sem U-Boot, GRUB, partições A/B ou `vendor_boot`. Esta página diz o que ele espera encontrar, o que já foi conferido e o que o ZIP de instalação faz no aparelho.
 
-**Situação em 2026-12-31.** Um `boot.img` montado com o kernel e os módulos compilados aqui passa em todas as verificações de [check_boot.py](../tools/check_boot.py). Ele serve só para conferir o formato: o `init` do ramdisk é um texto qualquer, porque a ROM não foi compilada. **Nada iniciou em um aparelho.**
+**Situação em 2/1/2027.** O `boot.img` e o `recovery.img` da ROM compilada passam em todas as verificações de [check_boot.py](../tools/check_boot.py). Em um SM-G781B, o recovery inicia e o Android não: o bootloader abre sempre o recovery. Ver [ESTADO.md](ESTADO.md#o-problema-aberto).
 
 ## boot.img
 

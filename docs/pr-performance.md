@@ -2,7 +2,9 @@
 
 **Rascunho. Os grupos deste PR não rodaram em telefone**, e nenhum ganho é afirmado. O PR traz grupos de patches desligados por padrão, um jeito rápido de compilar e comparar o kernel, e as ferramentas para medir no aparelho.
 
-Com `R8Q_PROFILE=reference`, que é o padrão, os patches são os mesmos da `main`.
+**O controle ainda não liga o Android.** A ROM compila e o recovery funciona em um SM-G781B, mas o bootloader abre sempre o recovery. O estado e o próximo teste estão em [ESTADO.md](ESTADO.md).
+
+Com `R8Q_PROFILE=reference`, que é o padrão, entram os patches da `main` e as correções achadas no aparelho. Elas ainda não estão na `main`.
 
 ## O que muda
 

@@ -1,9 +1,11 @@
 # crDroid no Galaxy S20 FE Snapdragon (r8q) com Linux 7.4
 
-Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel Linux 7.4. **Nenhuma build deste repositório foi iniciada em um aparelho**, e não há ROM pronta para baixar. O que já foi provado, e como, está em [docs/status.md](docs/status.md).
+Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel Linux 7.4.
+
+> **Estado em 2/1/2027: o Android ainda não liga.** A ROM compila inteira, e o recovery com Linux 7.4 funciona em um SM-G781B, mas o bootloader da Samsung abre sempre o recovery. Não há ROM pronta para usar. **Comece por [docs/ESTADO.md](docs/ESTADO.md)**: o que foi provado, o que foi descartado, o próximo teste e como continuar.
 
 - Esta branch usa as fontes de 31 de dezembro. O recorte anterior fica na branch `r8q-7.4-bringup`, [para comparar](docs/status.md#o-que-mudou-desde-o-recorte).
-- A `main` é o controle. Esta branch acrescenta [grupos de desempenho](docs/pr-performance.md), todos desligados por padrão.
+- A `main` é o controle, mas ainda sem as correções achadas no primeiro aparelho. Use esta branch. Ela acrescenta também [grupos de desempenho](docs/pr-performance.md), todos desligados por padrão.
 - Mira o SM-G780G, o SM-G781B, o SM-G781N e o SM-G7810. Cada um ainda precisa da sua validação.
 - **Não serve para o SM-G780F**, que é Exynos (`r8s`).
 - Os seus dados ficam [sem criptografia](docs/recovery.md#seus-dados-ficam-sem-criptografia). Não use no telefone que guarda o que você não pode expor.
@@ -23,6 +25,7 @@ O Android, o firmware da Samsung e as imagens **não** entram no repositório.
 
 | Página | Responde |
 | --- | --- |
+| [ESTADO.md](docs/ESTADO.md) | **Onde o projeto parou e como continuar** |
 | [status.md](docs/status.md) | O que funciona, o que falta e em quais versões |
 | [boot.md](docs/boot.md) | O que o bootloader espera e o que o ZIP grava |
 | [recovery.md](docs/recovery.md) | O que copiar antes, quando parar e como voltar |
