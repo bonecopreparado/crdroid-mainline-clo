@@ -18,7 +18,7 @@ No Mesa a resposta é não. O projeto recusa LTO na configuração e diz que ele
 
 ## T0: o controle
 
-Mesma configuração do build da ROM, com os dez fragmentos na ordem do `BoardConfig.mk`. Clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1, pahole 1.25. A ROM usa o `clang-r584948` do Google, conferido [abaixo](#com-o-clang-da-rom).
+Mesma configuração do build da ROM, com os dez fragmentos na ordem do `BoardConfig.mk`. Clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1, pahole 1.25. A ROM usa o `clang-r596125` do Google. O ThinLTO foi conferido só com o `clang-r584948`, [abaixo](#com-o-clang-padrão-do-soong).
 
 | Item | T0 | T2 | Diferença |
 |---|---:|---:|---:|
