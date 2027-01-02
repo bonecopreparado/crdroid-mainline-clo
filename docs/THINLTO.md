@@ -93,13 +93,15 @@ clang -O2 -fstack-protector-strong -fsanitize=shadow-call-stack -fsanitize=kcfi 
 ld.lld -EL -maarch64elf -z norelro -mllvm -import-instr-limit=5 -r -o vmlinux.o -T .tmp_initcalls.lds --whole-archive vmlinux.a
 ```
 
-Nenhuma opção de processador além do `-march` que o próprio kernel escolhe. Com **todos** os grupos ligados junto com o ThinLTO, o pior caso, a folga antes do DTB ainda é de 2.981.888 bytes, também com o Clang da ROM.
+Nenhuma opção de processador além do `-march` que o próprio kernel escolhe. Com **todos** os grupos ligados junto com o ThinLTO, o pior caso, a folga antes do DTB ainda é de 2.981.888 bytes, também com o `clang-r584948`.
 
-### Com o Clang da ROM
+### Com o Clang padrão do Soong
 
-Refiz o controle com os compiladores que a ROM usa, `clang-r584948` e Rust 1.93.1, baixados pela etapa `prebuilts`:
+**Não é o da ROM.** O crDroid troca para o `clang-r596125`. Com ele o controle tem a mesma `Image` e a mesma folga, sem aviso, mas o ThinLTO ainda não foi refeito.
 
-| Item | LLVM 22.1.8 | Clang da ROM |
+Refiz o controle com `clang-r584948` e Rust 1.93.1, baixados pela etapa `prebuilts`:
+
+| Item | LLVM 22.1.8 | `clang-r584948` |
 |---|---:|---:|
 | `Image`, em bytes | 27.828.736 | 27.828.736 |
 | `.text` | 17.606.064 | 17.626.544 |

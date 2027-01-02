@@ -65,7 +65,7 @@ A ROM usa o Clang do Google. Se o `android.googlesource.com` abre na sua rede, u
 tools/build_kernel.sh ~/r8q-kernel fetch prebuilts
 ```
 
-As versões saem do próprio Soong da ROM: `clang-r584948` e Rust 1.93.1. Com eles o controle compila sem aviso, a `Image` tem o mesmo tamanho e os 16.261 símbolos de C têm o mesmo CRC da build com o LLVM do projeto. Os 763 de Rust mudam só de nome, porque o nome carrega a identidade do compilador. Por isso não misture módulos de um com kernel do outro.
+As versões saem do Soong e do crDroid, que troca o Clang padrão: `clang-r596125` e Rust 1.93.1. Com eles o controle compila sem aviso e a `Image` tem o mesmo tamanho. A comparação de símbolos foi feita com o `clang-r584948`, o padrão do Soong: os 16.261 símbolos de C têm o mesmo CRC da build com o LLVM do projeto. Os 763 de Rust mudam só de nome, porque o nome carrega a identidade do compilador. Por isso não misture módulos de um com kernel do outro.
 
 Se não abre, use o LLVM do projeto original, com versão e SHA-256 fixos. Foi com ele que a maior parte dos testes rodou:
 

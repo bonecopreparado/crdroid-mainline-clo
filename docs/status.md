@@ -160,7 +160,7 @@ O desfoque, `527c5b37a15e`, virou [grupo opcional](performance.md#o-desfoque).
 | Item | Valor |
 | --- | --- |
 | Máquina | Contêiner Ubuntu 24.04, 4 núcleos, 15 GB de RAM, 15 GB livres |
-| Compiladores | clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1, pahole 1.25, binutils 2.42. Também os da ROM: `clang-r584948` e Rust 1.93.1, do Google. GCC 13.3 só para os programas de teste |
+| Compiladores | clang e LLD 22.1.8, rustc 1.93.1, bindgen 0.72.1, pahole 1.25, binutils 2.42. Também os da ROM: `clang-r596125` e Rust 1.93.1, do Google. Parte das medidas é do `clang-r584948`, o padrão do Soong, e o texto diz quando. GCC 13.3 só para os programas de teste |
 | Testes | QEMU 8.2.2, dtc 1.7.0, dtschema 2026.12, checkpolicy 33, Python 3.13 |
 | Aparelho | Nenhum |
 | Repositório | Cópia sem links privados de sessão. Os [SHAs mudaram](../research/publication-map.csv) em relação ao original |

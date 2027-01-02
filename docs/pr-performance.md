@@ -73,9 +73,10 @@ O guia inteiro, com a ROM, é o [COMPILAR-NA-MINHA-MAQUINA.md](COMPILAR-NA-MINHA
 | Clippy nos arquivos Rust mudados | nenhum aviso |
 | Build só do kernel, do zero, com o LLVM fixo | sem aviso, 9 min 10 s em 4 vCPU. `Image`, DTB e 17.024 CRCs iguais aos do build da pesquisa |
 | DTB contra o esquema, só os avisos novos | nenhum |
-| `extreme-sustained` contra o controle, os dois com o Clang da ROM | nenhum aviso. `Image` 66 KiB maior, `.text` 12 KiB maior, folga de boot 64 KiB menor: 4,03 MB. Medido antes de o `rust-inline` entrar no perfil |
+| `extreme-sustained` contra o controle, os dois com o `clang-r584948` | nenhum aviso. `Image` 66 KiB maior, `.text` 12 KiB maior, folga de boot 64 KiB menor: 4,03 MB. Medido antes de o `rust-inline` entrar no perfil |
 | Produto com os grupos novos, makefiles reais | 62 conferências, nenhuma falha |
-| Clang da ROM, `clang-r584948` e Rust 1.93.1 | o controle compila sem aviso, com a `Image` do mesmo tamanho e os 16.261 símbolos de C com o mesmo CRC. O `extreme-burst` passa em 99 verificações do boot, 45 da CPU e 14 da memória na VM. Todos os grupos com ThinLTO compilam sem aviso e deixam 2,98 MB de folga de boot. Os dois últimos foram medidos, um sem e outro com o `rust-inline` |
+| Clang da ROM, `clang-r596125` e Rust 1.93.1 | o controle compila sem aviso, com a `Image` do mesmo tamanho, e passa na VM em 99 verificações do boot, 26 da CPU e 14 da memória. O `extreme-burst`, já com o `rust-inline`, passa em 99, 45 e 14. O `extreme-sustained` e o ThinLTO não foram refeitos com ele |
+| Clang padrão do Soong, `clang-r584948`, que o crDroid troca | o controle compila sem aviso, com a `Image` do mesmo tamanho e os 16.261 símbolos de C com o mesmo CRC. O `extreme-burst` passa em 99 verificações do boot, 45 da CPU e 14 da memória na VM. Todos os grupos com ThinLTO compilam sem aviso e deixam 2,98 MB de folga de boot. Os dois últimos foram medidos, um sem e outro com o `rust-inline` |
 | Nomes e dependências dos módulos do port contra os 1.283 projetos da ROM | nenhum repetido, nenhum faltando |
 | Núcleos saindo e voltando com doze threads em dois mutex | ninguém parado, também com KASAN e lockdep |
 | `rust-inline` com KASAN e lockdep | 99 verificações do boot e 31 da CPU e do Binder, sem relatório novo. A parte de memória não rodou com ele |
