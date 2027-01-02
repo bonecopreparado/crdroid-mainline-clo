@@ -1,134 +1,261 @@
-# crDroid no Galaxy S20 FE Snapdragon (r8q) com Linux 7.4
+<p align="center"><img src="https://raw.githubusercontent.com/bonecopreparado/crdroid-mainline-clo/perf/7.4-integration/docs/img/banner.svg" alt="crDroid com Linux 7.4 no Galaxy S20 FE. O recovery já liga, e o Android ainda não." width="100%"></p>
 
-Port **experimental e não oficial** do crDroid 13.2, com Android 17 e o kernel Linux 7.4. **Nenhuma build deste repositório foi iniciada em um aparelho**, e não há ROM pronta para baixar. O que já foi provado, e como, está em [docs/status.md](docs/status.md).
+<p align="center">
+<a href="https://github.com/bonecopreparado/crdroid-mainline-clo/actions/workflows/check.yml"><img alt="Conferência" src="https://github.com/bonecopreparado/crdroid-mainline-clo/actions/workflows/check.yml/badge.svg?branch=perf/7.4-integration"></a>
+<a href="https://github.com/bonecopreparado/crdroid-mainline-clo/actions/workflows/kernel.yml"><img alt="Kernel" src="https://github.com/bonecopreparado/crdroid-mainline-clo/actions/workflows/kernel.yml/badge.svg?branch=perf/7.4-integration"></a>
+<a href="https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/LICENSE"><img alt="Licença Apache-2.0" src="https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-ff5a1f"></a>
+</p>
 
-- Esta branch usa as fontes de 31 de dezembro. O recorte anterior fica na `r8q-7.4-bringup`, [para comparar](docs/status.md#o-que-mudou-desde-o-recorte).
-- Mira o SM-G780G, o SM-G781B, o SM-G781N e o SM-G7810. Cada um ainda precisa da sua validação.
-- **Não serve para o SM-G780F**, que é Exynos (`r8s`).
-- Os seus dados ficam [sem criptografia](docs/recovery.md#seus-dados-ficam-sem-criptografia). Não use no telefone que guarda o que você não pode expor.
-- Desbloquear o bootloader apaga tudo. Leia [docs/recovery.md](docs/recovery.md) antes de gravar qualquer coisa.
+<p align="center"><b>Português</b> · <a href="https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/README.en.md">English</a></p>
 
-## O que tem aqui
+# crDroid com Linux 7.4 no Galaxy S20 FE
 
-| Pasta | Conteúdo |
+Port **experimental e não oficial** do crDroid 13.2, com Android 17, para o Galaxy S20 FE com Snapdragon 865 (`r8q`). Ele troca o kernel 4.19 da Samsung pelo **Linux 7.4**, com drivers abertos onde existem.
+
+> [!WARNING]
+> **O Android ainda não liga.** A ROM compila inteira, e o recovery com Linux 7.4 funciona em um aparelho de verdade, mas o bootloader da Samsung abre sempre o recovery. Não há ROM pronta para usar. Situação em **2 de janeiro de 2027**.
+
+**Quer continuar o trabalho?** Comece por **[ESTADO.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/ESTADO.md)**: o próximo teste, o que já foi descartado e como compilar.
+
+## Índice
+
+[Onde estamos](#onde-estamos) · [O que funciona](#o-que-funciona) · [O problema aberto](#o-problema-aberto) · [Modelos](#modelos) · [Conferir e compilar](#conferir-e-compilar) · [Perfis](#perfis-de-desempenho) · [Como é feito](#como-é-feito) · [Documentação](#documentação) · [Ajudar](#como-ajudar) · [Créditos](#créditos-e-licença)
+
+## Onde estamos
+
+```mermaid
+flowchart LR
+    A["Bootloader da Samsung"] ==>|"abre sempre"| R["recovery<br/>Linux 7.4 liga"]
+    A -.->|"não chega"| B["boot<br/>Linux 7.4"]
+    B -.-> C["Android 17"]
+    classDef ok fill:#ff5a1f,stroke:#ff5a1f,color:#190a0b
+    classDef falta fill:none,stroke:#b98577,stroke-dasharray:4 4
+    class A,R ok
+    class B,C falta
+```
+
+| Etapa | Situação |
 | --- | --- |
-| [manifests](manifests) | Os 33 projetos que o port acrescenta ao crDroid e o manifesto inteiro congelado por SHA |
-| [patches](patches) | 69 patches em 12 projetos. O [series.json](patches/series.json) diz a origem, o motivo, o teste e como desfazer cada uma |
-| [tools](tools) | Compilar, conferir imagens, coletar logs, copiar partições e medir |
-| [tests](tests) | Testes sem rede, do produto, do kernel em VM e dos serviços corrigidos |
-| [research](research) | Fontes fixadas, os dez forks comparados, os 385 commits do kernel, firmware e HALs |
+| Fontes fixadas, 1.284 projetos | ✅ pronto |
+| ROM completa compilada | ✅ perfil `reference`, com todas as conferências aprovadas |
+| Instalação do ZIP | ✅ terminou sem erro em um SM-G781B |
+| Recovery com Linux 7.4 | ✅ liga no aparelho |
+| **Android** | ⛔ **o bootloader não chega à partição `boot`** |
+| Cada função no Android | ⚪ depende da anterior |
+| Desempenho no aparelho | ⚪ nenhuma medida |
 
-O Android, o firmware da Samsung e as imagens **não** entram no repositório.
+## O que funciona
 
-| Página | Responde |
+✅ visto no aparelho, pelo recovery · 🟡 só em teste no computador · ⚪ só lido no código
+
+| Área | Situação |
 | --- | --- |
-| [status.md](docs/status.md) | O que funciona, o que falta e em quais versões |
-| [boot.md](docs/boot.md) | O que o bootloader espera e o que o ZIP grava |
-| [recovery.md](docs/recovery.md) | O que copiar antes, quando parar e como voltar |
-| [diagnosis.md](docs/diagnosis.md) | Por onde começar quando não inicia |
-| [kernel-7.4.md](docs/kernel-7.4.md) | De onde vem cada série do kernel e o que foi corrigido |
-| [hal-matrix.md](docs/hal-matrix.md) | Quem faz cada função e em que estado está |
-| [performance.md](docs/performance.md) | O que já vem ligado, os pacotes opcionais e como medir |
-| [ci.md](docs/ci.md) | O que roda no GitHub e o risco de ter uma máquina de build |
-| [PORTS.md](research/PORTS.md) | Cada commit portado, recusado ou já integrado |
-| [FIRMWARE.md](research/FIRMWARE.md) | Os arquivos fechados, de onde vêm e com que licença |
+| Tela, toque e botões | ✅ |
+| USB e ADB | ✅ |
+| Armazenamento UFS e cartão SD | ✅ reconhecidos |
+| Leitura da bateria: carga, tensão e temperatura | ✅ |
+| Os 8 núcleos da CPU | ✅ ligam |
+| Binder em Rust, escalonador, memória | 🟡 99 verificações do boot, 26 da CPU e 14 da memória em máquina virtual |
+| Cache de shaders, digital, Wi-Fi e modem, em parte | 🟡 |
+| GPU, vídeo, câmera, áudio, Bluetooth, NFC, GNSS, sensores | ⚪ |
+| Ligação, dados móveis, VoLTE e suspensão | ⚪ |
+| Carga completa, sem fio e reversa | ⚪ |
 
-## Conferir sem compilar
+A lista inteira, com quem faz cada função, está na [matriz de HALs](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/hal-matrix.md).
 
-Em um Ubuntu 24.04, sem rede e em menos de um minuto:
+<details>
+<summary><b>O que já se sabe que vai ser diferente</b></summary>
+
+- **Seus dados ficam sem criptografia.** Não use no telefone que guarda algo que você não pode expor.
+- **Sem Widevine.** Serviços pagos de vídeo podem ficar em baixa resolução ou recusar.
+- **Desbloquear o bootloader apaga tudo** e queima o Knox para sempre. Samsung Pay e Pasta Segura não voltam.
+- **A build usa a chave de teste pública do AOSP.** Serve para testar, não para distribuir.
+
+</details>
+
+## O problema aberto
+
+Em um SM-G781B que veio da One UI, todo reinício termina no recovery. O logo aparece **uma vez só**. Se o Android tentasse e caísse, apareceria duas.
+
+<details>
+<summary><b>O que já foi descartado</b></summary>
+
+| Suspeita | O que se viu |
+| --- | --- |
+| `boot` mal gravado | o hash da partição é o do arquivo no ZIP |
+| Verificação do `vbmeta` | desligada |
+| Pedido de recovery na `misc` ou no PMIC | os dois vazios |
+| Jeito de o nosso kernel reiniciar | sair pelo Download Mode dá no mesmo |
+| Defeito só do nosso recovery | com o OrangeFox acontece igual |
+| Volume para cima preso | o kernel não o vê apertado |
+
+</details>
+
+**Próximo teste:** gravar o U-Boot que o projeto original usava e ver se ele aparece na tela. Isso diz se o bootloader usa a partição `boot`. [Passo a passo](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/ESTADO.md#próximo-passo-o-teste-do-u-boot).
+
+## Modelos
+
+| Modelo | Situação |
+| --- | --- |
+| **SM-G781B** (5G) | recovery liga, Android não |
+| SM-G781N, SM-G7810 (5G) e SM-G780G (4G) | mesmo alvo, ninguém testou |
+| SM-G781U, V e W | não analisados. Não instale |
+| **SM-G780F** | ⛔ **não serve: é Exynos** (`r8s`) |
+
+## Conferir e compilar
+
+**Só conferir**, sem compilar nem baixar o Android, em Ubuntu 24.04:
 
 ```bash
 sudo apt-get install device-tree-compiler lz4
 ```
 
 ```bash
-python3 tests/run.py
+git clone -b perf/7.4-integration https://github.com/bonecopreparado/crdroid-mainline-clo && cd crdroid-mainline-clo && python3 tests/run.py
 ```
 
-O produto inteiro também pode ser resolvido sem baixar a ROM. Este baixa só makefiles, em commits fixos, e pede `git`, `make`, `g++` e Go:
+**Só o kernel**, com 8 GB de RAM e 10 GB de disco. Serve para testar um patch, não para instalar:
 
 ```bash
-python3 tests/product/run.py ~/r8q-produto
+tools/get_toolchain.sh ~/r8q-llvm && R8Q_LLVM=~/r8q-llvm tools/build_kernel.sh ~/r8q-kernel
 ```
 
-## Compilar
-
-Precisa de Linux x86-64, 64 GB de RAM, 400 GB livres e acesso ao `android.googlesource.com`:
+**A ROM inteira**, com 64 GB de RAM e 400 GB livres. O primeiro comando lista os pacotes que faltam:
 
 ```bash
-sudo apt-get install repo git git-lfs python3 curl zip unzip m4 make gcc flex bison
+tools/doctor.sh ~/android-r8q rom
 ```
 
 ```bash
-tools/build_rom.sh ~/r8q
+R8Q_PROFILE=reference tools/build_rom.sh ~/android-r8q
 ```
 
-O script para no primeiro erro. Depois de corrigir, siga da etapa que falhou:
-
-```bash
-tools/build_rom.sh ~/r8q images rom check report
-```
+<details>
+<summary><b>As etapas da build</b></summary>
 
 | Etapa | O que faz |
 | --- | --- |
-| `host` | Confere programas, RAM e disco |
-| `init` | Cria o checkout com o manifesto congelado |
-| `sync` | Baixa os projetos e confere os SHAs |
-| `patch` | Aplica a série. Um conflito para tudo |
-| `product` | Confere o produto, compila a política SELinux e monta o grafo da build |
-| `images` | Kernel, DTBO, boot e recovery |
-| `rom` | O ZIP |
-| `check` | Confere `.config`, módulos, imagens, `super`, HALs e a OTA |
-| `report` | Separa o que pode ser público do que é privado |
+| `host` | confere programas, RAM e disco |
+| `init` | cria o checkout com o manifesto congelado |
+| `sync` | baixa os projetos e confere os SHAs |
+| `patch` | aplica a série. Um conflito para tudo |
+| `product` | confere o produto, compila a política SELinux e monta o grafo |
+| `images` | kernel, DTBO, boot e recovery |
+| `rom` | o ZIP |
+| `check` | confere configuração, módulos, imagens, `super`, HALs e a OTA |
+| `report` | separa o que pode ser público do que é privado |
+
+O script para no primeiro erro. Corrija e siga da etapa que falhou, por exemplo `tools/build_rom.sh ~/android-r8q images rom check report`.
+
+Se o `sync` parar em `not a valid SHA1`, rode `tools/fetch_pinned.py ~/android-r8q` e repita.
+
+</details>
+
+<details>
+<summary><b>Variáveis e grupos opcionais</b></summary>
 
 | Variável | Efeito |
 | --- | --- |
-| `R8Q_SOURCE=branch` | Usa a ponta da `17.0` em vez do manifesto congelado |
-| `R8Q_VARIANT=user` | Compila `user`. O padrão é `userdebug` |
-| `R8Q_VARIANT=lab` | Abre um console root. Só para [diagnóstico](docs/diagnosis.md#a-variante-de-laboratório) |
-| `R8Q_GROUPS="udfps ims"` | Liga grupos opcionais |
+| `R8Q_PROFILE=extreme-sustained` | um dos [seis perfis](#perfis-de-desempenho). O padrão é `reference` |
+| `R8Q_GROUPS="udfps ims"` | liga grupos além dos do perfil |
+| `R8Q_VARIANT=user` | compila `user`. O padrão é `userdebug` |
+| `R8Q_VARIANT=lab` | console e ADB com root. Só para [diagnóstico](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/diagnosis.md#a-variante-de-laboratório) |
+| `R8Q_SOURCE=branch` | usa a ponta do crDroid em vez do manifesto congelado |
+| `R8Q_BUILD_JOBS=12` | limita a compilação, se faltar RAM |
 
 | Grupo | O que muda |
 | --- | --- |
-| `udfps` | Escurece a tela só durante o toque no leitor de digitais |
-| `camera-labels` | Nome e ordem das lentes no app de câmera |
+| `udfps` | escurece a tela só durante o toque no leitor de digitais |
+| `camera-labels` | nome e ordem das lentes no app de câmera |
 | `ims` | VoLTE: disponibilidade e áudio da ligação |
-| `shader-cache` | Cache de shaders maior. [Experimento](docs/performance.md#perfis) |
-| `power-hints` | Dicas curtas de CPU. [Experimento](docs/performance.md#perfis) |
-| `blur` | Desfoque atrás das janelas. [Custa GPU](docs/performance.md#o-desfoque) |
+| `blur` | desfoque atrás das janelas. Custa GPU |
 
-O script não publica, não assina com chave sua e não toca em aparelho nenhum. Sem chaves próprias, a ROM sai com a [chave pública de teste](docs/recovery.md#a-assinatura-da-build).
+</details>
 
-## Patches
+O guia completo é o [COMPILAR-NA-MINHA-MAQUINA.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/COMPILAR-NA-MINHA-MAQUINA.md).
 
-Ver o que está aplicado, e desfazer um projeto:
+> [!CAUTION]
+> Antes de gravar qualquer coisa, leia [recovery.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/recovery.md) e **guarde uma cópia do EFS**. O IMEI e a calibração são únicos, e o firmware oficial não os traz de volta.
 
-```bash
-tools/patches.py status --workspace ~/r8q
+## Perfis de desempenho
+
+Todos desligados por padrão. **Nada foi medido em telefone:** a escolha veio de simulação em máquina virtual.
+
+| Perfil | Para quê |
+| --- | --- |
+| `reference` | o controle. **Use este até o Android ligar** |
+| `daily` | uso diário. Hoje é igual ao controle |
+| `performance` | dicas curtas de CPU e cache de shaders |
+| `extreme-burst` | pico curto, com mais consumo e calor |
+| `extreme-sustained` | sessão longa de jogo |
+| `oc-lab` | laboratório da GPU, um aparelho por vez |
+
+<details>
+<summary><b>O que a máquina virtual mostrou</b></summary>
+
+| Grupo | Resultado na VM |
+| --- | --- |
+| `binder-prio` | quadros atrasados quando a interface chama um serviço em núcleo disputado: de 21,6 para 0,4% |
+| `sched-proxy` | maior espera por um mutex do kernel, com o `cpu-shares`: de 203 para 14 ms |
+| `cpu-rampup` | tempo até a frequência máxima: de 122 para 29 ms. Gasta mais em carga leve |
+| `sched-bore` | quadros de jogo atrasados contra uma thread do próprio app: de 79 para 5%. Tira tempo do trabalho longo |
+| `rust-inline` | 6,5% menos instruções por chamada do Binder |
+| `sched-hz1000`, `sched-pelt` | recusados: pioraram outros casos |
+
+Origem, método e o que foi recusado estão em [RESEARCH-7.4.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/RESEARCH-7.4.md).
+
+</details>
+
+## Como é feito
+
+- **140 patches em 12 projetos.** Cada um traz origem, motivo, teste e como desfazer, em [series.json](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/patches/series.json).
+- **Fontes congeladas por SHA**, em [manifests/lock](https://github.com/bonecopreparado/crdroid-mainline-clo/tree/perf/7.4-integration/manifests/lock), para a build de amanhã ser a de hoje.
+- **286 testes sem rede**, mais os testes do kernel em máquina virtual.
+- **Hipótese é dita como hipótese**, e o que não foi testado fica escrito.
+
+```text
+manifests/   projetos que o port acrescenta e o manifesto congelado
+patches/     a série, por projeto
+tools/       compilar, conferir imagens, diagnosticar, copiar partições e medir
+tests/       testes sem rede, do produto, do kernel em VM e dos serviços
+research/    fontes, kernel, firmware e HALs analisados
+docs/        os guias
 ```
 
-```bash
-tools/patches.py revert --workspace ~/r8q --project external/mesa
-```
+O Android, o firmware da Samsung e as imagens **não** entram no repositório.
 
-Cada patch novo precisa de um arquivo em `patches/<projeto>/` e de uma entrada em `patches/series.json` com origem, decisão, motivo, teste e reversão. Um patch com base trocada, hash diferente ou conflito é recusado, sem aplicação parcial:
+## Documentação
 
-```bash
-tools/patches.py check
-```
+| Para | Leia |
+| --- | --- |
+| **Saber onde parou e continuar** | [ESTADO.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/ESTADO.md) |
+| Ver o estado de cada função | [status.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/status.md) |
+| Compilar | [COMPILAR-NA-MINHA-MAQUINA.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/COMPILAR-NA-MINHA-MAQUINA.md) |
+| Gravar e voltar com segurança | [recovery.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/recovery.md) |
+| Descobrir por que não liga | [diagnosis.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/diagnosis.md) |
+| Entender o que o bootloader espera | [boot.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/boot.md) |
+| Ver o que mudou no kernel | [kernel-7.4.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/kernel-7.4.md) |
+| Saber quem faz cada função | [hal-matrix.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/hal-matrix.md) |
+| Perfis e medição | [performance.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/performance.md) |
+| Pesquisa dos grupos do kernel | [RESEARCH-7.4.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/RESEARCH-7.4.md) |
+| ThinLTO com Rust | [THINLTO.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/THINLTO.md) |
+| Limites de CPU, GPU e RAM | [OC-R8Q.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/OC-R8Q.md) |
+| O que roda no GitHub | [ci.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/ci.md) |
+| Cada commit portado ou recusado | [PORTS.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/research/PORTS.md) |
+| Arquivos fechados e licenças | [FIRMWARE.md](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/research/FIRMWARE.md) |
 
-## Quando algo falhar
+## Como ajudar
 
-Comece por [diagnosis.md](docs/diagnosis.md). O coletor mascara IMEI, número de série e outros dados **antes** de gravar:
+O que mais falta agora:
 
-```bash
-tools/collect_logs.py --out logs --alias r8q-a
-```
+1. **Você usa AOSP em um S20 FE e ele volta sempre para o recovery?** Conte o que faz para o sistema ligar.
+2. **Conhece o bootloader da Samsung no SM8250?** Diga o que ele consulta para escolher o recovery, e se aceita `boot` com cabeçalho versão 2 em uma ROM compilada.
+3. **Tem um `r8q` só de testes?** Siga o [próximo teste](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/docs/ESTADO.md#próximo-passo-o-teste-do-u-boot).
 
-Leia os arquivos antes de enviar, e mande só [o mínimo](docs/diagnosis.md#o-mínimo-para-pedir-ajuda).
+[Abra uma issue](https://github.com/bonecopreparado/crdroid-mainline-clo/issues). Antes de anexar um log, tire IMEI, número de série, MAC e nome de rede. **Nunca envie** cópias de `efs`, `sec_efs` ou `persist`.
 
-## Licença
+## Créditos e licença
 
-O que foi escrito aqui é [Apache-2.0](LICENSE). Cada patch segue a licença do projeto que ele altera, por exemplo a GPL-2.0 no kernel.
+Este port parte do trabalho da [Vanadium](https://gitlab.com/vanadium-oss/sm8250), do [samsung-sm8250-aosp-mainline](https://github.com/samsung-sm8250-aosp-mainline), do [me-cafebabe-aosp-mainline](https://github.com/me-cafebabe-aosp-mainline), do [LineageOS](https://github.com/LineageOS) e do [crDroid](https://github.com/crdroidandroid). Grupos opcionais trazem código do [CachyOS](https://github.com/CachyOS), do [BORE](https://github.com/firelzrd/bore-scheduler) e do Android, com a autoria preservada. Os problemas daqui não são deles: relate neste repositório.
 
-Este port parte do trabalho da [Vanadium](https://gitlab.com/vanadium-oss/sm8250), do [samsung-sm8250-aosp-mainline](https://github.com/samsung-sm8250-aosp-mainline), do [me-cafebabe-aosp-mainline](https://github.com/me-cafebabe-aosp-mainline), do [LineageOS](https://github.com/LineageOS) e do [crDroid](https://github.com/crdroidandroid). Os problemas daqui não são deles: relate neste repositório.
+O que foi escrito aqui é [Apache-2.0](https://github.com/bonecopreparado/crdroid-mainline-clo/blob/perf/7.4-integration/LICENSE). Cada patch segue a licença do projeto que altera, por exemplo a GPL-2.0 no kernel. Projeto sem ligação com a Samsung, o Google ou o crDroid. Boa parte do código e dos textos foi feita com ajuda do Claude.
