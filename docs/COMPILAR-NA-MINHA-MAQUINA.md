@@ -268,7 +268,13 @@ O que coletar de cada tentativa está em [diagnosis.md](diagnosis.md).
 
 ### Commit que sumiu
 
-`build/make`, `build/soong` e `vendor/lineage` já tiveram o histórico reescrito uma vez. Se um SHA sumir, **não troque por outro sem anotar**. Compile a ponta em um workspace novo:
+Se o `sync` terminar em `not a valid SHA1`, o commit costuma ainda estar no servidor, só que fora da branch. Busque pelo SHA e repita a etapa:
+
+```bash
+tools/fetch_pinned.py ~/android-r8q
+```
+
+Se ele responder `FALHOU`, o commit sumiu mesmo. `build/make`, `build/soong` e `vendor/lineage` já tiveram o histórico reescrito uma vez. Se um SHA sumir, **não troque por outro sem anotar**. Compile a ponta em um workspace novo:
 
 ```bash
 R8Q_SOURCE=branch tools/build_rom.sh ~/android-r8q-ponta
